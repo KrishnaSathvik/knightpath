@@ -55,8 +55,44 @@ final class BotGameViewModel {
             checkForTaunt(event: .capture)
             
             Task {
+                await recordPlayerAccuracyIfPossible()
                 await makeBotMove()
             }
+        }
+    }
+    
+    /// BoardView talks to GameViewModel directly — detect player plies and reply.
+    func handleExternalMoveIfNeeded() async {
+        guard !isThinking,
+              case .playing = gameViewModel.phase,
+              gameViewModel.gameState.currentPlayer != playerColor else {
+            return
+        }
+        await recordPlayerAccuracyIfPossible()
+        await makeBotMove()
+    }
+    
+    private func recordPlayerAccuracyIfPossible() async {
+        guard let engine,
+              let lastMove = gameViewModel.gameState.moveHistory.last else { return }
+        
+        do {
+            let candidates = try await engine.analyze(
+                position: gameViewModel.gameState.position,
+                multiPV: 1,
+                depth: 10,
+                moveTime: 300
+            )
+            let bestEval = candidates.first?.centipawns ?? 0
+            await accuracyTracker.recordMove(
+                moveNumber: gameViewModel.gameState.moveHistory.count,
+                move: lastMove,
+                engineEval: -bestEval,
+                bestMove: nil,
+                bestEval: 0
+            )
+        } catch {
+            // Skip accuracy sample when engine unavailable
         }
     }
     
@@ -162,10 +198,36 @@ final class BotGameViewModel {
                 }
             }
         } catch {
-            print("Bot move failed: \(error)")
+            // Legal-move fallback when engine binary is unavailable
+            if let move = gameViewModel.gameState.position.legalMoves.randomElement() {
+                await MainActor.run {
+                    gameViewModel.attemptMove(from: move.start, to: move.end)
+                }
+            }
         }
         
         isThinking = false
+    }
+    
+    func reviewItems() async -> [MoveReviewItem] {
+        let analyses = await accuracyTracker.getMoveAnalyses()
+        return analyses.map { analysis in
+            MoveReviewItem(
+                plyIndex: analysis.moveNumber,
+                sanLabel: "\(analysis.actualMove.start)\(analysis.actualMove.end)",
+                classification: "\(analysis.classification)",
+                centipawnLoss: max(0, analysis.centipawnLoss),
+                fenBefore: nil
+            )
+        }
+    }
+    
+    func bestAndWorstLabels() async -> (best: String?, worst: String?, bestPly: Int?, worstPly: Int?) {
+        let best = await accuracyTracker.getBestMove()
+        let worst = await accuracyTracker.getWorstMove()
+        let bestLabel = best.map { "\($0.actualMove.start)\($0.actualMove.end)" }
+        let worstLabel = worst.map { "\($0.actualMove.start)\($0.actualMove.end)" }
+        return (bestLabel, worstLabel, best?.moveNumber, worst?.moveNumber)
     }
     
     private func checkForTaunt(event: TauntEvent) {
@@ -181,6 +243,18 @@ final class BotGameViewModel {
                 }
             }
         }
+    }
+    
+    func persistInterruptedGame() {
+        let history = gameViewModel.gameState.moveHistory.map {
+            "\($0.start.description)\($0.end.description)"
+        }
+        GameStateManager.saveGame(
+            position: gameViewModel.gameState.position,
+            botId: bot.id,
+            playerColor: playerColor,
+            moveHistory: history
+        )
     }
     
     deinit {

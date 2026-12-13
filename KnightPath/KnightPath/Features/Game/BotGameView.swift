@@ -1,60 +1,120 @@
 import SwiftUI
+import SwiftData
 import ChessKit
 
 struct BotGameView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query private var profiles: [PlayerProfile]
+    @Environment(\.dismiss) private var dismiss
+    
     @State private var viewModel: BotGameViewModel
+    @State private var showPostGame = false
+    @State private var postAccuracy: Double = 0
+    @State private var postStars: Int = 0
+    @State private var postXP: Int = 0
+    @State private var postCoins: Int = 0
+    @State private var bestLabel: String?
+    @State private var worstLabel: String?
+    @State private var bestPly: Int?
+    @State private var worstPly: Int?
+    @State private var reviewMoves: [MoveReviewItem] = []
+    @State private var pathStore = PathProgressStore()
     
     init(bot: BotDefinition, playerColor: PieceColor = .white) {
         self._viewModel = State(initialValue: BotGameViewModel(bot: bot, playerColor: playerColor))
     }
     
     var body: some View {
-        NavigationStack {
-            ZStack {
-                KPColor.Background.base.ignoresSafeArea()
+        ZStack {
+            KPColor.Background.base.ignoresSafeArea()
+            
+            VStack(spacing: KPSpacing.lg) {
+                botHUD
                 
-                VStack(spacing: KPSpacing.lg) {
-                    botHUD
-                    
-                    ZStack {
-                        BoardView(viewModel: viewModel.gameViewModel)
-                            .padding(.horizontal, KPSpacing.md)
-                            .overlay(hintOverlay)
-                        
-                        if case .promotion(_, let pieces) = viewModel.gameViewModel.phase {
-                            VStack {
-                                Spacer()
-                                PromotionPicker(availablePieces: pieces) { kind in
-                                    viewModel.gameViewModel.promoteTopiece(kind)
-                                }
-                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                ZStack {
+                    BoardView(viewModel: viewModel.gameViewModel)
+                        .padding(.horizontal, KPSpacing.md)
+                        .overlay(hintOverlay)
+                        .onChange(of: viewModel.gameViewModel.gameState.moveHistory.count) { oldCount, newCount in
+                            if newCount > oldCount {
+                                // Ensure bot responds even when BoardView mutates GameViewModel directly
+                                Task { await viewModel.handleExternalMoveIfNeeded() }
                             }
                         }
+                    
+                    if case .promotion(_, let pieces) = viewModel.gameViewModel.phase {
+                        VStack {
+                            Spacer()
+                            PromotionPicker(availablePieces: pieces) { kind in
+                                viewModel.gameViewModel.promoteTopiece(kind)
+                            }
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
                     }
-                    
-                    playerHUD
-                    
-                    actionButtons
-                }
-                .padding(.vertical, KPSpacing.lg)
-                
-                if viewModel.isThinking {
-                    thinkingOverlay
                 }
                 
-                if case .over(let result) = viewModel.gameViewModel.phase {
-                    gameOverOverlay(result: result)
-                }
+                playerHUD
+                actionButtons
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(viewModel.bot.name)
-                        .font(KPFont.displaySmall())
-                        .foregroundColor(KPColor.Text.primary)
-                }
+            .padding(.vertical, KPSpacing.lg)
+            .padding(.bottom, 24)
+            
+            if viewModel.isThinking {
+                thinkingOverlay
+            }
+            
+            if showPostGame {
+                PostGameView(
+                    result: currentResult,
+                    playerColor: viewModel.playerColor,
+                    botName: viewModel.bot.name,
+                    accuracy: postAccuracy,
+                    stars: postStars,
+                    xpEarned: postXP,
+                    coinsEarned: postCoins,
+                    hintsUsed: viewModel.hintSystem.hintsUsed,
+                    bestMoveLabel: bestLabel,
+                    worstMoveLabel: worstLabel,
+                    reviewMoves: reviewMoves,
+                    bestPlyIndex: bestPly,
+                    worstPlyIndex: worstPly,
+                    onDismiss: {
+                        showPostGame = false
+                        dismiss()
+                    },
+                    onRematch: {
+                        showPostGame = false
+                        viewModel.reset()
+                    }
+                )
             }
         }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(viewModel.bot.name)
+                    .font(KPFont.displaySmall())
+                    .foregroundColor(KPColor.Text.primary)
+            }
+        }
+        .onChange(of: viewModel.gameViewModel.phase) { _, phase in
+            if case .over = phase {
+                GameStateManager.clearSavedGame()
+                Task { await presentPostGame() }
+            }
+        }
+        .onDisappear {
+            if case .playing = viewModel.gameViewModel.phase {
+                viewModel.persistInterruptedGame()
+            }
+        }
+    }
+    
+    private var currentResult: GameResult {
+        if case .over(let result) = viewModel.gameViewModel.phase {
+            return result
+        }
+        return .draw
     }
     
     private var botHUD: some View {
@@ -100,13 +160,11 @@ struct BotGameView: View {
             
             Spacer()
             
-            HStack(spacing: KPSpacing.sm) {
-                KPPill(
-                    icon: "lightbulb.fill",
-                    text: "\(viewModel.hintSystem.hintsAvailable)",
-                    color: viewModel.hintSystem.canUseHint() ? KPColor.Accent.gold : KPColor.Text.secondary
-                )
-            }
+            KPPill(
+                icon: "lightbulb.fill",
+                text: "\(viewModel.hintSystem.hintsAvailable)",
+                color: viewModel.hintSystem.canUseHint() ? KPColor.Accent.gold : KPColor.Text.secondary
+            )
         }
         .padding(.horizontal, KPSpacing.lg)
     }
@@ -126,11 +184,10 @@ struct BotGameView: View {
                             .shadow(color: KPColor.Card.border, radius: 2)
                     )
             }
+            .accessibilityLabel("Reset")
             
             Button {
-                Task {
-                    await viewModel.requestHint()
-                }
+                Task { await viewModel.requestHint() }
             } label: {
                 HStack(spacing: KPSpacing.xs) {
                     Image(systemName: "lightbulb.fill")
@@ -139,7 +196,7 @@ struct BotGameView: View {
                 }
                 .foregroundColor(viewModel.hintSystem.canUseHint() ? KPColor.Accent.gold : KPColor.Text.secondary)
                 .padding(.horizontal, KPSpacing.md)
-                .padding(.vertical, KPSpacing.xs)
+                .frame(minHeight: 44)
                 .background(
                     Capsule()
                         .fill(KPColor.Background.base)
@@ -160,12 +217,7 @@ struct BotGameView: View {
                 }
                 .foregroundColor(KPColor.danger)
                 .padding(.horizontal, KPSpacing.md)
-                .padding(.vertical, KPSpacing.xs)
-                .background(
-                    Capsule()
-                        .fill(KPColor.Background.base)
-                        .shadow(color: KPColor.Card.border, radius: 2)
-                )
+                .frame(minHeight: 44)
             }
         }
         .padding(.horizontal, KPSpacing.lg)
@@ -185,22 +237,20 @@ struct BotGameView: View {
                     path.addLine(to: CGPoint(x: toX, y: toY))
                 }
                 .stroke(KPColor.Accent.gold, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                .shadow(color: .black.opacity(0.3), radius: 4)
                 
                 Circle()
                     .fill(KPColor.Accent.gold)
                     .frame(width: 16, height: 16)
                     .position(x: toX, y: toY)
-                    .shadow(color: .black.opacity(0.3), radius: 4)
             }
         }
+        .allowsHitTesting(false)
     }
     
     private var thinkingOverlay: some View {
         VStack {
             HStack {
                 Spacer()
-                
                 HStack(spacing: KPSpacing.xs) {
                     ProgressView()
                         .tint(KPColor.Brand.primary)
@@ -215,11 +265,10 @@ struct BotGameView: View {
                         .shadow(color: .black.opacity(0.2), radius: 8)
                 )
                 .padding(.trailing, KPSpacing.lg)
-                
-                Spacer()
             }
             Spacer()
         }
+        .allowsHitTesting(false)
     }
     
     private func speechBubble(text: String) -> some View {
@@ -233,58 +282,58 @@ struct BotGameView: View {
                     .fill(KPColor.Background.base)
                     .shadow(color: KPColor.Card.border, radius: 2)
             )
-            .transition(.scale.combined(with: .opacity))
     }
     
-    private func gameOverOverlay(result: GameResult) -> some View {
-        ZStack {
-            Color.black.opacity(0.7)
-                .ignoresSafeArea()
+    private func presentPostGame() async {
+        let accuracy = await viewModel.getAccuracy()
+        let labels = await viewModel.bestAndWorstLabels()
+        let reviews = await viewModel.reviewItems()
+        
+        let rewards = RewardCalculator.calculateRewards(
+            gameType: .pathBotMatch(tier: viewModel.bot.difficultyTier, isReplay: false),
+            result: currentResult,
+            accuracy: accuracy,
+            hintsUsed: viewModel.hintSystem.hintsUsed,
+            playerColor: viewModel.playerColor
+        )
+        
+        if let profile = profiles.first {
+            profile.addXP(rewards.xp)
+            profile.addCoins(rewards.coins)
             
-            KPCard(background: .white) {
-                VStack(spacing: KPSpacing.lg) {
-                    Text(resultTitle(result))
-                        .font(KPFont.displayLarge())
-                        .foregroundColor(KPColor.Text.primary)
-                    
-                    Text(resultMessage(result))
-                        .font(KPFont.body())
-                        .foregroundColor(KPColor.Text.secondary)
-                        .multilineTextAlignment(.center)
-                    
-                    KPButton("New Game", style: .primary) {
-                        viewModel.reset()
-                    }
+            let won: Bool = {
+                switch currentResult {
+                case .checkmate(let w), .resignation(let w):
+                    return w == viewModel.playerColor
+                default:
+                    return false
                 }
-                .padding(KPSpacing.xl)
+            }()
+            
+            if won {
+                let nodeId = PathData.nodeId(forBotId: viewModel.bot.id)
+                pathStore.completeNode(
+                    id: nodeId ?? "c1-ryan",
+                    stars: max(1, rewards.stars),
+                    profile: profile,
+                    context: modelContext
+                )
             }
-            .padding(KPSpacing.xl)
+            
+            try? modelContext.save()
         }
-    }
-    
-    private func resultTitle(_ result: GameResult) -> String {
-        switch result {
-        case .checkmate(let winner):
-            return winner == viewModel.playerColor ? "Victory!" : "Defeat"
-        case .stalemate:
-            return "Stalemate"
-        case .draw:
-            return "Draw"
-        case .resignation(let winner):
-            return winner == viewModel.playerColor ? "Victory!" : "Defeat"
-        }
-    }
-    
-    private func resultMessage(_ result: GameResult) -> String {
-        switch result {
-        case .checkmate:
-            return "Checkmate"
-        case .stalemate:
-            return "The game is a draw by stalemate"
-        case .draw:
-            return "The game ended in a draw"
-        case .resignation:
-            return "By resignation"
+        
+        await MainActor.run {
+            postAccuracy = accuracy
+            postStars = rewards.stars
+            postXP = rewards.xp
+            postCoins = rewards.coins
+            bestLabel = labels.best
+            worstLabel = labels.worst
+            bestPly = labels.bestPly
+            worstPly = labels.worstPly
+            reviewMoves = reviews
+            showPostGame = true
         }
     }
     
@@ -298,5 +347,8 @@ struct BotGameView: View {
 }
 
 #Preview {
-    BotGameView(bot: BotRoster.rookieRyan)
+    NavigationStack {
+        BotGameView(bot: BotRoster.rookieRyan)
+    }
+    .modelContainer(for: PlayerProfile.self, inMemory: true)
 }

@@ -99,6 +99,7 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center)
             
             KPButton("Begin Your Path", style: .primary) {
+                UserDefaults.standard.set(true, forKey: "hasCompletedOnboarding")
                 withAnimation {
                     isPresented = false
                 }

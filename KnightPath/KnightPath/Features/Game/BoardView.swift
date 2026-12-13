@@ -141,6 +141,37 @@ struct BoardView: View {
         draggedPiece = nil
         dragOffset = .zero
     }
+    
+    private func squareAccessibilityLabel(square: Square) -> String {
+        if let piece = viewModel.gameState.piece(at: square) {
+            let colorStr = piece.color == .white ? "White" : "Black"
+            let kindStr: String
+            switch piece.kind {
+            case .king: kindStr = "king"
+            case .queen: kindStr = "queen"
+            case .rook: kindStr = "rook"
+            case .bishop: kindStr = "bishop"
+            case .knight: kindStr = "knight"
+            case .pawn: kindStr = "pawn"
+            }
+            return "\(colorStr) \(kindStr) on \(square.description)"
+        }
+        return "\(square.description), empty square"
+    }
+    
+    private func squareAccessibilityHint(square: Square) -> String {
+        if viewModel.selectedSquare == square {
+            return "Selected. Tap a legal move to complete."
+        }
+        if viewModel.legalMoves.contains(square) {
+            return "Legal move. Double tap to move here."
+        }
+        if let piece = viewModel.gameState.piece(at: square),
+           piece.color == (viewModel.gameState.currentPlayer == .white ? .white : .black) {
+            return "Double tap to select this piece."
+        }
+        return ""
+    }
 }
 
 struct SquareView: View {

@@ -55,6 +55,17 @@ struct PathData {
         chapter3
     ]
     
+    static func nodeId(forBotId botId: String) -> String? {
+        for chapter in chapters {
+            for node in chapter {
+                if case .bot(let id) = node.type, id == botId {
+                    return node.id
+                }
+            }
+        }
+        return nil
+    }
+    
     static let chapter1: [PathNode] = [
         PathNode(id: "c1-ryan", type: .bot(botId: "ryan"), chapter: 1, position: 0, state: .available),
         PathNode(id: "c1-puzzle1", type: .puzzle(theme: "forks", count: 3), chapter: 1, position: 1, state: .locked),

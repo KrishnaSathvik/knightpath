@@ -120,6 +120,22 @@ final class GameViewModel {
         capturedPieces = ([], [])
     }
     
+    /// Sole board-mutation entry for takebacks / practice undo.
+    func applyUndo() {
+        guard phase == .playing || phase.isPromotion else { return }
+        gameState.undo()
+        phase = .playing
+        selectedSquare = nil
+        legalMoves = []
+        lastMove = nil
+        updateCapturedPieces()
+        HapticsService.shared.tick()
+    }
+    
+    var canUndo: Bool {
+        !gameState.moveHistory.isEmpty
+    }
+    
     private func checkGameState() {
         if gameState.isCheckmate {
             let winner = gameState.currentPlayer.opposite
