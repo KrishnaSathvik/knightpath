@@ -156,6 +156,16 @@ struct BotGameView: View {
                 Text(viewModel.playerColor == .white ? "White" : "Black")
                     .font(KPFont.captionLarge())
                     .foregroundColor(KPColor.Text.secondary)
+                
+                let diff = viewModel.gameViewModel.materialDiff
+                let shown = viewModel.playerColor == .white ? diff : -diff
+                if shown != 0 {
+                    Text(shown > 0 ? "+\(shown)" : "\(shown)")
+                        .font(KPFont.captionLarge())
+                        .fontWeight(.semibold)
+                        .foregroundColor(shown > 0 ? KPColor.success : KPColor.danger)
+                        .accessibilityLabel("Material \(shown > 0 ? "up" : "down") \(abs(shown))")
+                }
             }
             
             Spacer()
@@ -206,6 +216,17 @@ struct BotGameView: View {
             .disabled(!viewModel.hintSystem.canUseHint())
             
             Spacer()
+            
+            Button {
+                viewModel.gameViewModel.apply(.draw)
+            } label: {
+                Text("Draw")
+                    .font(KPFont.bodySmall())
+                    .foregroundColor(KPColor.Text.secondary)
+                    .padding(.horizontal, KPSpacing.sm)
+                    .frame(minHeight: 44)
+            }
+            .accessibilityLabel("Offer draw")
             
             Button {
                 viewModel.resign()

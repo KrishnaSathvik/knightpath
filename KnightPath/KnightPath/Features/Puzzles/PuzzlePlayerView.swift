@@ -164,7 +164,7 @@ final class PuzzlePlayerViewModel {
         
         let expected = puzzle.solution[solutionIndex].lowercased()
         let lastMove = history[history.count - 1]
-        let actual = "\(lastMove.start.description)\(lastMove.end.description)".lowercased()
+        let actual = "\(lastMove.start.notation)\(lastMove.end.notation)".lowercased()
         
         // Ignore auto-reply plies already applied
         let playerMoveCount = playerPlyCount(in: history)
@@ -212,14 +212,14 @@ final class PuzzlePlayerViewModel {
         
         let uci = puzzle.solution[solutionIndex].lowercased()
         guard uci.count >= 4,
-              let from = Square(String(uci.prefix(2))),
-              let to = Square(String(uci.dropFirst(2).prefix(2))) else {
+              let from = Square.fromUCI(String(uci.prefix(2))),
+              let to = Square.fromUCI(String(uci.dropFirst(2).prefix(2))) else {
             awaitingAutoReply = false
             finishSolved()
             return
         }
         
-        gameViewModel.attemptMove(from: from, to: to)
+        gameViewModel.apply(.play(from: from, to: to))
         solutionIndex += 1
         awaitingAutoReply = false
         

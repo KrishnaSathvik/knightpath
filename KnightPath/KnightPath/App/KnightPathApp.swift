@@ -5,6 +5,7 @@ import SwiftData
 struct KnightPathApp: App {
     @State private var showSplash = true
     @State private var showOnboarding = false
+    @State private var appServices = AppServices()
     
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
@@ -19,7 +20,8 @@ struct KnightPathApp: App {
         do {
             return try ModelContainer(for: schema, configurations: [modelConfiguration])
         } catch {
-            fatalError("Could not create ModelContainer: \(error)")
+            // ModelContainer failure is unrecoverable at launch; surface clearly in crash logs.
+            preconditionFailure("Could not create ModelContainer: \(error)")
         }
     }()
     
@@ -28,6 +30,7 @@ struct KnightPathApp: App {
             ZStack {
                 MainTabView()
                     .modelContainer(sharedModelContainer)
+                    .environment(\.appServices, appServices)
                     .opacity(showSplash || showOnboarding ? 0 : 1)
                 
                 if showSplash {

@@ -95,9 +95,10 @@ actor UCIEngine {
         let candidates = try await analyze(position: position, multiPV: 1, moveTime: moveTime)
         guard let best = candidates.first else { return nil }
         
-        return position.legalMoves.first { move in
-            move.start.description == best.from && move.end.description == best.to
-        }
+        guard let from = Square.fromUCI(best.from),
+              let to = Square.fromUCI(best.to) else { return nil }
+        var board = Board(position: position)
+        return board.move(pieceAt: from, to: to)
     }
     
     private func sendCommand(_ command: String) async throws {
@@ -105,7 +106,9 @@ actor UCIEngine {
             throw EngineError.notRunning
         }
         
-        let data = (command + "\n").data(using: .utf8)!
+        guard let data = (command + "\n").data(using: .utf8) else {
+            throw EngineError.invalidResponse
+        }
         try inputPipe.fileHandleForWriting.write(contentsOf: data)
     }
     

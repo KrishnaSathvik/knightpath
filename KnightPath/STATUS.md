@@ -1,7 +1,7 @@
 # KnightPath v1 Implementation Status
 
-**Updated**: 2026-12-13 (America/Chicago)
-**Branch**: `cursor/phase-0a-design-system-6cae`
+**Updated**: 2026-12-13 (America/Chicago)  
+**Branch**: `cursor/fix-audit-blockers-6cae`
 
 ---
 
@@ -9,44 +9,39 @@
 
 | Area | State |
 |------|--------|
-| v1 feature code | DONE |
-| Bucket A image inventory (85) | DONE (AI-generated, style-anchored) |
+| ChessKit board core (`GameState` → `Board`) | DONE (rewritten) |
+| `GameViewModel.apply(_:)` mutation entry | DONE |
+| Xcode project membership (Swift + Resources + SPM) | DONE (regenerated) |
+| Path puzzle / drill / trophy sessions | DONE (playable, not auto-complete) |
+| Bucket A image inventory | DONE (84 imagesets + AppIcon + avatar) |
 | Bucket C Lottie (5) | DONE (placeholders) |
 | Sounds (5) | DONE (tone placeholders) |
+| AppServices DI root | DONE (bridges legacy `.shared`) |
 | Device / TestFlight QA | NEEDS-DEVICE-TEST |
 
 ---
 
-## Asset inventory (guide §2) — 85/85
-
-Generated phase-by-phase with prior outputs as style references.
-
-| Family | Count | Location |
-|--------|------:|----------|
-| Brand | 4 | Icons + AppIcon (`logo-shield`, `logo-knight-mark`, `bg-chess-pattern`, app icon) |
-| Pathy poses | 10 | `Assets.xcassets/Pathy/` |
-| Bot portraits (9×3) | 27 | `Assets.xcassets/Bots/` |
-| Chess pieces | 12 | `Assets.xcassets/Pieces/` |
-| Mode / node / reward icons | 14 | `Assets.xcassets/Icons/` |
-| Badges | 8 | `Assets.xcassets/Badges/` |
-| Path deco | 8 | `Assets.xcassets/Deco/` |
-| Onboarding heroes | 2 | `Assets.xcassets/Icons/` |
-
-**Lottie**: `confetti-burst`, `star-pop`, `level-up-ring`, `coin-rain`, `flame`  
-**Sounds**: `move`, `capture`, `check`, `victory`, `puzzle`
-
-### Quality note
-These are AI generations with bg keyed to transparency (except app icon / bg pattern). They replace empty slots and earlier procedural shapes. Final art QA (44pt piece readability, lighting consistency) should still be reviewed on device; regenerate outliers as needed.
-
-### Style anchors used
-1. `logo-shield` + `pathy-idle`  
-2. White knight as piece-set anchor  
-3. Bot neutrals as expression refs  
+## Still NEEDS-DEVICE-TEST
+- Stockfish / ChessKitEngine binary on device
+- Full Xcode archive / TestFlight
+- VoiceOver + 44pt board feel
+- Bot personality playtests
+- Path drill timers / puzzle theme coverage with real bundle
 
 ---
 
-## Still NEEDS-DEVICE-TEST
-- Stockfish / ChessKitEngine binary
-- SwiftData persistence
-- VoiceOver + performance
-- TestFlight archive
+## Known intentional gaps (v1.5+)
+- Boss Battles locked on Home
+- Opening books for Castle King / Gwen
+- Full Pathy pose coverage on every empty state
+- Cosmetics / IAP / online
+
+---
+
+## Manual test notes (when on Mac)
+1. Open `KnightPath.xcodeproj`, resolve packages, run on iPhone 16 simulator.
+2. Onboarding → make knight move → Home.
+3. Path: play Ryan; complete a puzzle node (3 puzzles); run a drill to mate.
+4. Daily puzzles: solve one; confirm sound/haptic.
+5. Practice: coach bubble + eval bar; takeback.
+6. Confirm Assets: pieces on board, bot portraits, mode icons.

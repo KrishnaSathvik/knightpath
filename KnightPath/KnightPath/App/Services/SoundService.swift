@@ -1,12 +1,17 @@
 import AVFoundation
 
 final class SoundService {
-    static let shared = SoundService()
+    /// Configured by `AppServices` at launch. Prefer injecting via AppServices.
+    private(set) static var shared = SoundService()
+    
+    static func configureShared(_ service: SoundService) {
+        shared = service
+    }
     
     private var isEnabled: Bool = true
     private var players: [String: AVAudioPlayer] = [:]
     
-    private init() {
+    init() {
         setupAudioSession()
     }
     

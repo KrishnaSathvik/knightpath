@@ -109,10 +109,12 @@ actor StockfishEngine {
     ) async throws -> Move? {
         await engine?.send(command: .setoption(id: "Skill Level", value: "\(skillLevel)"))
         let candidates = try await analyze(position: position, multiPV: 1, moveTime: moveTime)
-        guard let best = candidates.first else { return nil }
-        return position.legalMoves.first {
-            $0.start.description == best.from && $0.end.description == best.to
-        }
+        guard let best = candidates.first,
+              let from = Square.fromUCI(best.from),
+              let to = Square.fromUCI(best.to) else { return nil }
+        
+        var board = Board(position: position)
+        return board.move(pieceAt: from, to: to)
     }
     
     private func parseInfo(_ info: EngineResponse.Info) -> UCICandidate? {
@@ -140,12 +142,20 @@ actor StockfishEngine {
     }
     
     private func legalMoveFallback(position: Position, multiPV: Int) -> [UCICandidate] {
-        let moves = Array(position.legalMoves.prefix(max(1, multiPV)))
-        return moves.enumerated().map { index, move in
+        let board = Board(position: position)
+        let side = position.sideToMove
+        var pairs: [(from: Square, to: Square)] = []
+        for square in Square.allCases {
+            guard let piece = position.piece(at: square), piece.color == side else { continue }
+            for end in board.legalMoves(forPieceAt: square) {
+                pairs.append((square, end))
+            }
+        }
+        return Array(pairs.prefix(max(1, multiPV))).enumerated().map { index, pair in
             UCICandidate(
                 multiPVIndex: index + 1,
-                from: move.start.description,
-                to: move.end.description,
+                from: pair.from.notation,
+                to: pair.to.notation,
                 centipawns: 0,
                 depth: 0
             )
