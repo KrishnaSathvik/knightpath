@@ -9,6 +9,11 @@ struct PostGameView: View {
     let xpEarned: Int
     let coinsEarned: Int
     let hintsUsed: Int
+    var bestMoveLabel: String? = nil
+    var worstMoveLabel: String? = nil
+    var reviewMoves: [MoveReviewItem] = []
+    var bestPlyIndex: Int? = nil
+    var worstPlyIndex: Int? = nil
     
     let onDismiss: () -> Void
     let onRematch: () -> Void
@@ -18,6 +23,8 @@ struct PostGameView: View {
     @State private var showCoins = false
     @State private var currentXP = 0
     @State private var currentCoins = 0
+    @State private var showReview = false
+    @State private var reviewHighlight: Int? = nil
     
     var body: some View {
         ZStack {
@@ -54,7 +61,7 @@ struct PostGameView: View {
                     }
                     
                     accuracySection
-                    
+                    moveHighlights
                     actionButtons
                 }
                 .padding(KPSpacing.xl)
@@ -64,6 +71,70 @@ struct PostGameView: View {
         .onAppear {
             animateRewards()
         }
+        .sheet(isPresented: $showReview) {
+            GameReviewView(
+                moves: reviewMoves,
+                highlightPly: reviewHighlight,
+                onClose: { showReview = false }
+            )
+        }
+    }
+    
+    private var moveHighlights: some View {
+        VStack(spacing: KPSpacing.sm) {
+            if let bestMoveLabel {
+                Button {
+                    reviewHighlight = bestPlyIndex
+                    showReview = true
+                } label: {
+                    highlightRow(title: "Best move", value: bestMoveLabel, color: KPColor.success)
+                }
+                .buttonStyle(.plain)
+            }
+            
+            if let worstMoveLabel {
+                Button {
+                    reviewHighlight = worstPlyIndex
+                    showReview = true
+                } label: {
+                    highlightRow(title: "Worst blunder", value: worstMoveLabel, color: KPColor.danger)
+                }
+                .buttonStyle(.plain)
+            }
+            
+            if !reviewMoves.isEmpty && bestMoveLabel == nil && worstMoveLabel == nil {
+                Button {
+                    reviewHighlight = nil
+                    showReview = true
+                } label: {
+                    Text("Review game")
+                        .font(KPFont.body())
+                        .foregroundColor(KPColor.Brand.primary)
+                        .frame(minHeight: 44)
+                }
+            }
+        }
+    }
+    
+    private func highlightRow(title: String, value: String, color: Color) -> some View {
+        HStack {
+            Text(title)
+                .font(KPFont.body())
+                .foregroundColor(KPColor.Text.secondary)
+            Spacer()
+            Text(value)
+                .font(KPFont.bodyLarge())
+                .fontWeight(.semibold)
+                .foregroundColor(color)
+            Image(systemName: "chevron.right")
+                .foregroundColor(KPColor.Text.secondary)
+        }
+        .padding(KPSpacing.sm)
+        .frame(minHeight: 44)
+        .background(
+            RoundedRectangle(cornerRadius: KPRadius.sm)
+                .fill(KPColor.Background.soft)
+        )
     }
     
     private var resultBanner: some View {

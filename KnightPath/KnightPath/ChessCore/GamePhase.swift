@@ -4,6 +4,11 @@ enum GamePhase: Equatable {
     case playing
     case promotion(square: String, availablePieces: [String])
     case over(result: GameResult)
+    
+    var isPromotion: Bool {
+        if case .promotion = self { return true }
+        return false
+    }
 }
 
 enum GameResult: Equatable {
