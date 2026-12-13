@@ -150,23 +150,54 @@ struct HomeView: View {
     
     private var modeGrid: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: KPSpacing.md) {
-            modeCard(title: "Pass & Play", icon: "person.2.fill", color: KPColor.Brand.primary, isLocked: false) {
+            modeCard(
+                title: "Pass & Play",
+                asset: "icon-passplay",
+                systemIcon: "person.2.fill",
+                color: KPColor.Brand.primary,
+                isLocked: false
+            ) {
                 destination = .passAndPlay
             }
             
-            modeCard(title: "Daily Puzzles", icon: "puzzlepiece.fill", color: KPColor.Accent.gold, isLocked: false) {
+            modeCard(
+                title: "Daily Puzzles",
+                asset: "icon-puzzles",
+                systemIcon: "puzzlepiece.fill",
+                color: KPColor.Accent.gold,
+                isLocked: false
+            ) {
                 onOpenPuzzles?()
             }
             
-            modeCard(title: "Practice", icon: "target", color: KPColor.success, isLocked: false) {
+            modeCard(
+                title: "Practice",
+                asset: "icon-practice",
+                systemIcon: "target",
+                color: KPColor.success,
+                isLocked: false
+            ) {
                 destination = .practice
             }
             
-            modeCard(title: "Boss Battles", icon: "crown.fill", color: KPColor.danger, isLocked: true) {}
+            modeCard(
+                title: "Boss Battles",
+                asset: "icon-boss",
+                systemIcon: "crown.fill",
+                color: KPColor.danger,
+                isLocked: true
+            ) {}
         }
     }
     
-    private func modeCard(title: String, icon: String, color: Color, isLocked: Bool, action: @escaping () -> Void) -> some View {
+    private func modeCard(
+        title: String,
+        asset: String,
+        systemIcon: String,
+        color: Color,
+        isLocked: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             KPCard(background: .white) {
                 VStack(spacing: KPSpacing.sm) {
@@ -175,9 +206,7 @@ struct HomeView: View {
                             .fill(color.opacity(0.2))
                             .frame(width: 60, height: 60)
                         
-                        Image(systemName: icon)
-                            .font(.system(size: 28))
-                            .foregroundColor(color)
+                        AssetPlaceholder(asset, systemIcon: systemIcon, size: 40)
                     }
                     
                     Text(title)

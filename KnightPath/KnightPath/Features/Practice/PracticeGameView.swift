@@ -308,13 +308,13 @@ final class PracticeViewModel {
                 moveTime: 600
             )
             guard let best = candidates.first,
-                  let from = Square(best.from),
-                  let to = Square(best.to) else { return }
+                  let from = Square.fromUCI(best.from),
+                  let to = Square.fromUCI(best.to) else { return }
             hintSystem.showHint(from: from, to: to, evaluation: best.evaluation)
             coachMessage = CoachMessage(text: "Pathy hints: look at \(best.from)\(best.to).", severity: .tip)
         } catch {
-            if let move = gameViewModel.gameState.position.legalMoves.first {
-                hintSystem.showHint(from: move.start, to: move.end, evaluation: 0)
+            if let move = gameViewModel.gameState.allLegalMoves().first {
+                hintSystem.showHint(from: move.from, to: move.to, evaluation: 0)
             }
         }
     }
@@ -405,10 +405,10 @@ final class PracticeViewModel {
                     moveTime: moveTime
                 )
                 if let selected = bot.selectMove(from: candidates, position: gameViewModel.gameState.position),
-                   let from = Square(selected.from),
-                   let to = Square(selected.to) {
+                   let from = Square.fromUCI(selected.from),
+                   let to = Square.fromUCI(selected.to) {
                     await MainActor.run {
-                        gameViewModel.attemptMove(from: from, to: to)
+                        gameViewModel.apply(.play(from: from, to: to))
                     }
                     lastAnalyzedMoveCount = gameViewModel.gameState.moveHistory.count
                     if let best = candidates.first {
@@ -423,9 +423,9 @@ final class PracticeViewModel {
         }
         
         // Fallback when engine binary unavailable
-        if let move = gameViewModel.gameState.position.legalMoves.randomElement() {
+        if let move = gameViewModel.gameState.allLegalMoves().randomElement() {
             await MainActor.run {
-                gameViewModel.attemptMove(from: move.start, to: move.end)
+                gameViewModel.apply(.play(from: move.from, to: move.to))
             }
             lastAnalyzedMoveCount = gameViewModel.gameState.moveHistory.count
         }

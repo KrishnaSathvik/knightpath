@@ -23,9 +23,7 @@ struct OnboardingView: View {
         VStack(spacing: KPSpacing.xxxl) {
             Spacer()
             
-            Image(systemName: "person.3.fill")
-                .font(.system(size: 100))
-                .foregroundColor(KPColor.Brand.primary)
+            AssetPlaceholder("onboard-bots-lineup", systemIcon: "person.3.fill", size: 180)
             
             VStack(spacing: KPSpacing.md) {
                 Text("Battle Characters, Not Levels")
@@ -49,19 +47,7 @@ struct OnboardingView: View {
         VStack(spacing: KPSpacing.xxxl) {
             Spacer()
             
-            HStack(spacing: KPSpacing.lg) {
-                Image(systemName: "star.fill")
-                    .font(.system(size: 50))
-                    .foregroundColor(KPColor.Accent.gold)
-                
-                Image(systemName: "bitcoinsign.circle.fill")
-                    .font(.system(size: 50))
-                    .foregroundColor(KPColor.Accent.gold)
-                
-                Image(systemName: "flame.fill")
-                    .font(.system(size: 50))
-                    .foregroundColor(KPColor.streak)
-            }
+            AssetPlaceholder("onboard-rewards", systemIcon: "star.circle.fill", size: 180)
             
             VStack(spacing: KPSpacing.md) {
                 Text("Earn XP & Coins Every Game")
@@ -91,7 +77,10 @@ struct OnboardingView: View {
                 .foregroundColor(KPColor.Text.primary)
                 .multilineTextAlignment(.center)
             
-            MiniChessBoard()
+            HStack(alignment: .bottom, spacing: KPSpacing.md) {
+                AssetPlaceholder("pathy-point", systemIcon: "figure.wave", size: 64)
+                MiniChessBoard()
+            }
             
             Text("Move the knight to the highlighted square")
                 .font(KPFont.body())
@@ -145,9 +134,7 @@ struct MiniChessBoard: View {
             }
             
             if index == knightPosition {
-                Image(systemName: "star.fill")
-                    .font(.system(size: 30))
-                    .foregroundColor(.white)
+                AssetPlaceholder("piece-w-knight", systemIcon: "crown.fill", size: 36)
             }
         }
         .frame(width: 50, height: 50)

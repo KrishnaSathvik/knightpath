@@ -151,7 +151,7 @@ enum BotRoster {
     ) { candidate, position in
         var score = candidate.evaluation
         
-        if let targetSquare = Square(candidate.to),
+        if let targetSquare = Square.fromUCI(candidate.to),
            position.piece(at: targetSquare) != nil {
             score += 0.5
         }
@@ -333,7 +333,7 @@ enum BotRoster {
     ) { candidate, position in
         var score = candidate.evaluation
         
-        if let targetSquare = Square(candidate.to),
+        if let targetSquare = Square.fromUCI(candidate.to),
            position.piece(at: targetSquare) != nil {
             score -= 0.2
         }
@@ -388,7 +388,7 @@ enum BotRoster {
             score += 0.5
         }
         
-        if let targetSquare = Square(candidate.to),
+        if let targetSquare = Square.fromUCI(candidate.to),
            position.piece(at: targetSquare) != nil {
             score += 0.3
         }

@@ -114,8 +114,8 @@ final class BotGameViewModel {
             )
             
             guard let best = candidates.first,
-                  let fromSquare = Square(best.from),
-                  let toSquare = Square(best.to) else {
+                  let fromSquare = Square.fromUCI(best.from),
+                  let toSquare = Square.fromUCI(best.to) else {
                 return
             }
             
@@ -182,11 +182,11 @@ final class BotGameViewModel {
                 return
             }
             
-            if let fromSquare = Square(selectedCandidate.from),
-               let toSquare = Square(selectedCandidate.to) {
+            if let fromSquare = Square.fromUCI(selectedCandidate.from),
+               let toSquare = Square.fromUCI(selectedCandidate.to) {
                 
                 await MainActor.run {
-                    gameViewModel.attemptMove(from: fromSquare, to: toSquare)
+                    gameViewModel.apply(.play(from: fromSquare, to: toSquare))
                 }
                 
                 if gameViewModel.gameState.isCheck {
@@ -199,9 +199,9 @@ final class BotGameViewModel {
             }
         } catch {
             // Legal-move fallback when engine binary is unavailable
-            if let move = gameViewModel.gameState.position.legalMoves.randomElement() {
+            if let move = gameViewModel.gameState.allLegalMoves().randomElement() {
                 await MainActor.run {
-                    gameViewModel.attemptMove(from: move.start, to: move.end)
+                    gameViewModel.apply(.play(from: move.from, to: move.to))
                 }
             }
         }
@@ -247,7 +247,7 @@ final class BotGameViewModel {
     
     func persistInterruptedGame() {
         let history = gameViewModel.gameState.moveHistory.map {
-            "\($0.start.description)\($0.end.description)"
+            "\($0.start.notation)\($0.end.notation)"
         }
         GameStateManager.saveGame(
             position: gameViewModel.gameState.position,

@@ -1,56 +1,95 @@
 import SwiftUI
 import SwiftData
 
+private enum PathSession: Identifiable {
+    case bot(BotDefinition)
+    case puzzles(nodeId: String, title: String, themes: [String], count: Int)
+    case drill(DrillDefinition, nodeId: String)
+    
+    var id: String {
+        switch self {
+        case .bot(let bot): return "bot-\(bot.id)"
+        case .puzzles(let nodeId, _, _, _): return "puzzles-\(nodeId)"
+        case .drill(_, let nodeId): return "drill-\(nodeId)"
+        }
+    }
+}
+
 struct PathMapView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var profiles: [PlayerProfile]
     
     @State private var store = PathProgressStore()
     @State private var selectedNode: PathNode?
-    @State private var activeBot: BotDefinition?
+    @State private var activeSession: PathSession?
     
     private var profile: PlayerProfile? { profiles.first }
     
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: KPSpacing.xxxl) {
-                    ForEach(Array(store.chapters.enumerated()), id: \.offset) { chapterIndex, chapter in
-                        VStack(spacing: KPSpacing.xl) {
-                            chapterHeader(chapterIndex + 1)
-                            
-                            ForEach(chapter) { node in
-                                nodeView(node)
-                                    .onTapGesture {
-                                        switch node.state {
-                                        case .available, .completed, .inProgress:
-                                            selectedNode = node
-                                        case .locked:
-                                            break
+            ZStack {
+                KPColor.Background.soft.ignoresSafeArea()
+                AssetPlaceholder("bg-chess-pattern", systemIcon: "square.grid.3x3", size: 280)
+                    .opacity(0.1)
+                    .allowsHitTesting(false)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                
+                ScrollView {
+                    VStack(spacing: KPSpacing.xxxl) {
+                        pathyCoachBanner
+                        
+                        ForEach(Array(store.chapters.enumerated()), id: \.offset) { chapterIndex, chapter in
+                            VStack(spacing: KPSpacing.xl) {
+                                chapterHeader(chapterIndex + 1)
+                                
+                                ForEach(chapter) { node in
+                                    nodeView(node)
+                                        .onTapGesture {
+                                            switch node.state {
+                                            case .available, .completed, .inProgress:
+                                                selectedNode = node
+                                            case .locked:
+                                                break
+                                            }
                                         }
-                                    }
-                                    .accessibilityElement(children: .combine)
-                                    .accessibilityLabel("\(node.title), \(accessibilityState(node.state))")
-                                    .accessibilityAddTraits(node.state.isInteractable ? .isButton : [])
+                                        .accessibilityElement(children: .combine)
+                                        .accessibilityLabel("\(node.title), \(accessibilityState(node.state))")
+                                        .accessibilityAddTraits(node.state.isInteractable ? .isButton : [])
+                                }
                             }
                         }
                     }
+                    .padding()
+                    .padding(.bottom, 80)
                 }
-                .padding()
-                .padding(.bottom, 80)
             }
             .background(KPColor.Background.soft)
             .navigationTitle("Your Path")
             .sheet(item: $selectedNode) { node in
                 nodeDetailSheet(node)
             }
-            .navigationDestination(item: $activeBot) { bot in
-                BotGameView(bot: bot)
+            .fullScreenCover(item: $activeSession) { session in
+                sessionView(session)
             }
             .onAppear {
                 store.applyProgress()
             }
         }
+    }
+    
+    private var pathyCoachBanner: some View {
+        HStack(spacing: KPSpacing.md) {
+            AssetPlaceholder("pathy-point", systemIcon: "figure.wave", size: 56)
+            Text("Pathy: beat the glowing node to keep climbing.")
+                .font(KPFont.bodySmall())
+                .foregroundColor(KPColor.Text.primary)
+            Spacer(minLength: 0)
+        }
+        .padding(KPSpacing.md)
+        .background(
+            RoundedRectangle(cornerRadius: KPRadius.lg)
+                .fill(KPColor.Background.base)
+        )
     }
     
     private func chapterHeader(_ chapter: Int) -> some View {
@@ -109,9 +148,16 @@ struct PathMapView: View {
                 .fill(nodeIconBackground(node.state))
                 .frame(width: 44, height: 44)
             
-            Image(systemName: node.icon)
-                .font(.system(size: 20))
-                .foregroundColor(nodeIconColor(node.state))
+            switch node.type {
+            case .bot(let botId):
+                AssetPlaceholder("bot-\(botId)-neutral", systemIcon: "person.circle", size: 36)
+            case .puzzle:
+                AssetPlaceholder("icon-puzzles", systemIcon: "puzzlepiece.fill", size: 28)
+            case .drill:
+                AssetPlaceholder("node-drill", systemIcon: "stopwatch.fill", size: 28)
+            case .trophy:
+                AssetPlaceholder("node-trophy", systemIcon: "trophy.fill", size: 28)
+            }
         }
     }
     
@@ -187,27 +233,79 @@ struct PathMapView: View {
         selectedNode = nil
         switch node.type {
         case .bot(let botId):
-            activeBot = BotRoster.bot(withId: botId)
-        case .puzzle, .drill:
-            // Mark non-bot nodes complete with 2★ for v1 progression continuity
-            store.completeNode(id: node.id, stars: 2, profile: profile, context: modelContext)
-        case .trophy(let chapter):
-            if let profile {
-                let rewards = RewardCalculator.calculateRewards(
-                    gameType: .trophy,
-                    result: .checkmate(winner: .white),
-                    accuracy: 1.0,
-                    hintsUsed: 0,
-                    playerColor: .white
-                )
-                profile.addXP(rewards.xp)
-                profile.addCoins(rewards.coins)
-                let badge = Badge(id: "ch\(chapter)", name: "Chapter \(chapter) Complete")
-                profile.badges.append(badge)
-                try? modelContext.save()
+            if let bot = BotRoster.bot(withId: botId) {
+                activeSession = .bot(bot)
             }
-            store.completeNode(id: node.id, stars: 3, profile: profile, context: modelContext)
+        case .puzzle(let theme, let count):
+            activeSession = .puzzles(
+                nodeId: node.id,
+                title: node.title,
+                themes: PathPuzzleThemes.themes(for: theme),
+                count: count
+            )
+        case .drill(let id):
+            if let drill = DrillCatalog.drill(id: id) {
+                activeSession = .drill(drill, nodeId: node.id)
+            }
+        case .trophy(let chapter):
+            activeSession = .puzzles(
+                nodeId: node.id,
+                title: "Chapter \(chapter) Trophy",
+                themes: PathPuzzleThemes.chapterGauntletThemes(chapter: chapter),
+                count: 3
+            )
         }
+    }
+    
+    @ViewBuilder
+    private func sessionView(_ session: PathSession) -> some View {
+        switch session {
+        case .bot(let bot):
+            NavigationStack {
+                BotGameView(bot: bot)
+            }
+        case .puzzles(let nodeId, let title, let themes, let count):
+            PathPuzzleSessionView(
+                nodeId: nodeId,
+                title: title,
+                themes: themes,
+                count: count
+            ) { stars in
+                completePathNode(id: nodeId, stars: stars, isTrophy: nodeId.contains("trophy"))
+                activeSession = nil
+            }
+        case .drill(let drill, let nodeId):
+            DrillGameView(drill: drill) { stars in
+                completePathNode(id: nodeId, stars: max(stars, stars > 0 ? stars : 0), isTrophy: false)
+                activeSession = nil
+            }
+        }
+    }
+    
+    private func completePathNode(id: String, stars: Int, isTrophy: Bool) {
+        guard stars > 0 else { return }
+        if isTrophy, let profile {
+            let chapter: Int = {
+                if id.hasPrefix("c3") { return 3 }
+                if id.hasPrefix("c2") { return 2 }
+                return 1
+            }()
+            let rewards = RewardCalculator.calculateRewards(
+                gameType: .trophy,
+                result: .checkmate(winner: .white),
+                accuracy: 1.0,
+                hintsUsed: 0,
+                playerColor: .white
+            )
+            profile.addXP(rewards.xp)
+            profile.addCoins(rewards.coins)
+            let badge = Badge(id: "ch\(chapter)", name: "Chapter \(chapter) Complete")
+            if !profile.badges.contains(where: { $0.id == badge.id }) {
+                profile.badges.append(badge)
+            }
+            try? modelContext.save()
+        }
+        store.completeNode(id: id, stars: stars, profile: profile, context: modelContext)
     }
     
     private func botDetailView(_ bot: BotDefinition) -> some View {

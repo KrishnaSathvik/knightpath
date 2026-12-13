@@ -20,33 +20,39 @@ struct BoardView: View {
                     ForEach(ranks, id: \.self) { rank in
                         HStack(spacing: 0) {
                             ForEach(files, id: \.self) { file in
-                                if let square = Square("\(file)\(rank)") {
-                                    SquareView(
-                                        square: square,
-                                        piece: viewModel.gameState.piece(at: square),
-                                        isSelected: viewModel.selectedSquare == square,
-                                        isLegalMove: viewModel.legalMoves.contains(square),
-                                        isLastMove: isLastMoveSquare(square),
-                                        isCheck: isCheckSquare(square),
-                                        squareSize: squareSize
-                                    )
-                                    .accessibilityElement(children: .ignore)
-                                    .accessibilityLabel(squareAccessibilityLabel(square: square))
-                                    .accessibilityHint(squareAccessibilityHint(square: square))
-                                    .accessibilityAddTraits(viewModel.legalMoves.contains(square) ? .isButton : [])
-                                    .onTapGesture {
-                                        viewModel.selectSquare(square)
-                                    }
-                                    .gesture(
-                                        DragGesture(minimumDistance: 0)
-                                            .onChanged { value in
-                                                handleDragChanged(square: square, value: value)
-                                            }
-                                            .onEnded { value in
-                                                handleDragEnded(value: value, squareSize: squareSize, boardOrigin: CGPoint(x: (geometry.size.width - boardSize) / 2, y: (geometry.size.height - boardSize) / 2))
-                                            }
-                                    )
+                                let square = Square("\(file)\(rank)")
+                                SquareView(
+                                    square: square,
+                                    piece: viewModel.gameState.piece(at: square),
+                                    isSelected: viewModel.selectedSquare == square,
+                                    isLegalMove: viewModel.legalMoves.contains(square),
+                                    isLastMove: isLastMoveSquare(square),
+                                    isCheck: isCheckSquare(square),
+                                    squareSize: squareSize
+                                )
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(squareAccessibilityLabel(square: square))
+                                .accessibilityHint(squareAccessibilityHint(square: square))
+                                .accessibilityAddTraits(viewModel.legalMoves.contains(square) ? .isButton : [])
+                                .onTapGesture {
+                                    viewModel.selectSquare(square)
                                 }
+                                .gesture(
+                                    DragGesture(minimumDistance: 0)
+                                        .onChanged { value in
+                                            handleDragChanged(square: square, value: value)
+                                        }
+                                        .onEnded { value in
+                                            handleDragEnded(
+                                                value: value,
+                                                squareSize: squareSize,
+                                                boardOrigin: CGPoint(
+                                                    x: (geometry.size.width - boardSize) / 2,
+                                                    y: (geometry.size.height - boardSize) / 2
+                                                )
+                                            )
+                                        }
+                                )
                             }
                         }
                     }
@@ -133,9 +139,8 @@ struct BoardView: View {
         
         if file >= 0 && file < 8 && rank >= 1 && rank <= 8 {
             let fileStr = files[file]
-            if let targetSquare = Square("\(fileStr)\(rank)") {
-                viewModel.attemptMove(from: dragged.square, to: targetSquare)
-            }
+            let targetSquare = Square("\(fileStr)\(rank)")
+            viewModel.attemptMove(from: dragged.square, to: targetSquare)
         }
         
         draggedPiece = nil
@@ -154,9 +159,9 @@ struct BoardView: View {
             case .knight: kindStr = "knight"
             case .pawn: kindStr = "pawn"
             }
-            return "\(colorStr) \(kindStr) on \(square.description)"
+            return "\(colorStr) \(kindStr) on \(square.notation)"
         }
-        return "\(square.description), empty square"
+        return "\(square.notation), empty square"
     }
     
     private func squareAccessibilityHint(square: Square) -> String {
@@ -239,7 +244,7 @@ struct SquareView: View {
     }
     
     private var accessibilityLabel: String {
-        var label = square.description
+        var label = square.notation
         if let piece = piece {
             let colorStr = piece.color == .white ? "White" : "Black"
             let kindStr: String
@@ -251,9 +256,9 @@ struct SquareView: View {
             case .knight: kindStr = "knight"
             case .pawn: kindStr = "pawn"
             }
-            label = "\(colorStr) \(kindStr), \(square.description)"
+            label = "\(colorStr) \(kindStr), \(square.notation)"
         } else {
-            label = "\(square.description), empty"
+            label = "\(square.notation), empty"
         }
         if isSelected {
             label += ", selected"
