@@ -1,7 +1,6 @@
 # KnightPath v1 Implementation Status
 
 **Updated**: 2026-12-13 (America/Chicago)
-**Platform**: iOS 17+ SwiftUI
 **Branch**: `cursor/phase-0a-design-system-6cae`
 
 ---
@@ -10,84 +9,44 @@
 
 | Area | State |
 |------|--------|
-| Core architecture (MVVM + @Observable + SwiftData) | DONE |
-| Chess rules (ChessKit) | DONE |
-| Engine wiring (ChessKitEngine + fallback) | DONE (NEEDS-DEVICE-TEST for binary) |
-| Modes (Path, Pass & Play, Puzzles, Practice, Profile, Shell) | DONE |
-| Stubbed gameplay loops from prior STATUS | CLOSED |
-| Procedural / placeholder assets | DONE (replace with final art later) |
-| Device / Instruments verification | NEEDS-DEVICE-TEST |
+| v1 feature code | DONE |
+| Bucket A image inventory (85) | DONE (AI-generated, style-anchored) |
+| Bucket C Lottie (5) | DONE (placeholders) |
+| Sounds (5) | DONE (tone placeholders) |
+| Device / TestFlight QA | NEEDS-DEVICE-TEST |
 
 ---
 
-## Feature Matrix
+## Asset inventory (guide §2) — 85/85
 
-| Feature | Status | Notes |
-|---------|--------|-------|
-| Design tokens + KP components | DONE | |
-| Board tap/drag, promotion, VO labels | DONE | |
-| StockfishEngine + MultiPV + watchdog | DONE | Legal-move fallback if engine fails |
-| 9 bot personalities | DONE | |
-| Hints + accuracy tracking | DONE | |
-| Economy / SwiftData models | DONE | |
-| Path map + unlock progression | DONE | `PathProgressStore` |
-| Post-game rewards + review scrubber | DONE | Best/worst + `GameReviewView` |
-| Home hub + tab bar + navigation | DONE | |
-| Pass & Play (timer, flip, rewards) | DONE | |
-| Daily puzzles (300 FENs, daily-5, freeze, Perfect Day) | DONE | Bundle JSON + embedded fallback |
-| Practice (bots, color, takebacks, coach) | DONE | |
-| Splash + onboarding | DONE | Sets `hasCompletedOnboarding` |
-| Profile settings | DONE | |
-| Interrupted-game recovery banner | DONE | |
-| Lottie wrappers + Reduce Motion | DONE | Placeholder JSON animations |
-| App icon / launch / privacy | DONE | Procedural icon |
-| Piece + sound assets | DONE | Procedural PNG + tone WAV |
-| Final illustration art (Pathy, bots, badges) | STUBBED | Still AssetPlaceholder / simple icons |
-| Runtime performance / TestFlight | NEEDS-DEVICE-TEST | Mac/Xcode required |
+Generated phase-by-phase with prior outputs as style references.
 
----
+| Family | Count | Location |
+|--------|------:|----------|
+| Brand | 4 | Icons + AppIcon (`logo-shield`, `logo-knight-mark`, `bg-chess-pattern`, app icon) |
+| Pathy poses | 10 | `Assets.xcassets/Pathy/` |
+| Bot portraits (9×3) | 27 | `Assets.xcassets/Bots/` |
+| Chess pieces | 12 | `Assets.xcassets/Pieces/` |
+| Mode / node / reward icons | 14 | `Assets.xcassets/Icons/` |
+| Badges | 8 | `Assets.xcassets/Badges/` |
+| Path deco | 8 | `Assets.xcassets/Deco/` |
+| Onboarding heroes | 2 | `Assets.xcassets/Icons/` |
 
-## TODO Comments Still In Tree
+**Lottie**: `confetti-burst`, `star-pop`, `level-up-ring`, `coin-rain`, `flame`  
+**Sounds**: `move`, `capture`, `check`, `victory`, `puzzle`
 
-Run: `rg 'TODO' KnightPath/KnightPath -n`
+### Quality note
+These are AI generations with bg keyed to transparency (except app icon / bg pattern). They replace empty slots and earlier procedural shapes. Final art QA (44pt piece readability, lighting consistency) should still be reviewed on device; regenerate outliers as needed.
 
-Expected remaining themes:
-- Final Lottie art polish (placeholders ship)
-- Richer Pathy / bot portrait art
-- Optional deeper coach “before-move” eval snapshot
+### Style anchors used
+1. `logo-shield` + `pathy-idle`  
+2. White knight as piece-set anchor  
+3. Bot neutrals as expression refs  
 
 ---
 
-## Assets Shipped This Pass
-
-**Asset catalog**
-- `AppIcon.appiconset/AppIcon.png` (1024)
-- 12 chess piece imagesets (`piece-w/b-*`)
-- Brand/mode icons (`logo-*`, `icon-*`)
-
-**Resources**
-- `Resources/puzzles.json` (300 curated FENs)
-- `Resources/Sounds/*.wav` (move, capture, check, victory, puzzle)
-- `Resources/Lottie/*.json` (confetti-burst, star-pop, level-up-ring, coin-rain, flame)
-
-**Still for artists**
-- Pathy poses, bot portraits (3×9), badges, path decorations, polished Lottie/sound design
-
----
-
-## Device Checklist (cannot verify in this Linux agent)
-
-1. Resolve SPM (`ChessKit`, `ChessKitEngine`, `Lottie`) in Xcode
-2. Confirm Stockfish binary starts + returns MultiPV
-3. Play bot / practice / puzzle / pass-and-play smoke paths
-4. Confirm SwiftData persists across relaunch
-5. VoiceOver pass on board + tabs
-6. TestFlight archive
-
----
-
-## Verdict
-
-**Code for v1 feature set: complete.**  
-**Placeholder assets: in place so the app is not blocked on art.**  
-**Final art + on-device QA: remaining.**
+## Still NEEDS-DEVICE-TEST
+- Stockfish / ChessKitEngine binary
+- SwiftData persistence
+- VoiceOver + performance
+- TestFlight archive
