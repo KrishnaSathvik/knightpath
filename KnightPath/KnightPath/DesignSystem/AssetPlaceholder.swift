@@ -1,46 +1,52 @@
 import SwiftUI
+import UIKit
 
+/// Renders a named image asset when present; otherwise a clearly marked SF Symbol placeholder.
 struct AssetPlaceholder: View {
     let assetName: String
     let systemIcon: String
     let size: CGFloat
     
-    init(_ assetName: String, systemIcon: String = "photo", size: CGFloat = 100) {
+    init(_ assetName: String, systemIcon: String, size: CGFloat = 48) {
         self.assetName = assetName
         self.systemIcon = systemIcon
         self.size = size
     }
     
     var body: some View {
-        VStack(spacing: KPSpacing.xs) {
-            RoundedRectangle(cornerRadius: KPRadius.md)
-                .fill(KPColor.Card.border.opacity(0.3))
+        if UIImage(named: assetName) != nil {
+            Image(assetName)
+                .resizable()
+                .scaledToFit()
                 .frame(width: size, height: size)
-                .overlay(
-                    Image(systemName: systemIcon)
-                        .font(.system(size: size * 0.4))
-                        .foregroundColor(KPColor.Text.secondary.opacity(0.5))
-                )
-            
-            Text(assetName)
-                .font(KPFont.captionSmall())
-                .foregroundColor(KPColor.Text.secondary)
-                .multilineTextAlignment(.center)
-                .frame(width: size)
+                .accessibilityHidden(true)
+        } else {
+            ZStack {
+                RoundedRectangle(cornerRadius: max(6, size * 0.15))
+                    .fill(KPColor.Brand.primary.opacity(0.12))
+                    .frame(width: size, height: size)
+                
+                Image(systemName: systemIcon)
+                    .font(.system(size: size * 0.45))
+                    .foregroundColor(KPColor.Brand.primary)
+            }
+            .overlay(alignment: .bottom) {
+                if size >= 48 {
+                    Text(assetName)
+                        .font(.system(size: 8, design: .rounded))
+                        .foregroundColor(KPColor.Text.secondary)
+                        .lineLimit(1)
+                        .padding(.bottom, 2)
+                }
+            }
+            .accessibilityLabel(assetName)
         }
     }
 }
 
-#Preview("Asset Placeholders") {
-    VStack(spacing: KPSpacing.lg) {
-        HStack(spacing: KPSpacing.md) {
-            AssetPlaceholder("piece-w-knight", systemIcon: "crown.fill", size: 80)
-            AssetPlaceholder("bot-greg-neutral", systemIcon: "person.circle", size: 80)
-            AssetPlaceholder("icon-coin", systemIcon: "bitcoinsign.circle", size: 60)
-        }
-        
-        AssetPlaceholder("pathy-idle", systemIcon: "figure.wave", size: 120)
+#Preview {
+    HStack {
+        AssetPlaceholder("piece-w-knight", systemIcon: "star.fill", size: 64)
+        AssetPlaceholder("missing-asset", systemIcon: "questionmark", size: 64)
     }
-    .padding()
-    .background(KPColor.Background.soft)
 }
