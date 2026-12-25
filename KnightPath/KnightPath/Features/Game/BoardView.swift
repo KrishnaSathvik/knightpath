@@ -112,7 +112,7 @@ struct BoardView: View {
         let isLifted = isDragged || game.selectedSquare == item.square
         let home = center(item.square, cell)
         return PieceImage(piece: item.piece)
-            .frame(width: cell * 0.9, height: cell * 0.9)
+            .frame(width: cell * 0.95, height: cell * 0.95)
             .scaleEffect(isDragged ? 1.35 : isLifted ? 1.12 : 1, anchor: .bottom)
             .shadow(color: .black.opacity(isLifted ? 0.35 : 0.2), radius: isLifted ? 5 : 1, y: isLifted ? 5 : 1)
             .position(isDragged ? CGPoint(x: drag?.location.x ?? home.x, y: (drag?.location.y ?? home.y) - cell * 0.5) : home)

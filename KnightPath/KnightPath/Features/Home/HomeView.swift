@@ -14,37 +14,45 @@ struct HomeView: View {
     }
 
     private var home: some View {
-        ScrollView {
-            VStack(spacing: KPSpacing.sm) {
-                KPHeader()
+        GeometryReader { proxy in
+            ScrollView {
                 VStack(spacing: KPSpacing.sm) {
-                    if let saved, let bot = BotRoster.bot(withId: saved.botID) { resumeBanner(saved, bot) }
-                    hero
-                    HStack(spacing: KPSpacing.sm) {
-                        ModeCard(title: "Pass & Play", art: "icon-passplay", action: { router.homePage = .passAndPlay }) {
-                            Text("Play with a friend").kpText(.caption, KPColor.Text.secondary)
-                        }
-                        ModeCard(title: "Daily Puzzles", art: "icon-puzzles", action: { router.open(.puzzles) }) { dailyCount }
-                    }
-                    HStack(spacing: KPSpacing.sm) {
-                        ModeCard(title: "Practice", art: "icon-practice", action: { router.homePage = .practice }) {
-                            Text("Sharpen your skills").kpText(.caption, KPColor.Text.secondary)
-                        }
-                        ModeCard(title: "Boss Battles", art: "icon-boss", isLocked: true, action: {}) {
-                            Text("Coming soon").kpText(.caption, KPColor.Text.secondary)
-                        }
-                    }
+                    KPHeader()
+                    cards
                 }
-                .padding(.horizontal, KPSpacing.md)
+                .padding(.top, 2)
+                .padding(.bottom, 10)
+                // The four small cards take up the slack on tall phones.
+                .frame(minHeight: proxy.size.height)
             }
-            .padding(.top, 2)
-            .padding(.bottom, KPSpacing.sm)
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
         .onChange(of: router.route == nil) { _, isClosed in
             if isClosed { saved = SavedGame.load() }
         }
+    }
+
+    private var cards: some View {
+        VStack(spacing: KPSpacing.sm) {
+            if let saved, let bot = BotRoster.bot(withId: saved.botID) { resumeBanner(saved, bot) }
+            hero
+            HStack(spacing: KPSpacing.sm) {
+                ModeCard(title: "Pass & Play", art: "icon-passplay", action: { router.homePage = .passAndPlay }) {
+                    Text("Play with a friend").kpText(.caption, KPColor.Text.secondary)
+                }
+                ModeCard(title: "Daily Puzzles", art: "icon-puzzles", action: { router.open(.puzzles) }) { dailyCount }
+            }
+            HStack(spacing: KPSpacing.sm) {
+                ModeCard(title: "Practice", art: "icon-practice", action: { router.homePage = .practice }) {
+                    Text("Sharpen your skills").kpText(.caption, KPColor.Text.secondary)
+                }
+                ModeCard(title: "Boss Battles", art: "icon-boss", isLocked: true, action: {}) {
+                    Text("Coming soon").kpText(.caption, KPColor.Text.secondary)
+                }
+            }
+        }
+        .padding(.horizontal, KPSpacing.md)
     }
 
     private var dailyCount: some View {
@@ -97,29 +105,43 @@ struct HomeView: View {
             .accessibilityLabel("Challenge \(bot.name)")
         }
         .padding(KPSpacing.md)
-        .background(alignment: .bottomTrailing) { heroArt(bot).padding(.bottom, 74) }
-        .kpCard(LinearGradient(colors: [Color(hex: 0xF4EFFF), .white], startPoint: .topLeading, endPoint: .bottomTrailing))
-        .padding(.top, KPSpacing.xs)
+        .background(alignment: .bottomTrailing) {
+            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 190, height: 212)
+                .frame(width: 190, height: 212, alignment: .bottom)
+                .padding(.bottom, 75)
+                .accessibilityHidden(true)
+        }
+        .background { heroScene.clipShape(RoundedRectangle(cornerRadius: KPRadius.card, style: .continuous)) }
+        .kpCard(LinearGradient(colors: [Color(hex: 0xF3EDFF), .white], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .padding(.top, 6)
     }
 
     private var line: some View { Rectangle().fill(KPColor.Brand.mist).frame(height: 1) }
 
-    private func heroArt(_ bot: BotDefinition) -> some View {
-        ZStack(alignment: .bottom) {
-            RadialGradient(colors: [KPColor.Brand.light.opacity(0.28), .clear], center: .bottom, startRadius: 0, endRadius: 150)
-                .frame(width: 220, height: 190)
-            ghost("king", 170).offset(x: -78)
-            ghost("queen", 150).offset(x: 84)
-            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 190, height: 212)
-                .frame(width: 190, height: 212, alignment: .bottom)
+    /// A hall of tall pieces in purple mist, behind the opponent.
+    private var heroScene: some View {
+        ZStack(alignment: .bottomTrailing) {
+            FloorTiles(columns: 10, rows: 4)
+                .fill(LinearGradient(colors: [KPColor.Brand.mist.opacity(0), KPColor.Brand.mist.opacity(0.55)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 380, height: 92)
+                .offset(x: 60)
+            ghost("ghost-king", 178, 0.42).offset(x: -150, y: -70)
+            ghost("ghost-darkqueen", 172, 0.62).offset(x: 6, y: -78)
+            RadialGradient(colors: [KPColor.Brand.light.opacity(0.42), KPColor.Brand.light.opacity(0)], center: .center, startRadius: 0, endRadius: 130)
+                .frame(width: 330, height: 190)
+                .offset(x: 70, y: -20)
         }
-        .frame(width: 200)
-        .overlay { SparkleField(spots: [(0.02, 0.45, 12), (0.95, 0.12, 13)], color: KPColor.Brand.mist) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .overlay { SparkleField(spots: [(0.5, 0.36, 15), (0.94, 0.09, 15), (0.56, 0.62, 10)], color: KPColor.Brand.mist) }
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private func ghost(_ kind: String, _ height: CGFloat) -> some View {
-        AssetPlaceholder("piece-w-\(kind)", systemIcon: "crown", height: height).colorMultiply(KPColor.Brand.mist).opacity(0.3)
+    private func ghost(_ name: String, _ height: CGFloat, _ strength: Double) -> some View {
+        AssetPlaceholder(name, systemIcon: "crown", height: height)
+            .colorMultiply(Color(hex: 0xB9A5F2))
+            .mask { LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom) }
+            .opacity(strength)
     }
 
     // MARK: - Unfinished game
@@ -159,19 +181,20 @@ struct ModeCard<Detail: View>: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 3) {
-                AssetPlaceholder(art, systemIcon: "square.grid.2x2.fill", height: 74)
-                    .frame(maxWidth: .infinity)
+                Color.clear
+                    .frame(minHeight: 60, idealHeight: 60, maxHeight: 84)
+                    .overlay { AssetPlaceholder(art, systemIcon: "square.grid.2x2.fill").frame(maxHeight: 84) }
                     .background(alignment: .bottom) { floor }
                     .overlay {
-                        SparkleField(spots: [(0.12, 0.2, 8), (0.88, 0.45, 10), (0.78, 0.08, 7)],
-                                     color: isLocked ? KPColor.Accent.goldLight : KPColor.Brand.mist)
+                        SparkleField(spots: [(0.09, 0.2, 10), (0.92, 0.5, 13), (0.84, 0.08, 9), (0.14, 0.68, 11)],
+                                     color: isLocked ? KPColor.Accent.glint : KPColor.Brand.mist)
                     }
                 Text(title)
                     .kpText(.heading, isLocked ? KPColor.Text.secondary : KPColor.Text.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .padding(.top, 4)
-                detail.frame(minHeight: 22, alignment: .center)
+                detail.frame(minHeight: 20, alignment: .center)
             }
             .padding(12)
             .overlay(alignment: .bottomTrailing) {
@@ -189,6 +212,9 @@ struct ModeCard<Detail: View>: View {
     }
 
     private var floor: some View {
-        Ellipse().fill(KPColor.Background.lavender).frame(height: 20).padding(.horizontal, 10).offset(y: 5)
+        FloorTiles(columns: 8, rows: 3)
+            .fill(LinearGradient(colors: [KPColor.Background.lavender.opacity(0.2), KPColor.Background.lavender], startPoint: .top, endPoint: .bottom))
+            .frame(height: 38)
+            .offset(y: 4)
     }
 }

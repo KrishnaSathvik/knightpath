@@ -20,13 +20,13 @@ struct PostGameView: View {
             KPBackdrop()
             VStack(spacing: 0) {
                 ScrollView {
-                    VStack(spacing: KPSpacing.sm) {
+                    VStack(spacing: 9) {
                         KPHeader()
-                        VStack(spacing: -16) {
+                        VStack(spacing: -22) {
                             BigWord(word: won ? "VICTORY" : isDraw ? "DRAW" : "DEFEAT", isGold: won).zIndex(0)
                             opponent.zIndex(1)
                         }
-                        if won { StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 70) }
+                        if won { StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 82).padding(.top, -4) }
                         payRow
                         extras
                         highlights
@@ -48,7 +48,7 @@ struct PostGameView: View {
     private var opponent: some View {
         HStack(alignment: .center, spacing: 10) {
             AssetPlaceholder("bot-\(match.bot.id)-\(won ? "defeated" : isDraw ? "neutral" : "taunt")", systemIcon: "person.fill",
-                             width: 190, height: 128)
+                             width: 206, height: 136)
             KPBubble(text: match.closingLine, role: .label).padding(.top, 20)
         }
         .padding(.horizontal, KPSpacing.md)
@@ -59,9 +59,9 @@ struct PostGameView: View {
     private var payRow: some View {
         HStack(spacing: 0) {
             if let payout {
-                pay(payout.rewards.xp, "XP", KPColor.Brand.dark) { XPBadge(size: 42) }
+                pay(payout.rewards.xp, "XP", KPColor.Brand.dark) { XPBadge(size: 46) }
                 divider
-                pay(payout.rewards.coins, "coins", KPColor.Accent.goldText) { CoinView(size: 36) }
+                pay(payout.rewards.coins, "coins", KPColor.Accent.goldText) { CoinView(size: 42) }
                 divider
             }
             AccuracyRing(value: match.accuracy).frame(maxWidth: .infinity)
@@ -75,7 +75,7 @@ struct PostGameView: View {
         HStack(spacing: 7) {
             icon()
             VStack(spacing: -3) {
-                CountUpText(value: amount).kpText(.heading, color)
+                CountUpText(value: amount).kpText(.button, color)
                 Text(unit).kpText(.caption, color).fontWeight(.bold)
             }
         }
@@ -143,12 +143,12 @@ struct PostGameView: View {
                 }
             }
             if won {
-                AssetPlaceholder("hero-celebrate", systemIcon: "figure.wave", height: 118).padding(.trailing, -10)
+                AssetPlaceholder("hero-celebrate", systemIcon: "figure.wave", height: 134).padding(.trailing, -10).padding(.top, -16)
             }
         }
         .padding(.horizontal, KPSpacing.md)
         .padding(.vertical, KPSpacing.xs)
-        .background(.white)
+        .background(alignment: .bottom) { Color.white.ignoresSafeArea(edges: .bottom) }
     }
 
     private var nextIsBot: Bool { player.currentNode?.botID != nil }
@@ -185,7 +185,7 @@ struct PayoutExtras: View {
             if payout.isPerfectDay { line("Perfect Day! All five on the first try.") { AssetPlaceholder("icon-trophy", systemIcon: "trophy.fill", size: 26) } }
             if let bonus = payout.streakBonus { line("Streak milestone: +\(bonus) coins") { FlameView(size: 26) } }
             ForEach(payout.newBadges, id: \.self) { badge in
-                line("New badge: \(badge.title)") { AssetPlaceholder("badge-\(badge.rawValue)", systemIcon: "rosette", size: 28) }
+                line("New badge: \(badge.title)") { BadgeView(kind: badge, isEarned: true, size: 28, sparkles: false) }
             }
         }
     }
@@ -207,7 +207,7 @@ struct PayoutExtras: View {
 
 struct AccuracyRing: View {
     let value: Double
-    var size: CGFloat = 56
+    var size: CGFloat = 60
     @State private var shown = 0.0
 
     var body: some View {
@@ -254,7 +254,7 @@ private struct HighlightCard: View {
             Spacer(minLength: 0)
             MiniBoard(fen: review.fenBefore, arrow: review.uci, arrowColor: isGood ? KPColor.success : KPColor.danger,
                       theme: player.progress.boardTheme, isFlipped: isFlipped)
-                .frame(maxWidth: 170)
+                .frame(maxWidth: 176)
         }
         .padding(9)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -37,13 +37,25 @@ struct RootView: View {
     @Environment(PlayerStore.self) private var player
     @Environment(\.scenePhase) private var scenePhase
 
+    private var firstPage: Int {
+        #if DEBUG
+        if DemoScreen.requested == .onboarding { return 2 }
+        #endif
+        return 0
+    }
+
     var body: some View {
         ZStack {
             if showsSplash {
-                SplashView { withAnimation(.easeInOut(duration: 0.4)) { showsSplash = false } }
+                SplashView {
+                    #if DEBUG
+                    if DemoScreen.requested == .splash { return }
+                    #endif
+                    withAnimation(.easeInOut(duration: 0.4)) { showsSplash = false }
+                }
                     .transition(.opacity)
             } else if !player.progress.hasOnboarded {
-                OnboardingView { withAnimation { player.update { $0.hasOnboarded = true } } }
+                OnboardingView(page: firstPage) { withAnimation { player.update { $0.hasOnboarded = true } } }
                     .transition(.opacity)
             } else {
                 MainTabView().transition(.opacity)

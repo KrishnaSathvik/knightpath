@@ -121,7 +121,7 @@ private struct FirstMovePage: View {
             Text("Make your\nfirst move")
                 .kpText(.hero)
                 .multilineTextAlignment(.center)
-                .overlay { SparkleField(spots: [(-0.12, 0, 16), (1.12, 0.95, 16)]) }
+                .overlay { SparkleField(spots: [(-0.1, 0, 21), (1.1, 0.95, 21)]) }
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: KPSpacing.xs)
             ZStack(alignment: .topLeading) {
@@ -145,7 +145,8 @@ private struct FirstMovePage: View {
                     target(cell)
                     trail(cell)
                 }
-                AssetPlaceholder("piece-w-knight", systemIcon: "crown.fill", size: cell * 0.92)
+                AssetPlaceholder("piece-w-knight", systemIcon: "crown.fill", size: cell)
+                    .scaleEffect(x: -1)
                     .shadow(color: .black.opacity(0.3), radius: 3, y: 3)
                     .position(center(hasMoved ? goal : start, cell))
                     .offset(pull)
@@ -221,23 +222,21 @@ private struct FirstMovePage: View {
     }
 }
 
-/// Pale chess pieces in the margins.
+/// Pale outlines of chess pieces in the margins.
 struct GhostPieces: View {
     var body: some View {
         GeometryReader { proxy in
-            ghost("knight", 130, x: proxy.size.width - 18, y: 80)
-            ghost("queen", 90, x: 14, y: 130)
-            ghost("rook", 104, x: 14, y: proxy.size.height * 0.72)
-            ghost("pawn", 80, x: proxy.size.width - 12, y: proxy.size.height * 0.62)
+            let width = proxy.size.width, height = proxy.size.height
+            line("knight", 124, x: width - 38, y: 70)
+            line("king", 96, x: 18, y: 128)
+            line("pawn", 62, x: width - 20, y: height * 0.58)
+            line("rook", 92, x: 29, y: height * 0.68)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private func ghost(_ kind: String, _ size: CGFloat, x: CGFloat, y: CGFloat) -> some View {
-        AssetPlaceholder("piece-w-\(kind)", systemIcon: "circle", size: size)
-            .colorMultiply(KPColor.Brand.mist)
-            .opacity(0.16)
-            .position(x: x, y: y)
+    private func line(_ name: String, _ height: CGFloat, x: CGFloat, y: CGFloat) -> some View {
+        AssetPlaceholder("line-\(name)", systemIcon: "crown", height: height).position(x: x, y: y)
     }
 }

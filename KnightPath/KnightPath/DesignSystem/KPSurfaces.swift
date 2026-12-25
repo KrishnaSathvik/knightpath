@@ -3,7 +3,7 @@ import SwiftUI
 extension View {
     /// The bordered card every screen is built from.
     func kpCard(_ fill: some ShapeStyle = Color.white, border: Color = KPColor.Card.border, radius: CGFloat = KPRadius.card,
-                lineWidth: CGFloat = 1.5) -> some View {
+                lineWidth: CGFloat = 1) -> some View {
         background {
             let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
             shape.fill(fill)
@@ -85,19 +85,17 @@ struct KPAvatarRing: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(KPColor.Card.border, lineWidth: 1.5)
+            Circle().strokeBorder(KPColor.Card.border, lineWidth: 1)
             Circle()
                 .trim(from: 0, to: shown)
-                .stroke(KPColor.Brand.primary, style: StrokeStyle(lineWidth: size * 0.065, lineCap: .round))
+                .stroke(KPColor.primaryFill, style: StrokeStyle(lineWidth: size * 0.06, lineCap: .round))
+                .padding(size * 0.03)
                 .rotationEffect(.degrees(-90))
-            Circle()
-                .fill(LinearGradient(colors: [.white, Color(hex: 0xE9E6F0)], startPoint: .top, endPoint: .bottom))
-                .overlay(alignment: .bottom) {
-                    AssetPlaceholder("hero-scepter", systemIcon: "person.fill", width: size * 0.92)
-                        .offset(x: -size * 0.02, y: size * 0.05)
-                }
+            AssetPlaceholder("hero-face", systemIcon: "person.fill")
+                .scaleEffect(1.07)
                 .clipShape(Circle())
-                .padding(size * 0.075)
+                .overlay { Circle().strokeBorder(KPColor.Card.border, lineWidth: 1) }
+                .padding(size * 0.085)
         }
         .frame(width: size, height: size)
         .overlay(alignment: .bottom) {
@@ -176,11 +174,11 @@ struct KPHeader: View {
                 }
             }
             VStack(spacing: 0) {
-                AssetPlaceholder("logo-shield", systemIcon: "shield.fill", height: 66)
-                Text("KnightPath").kpText(.title).padding(.top, -2)
+                AssetPlaceholder("logo-shield", systemIcon: "shield.fill", height: 68)
+                Text("KnightPath").kpText(.wordmark).padding(.top, -4)
                 HStack(spacing: 4) {
-                    Text("Your chess adventure awaits").kpText(.tiny, KPColor.Text.secondary)
-                    SparkleView(size: 13)
+                    Text("Your chess adventure awaits").kpText(.caption, KPColor.Text.secondary).fixedSize()
+                    SparkleView(size: 19)
                 }
             }
             .padding(.top, 2)

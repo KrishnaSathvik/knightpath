@@ -34,24 +34,6 @@ struct StarShape: Shape {
     }
 }
 
-/// The lit and shaded sides of a gem-cut star.
-struct StarFacets: Shape {
-    let lit: Bool
-
-    func path(in rect: CGRect) -> Path {
-        let points = StarShape.points(in: rect)
-        let center = CGPoint(x: rect.midX, y: rect.midY + rect.height * 0.045)
-        var path = Path()
-        for index in points.indices where index.isMultiple(of: 2) == lit {
-            path.move(to: center)
-            path.addLine(to: points[index])
-            path.addLine(to: points[(index + 1) % points.count])
-            path.closeSubpath()
-        }
-        return path
-    }
-}
-
 struct SparkleShape: Shape {
     func path(in rect: CGRect) -> Path {
         let c = CGPoint(x: rect.midX, y: rect.midY)
@@ -151,32 +133,35 @@ struct PawnShape: Shape {
     }
 }
 
-/// One sword, point up.
+/// One sword, point up, long enough to reach the corners of its frame when it is turned.
 private struct SwordShape: Shape {
     func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.midX + x * w, y: rect.minY + y * h) }
+        let w = rect.width, top = rect.minY - rect.height * 0.14, h = rect.height * 1.28
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.midX + x * w, y: top + y * h) }
         var path = Path()
-        path.addLines([p(0, 0), p(0.1, 0.1), p(0.1, 0.68), p(-0.1, 0.68), p(-0.1, 0.1)])
+        path.addLines([p(0, 0), p(0.085, 0.1), p(0.085, 0.67), p(-0.085, 0.67), p(-0.085, 0.1)])
         path.closeSubpath()
-        path.addRoundedRect(in: CGRect(x: rect.midX - w * 0.26, y: rect.minY + h * 0.69, width: w * 0.52, height: h * 0.075),
-                            cornerSize: CGSize(width: 1, height: 1))
-        path.addRect(CGRect(x: rect.midX - w * 0.05, y: rect.minY + h * 0.76, width: w * 0.1, height: h * 0.14))
-        path.addEllipse(in: CGRect(x: rect.midX - w * 0.09, y: rect.minY + h * 0.88, width: w * 0.18, height: h * 0.12))
+        path.addRoundedRect(in: CGRect(x: rect.midX - w * 0.23, y: top + h * 0.68, width: w * 0.46, height: h * 0.075),
+                            cornerSize: CGSize(width: w * 0.035, height: w * 0.035))
+        path.addRect(CGRect(x: rect.midX - w * 0.05, y: top + h * 0.755, width: w * 0.1, height: h * 0.14))
+        path.addEllipse(in: CGRect(x: rect.midX - w * 0.085, y: top + h * 0.87, width: w * 0.17, height: h * 0.12))
         return path
     }
 }
 
 struct CrossedSwords: View {
     var size: CGFloat = 24
-    var color = Color.white
 
     var body: some View {
         ZStack {
-            SwordShape().fill(color).rotationEffect(.degrees(45))
-            SwordShape().fill(color).rotationEffect(.degrees(-45))
+            SwordShape().rotationEffect(.degrees(45))
+            // A gap where the front blade crosses the back one.
+            SwordShape().stroke(.black, lineWidth: size * 0.07).rotationEffect(.degrees(-45)).blendMode(.destinationOut)
+            SwordShape().rotationEffect(.degrees(-45))
         }
         .frame(width: size, height: size)
+        .padding(size * 0.06)
+        .compositingGroup()
         .accessibilityHidden(true)
     }
 }
@@ -201,12 +186,44 @@ struct RibbonShape: Shape {
 struct RibbonTail: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        path.addLines([
-            CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.1), CGPoint(x: rect.maxX, y: rect.minY),
-            CGPoint(x: rect.maxX, y: rect.maxY - rect.height * 0.08), CGPoint(x: rect.minX, y: rect.maxY),
-            CGPoint(x: rect.minX + rect.width * 0.32, y: rect.midY)
-        ])
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.16))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.minX + rect.width * 0.5, y: rect.minY + rect.height * 0.12))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY + rect.height * 0.12),
+                          control: CGPoint(x: rect.minX + rect.width * 0.5, y: rect.maxY + rect.height * 0.1))
+        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.26, y: rect.midY + rect.height * 0.12))
         path.closeSubpath()
+        return path
+    }
+}
+
+/// The dark underside where a ribbon turns back on itself.
+struct FoldShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addLines([CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY)])
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Faint floor tiles running away from the viewer.
+struct FloorTiles: Shape {
+    var columns = 8
+    var rows = 3
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        func point(_ column: Int, _ row: Int) -> CGPoint {
+            let depth = CGFloat(row) / CGFloat(rows), reach = 0.62 + 0.38 * depth
+            return CGPoint(x: rect.midX + (CGFloat(column) / CGFloat(columns) - 0.5) * rect.width * reach, y: rect.minY + rect.height * pow(depth, 1.3))
+        }
+        for row in 0..<rows {
+            for column in 0..<columns where (row + column).isMultiple(of: 2) {
+                path.addLines([point(column, row), point(column + 1, row), point(column + 1, row + 1), point(column, row + 1)])
+                path.closeSubpath()
+            }
+        }
         return path
     }
 }

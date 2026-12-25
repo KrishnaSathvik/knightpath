@@ -14,11 +14,12 @@ struct BotPortrait: View {
         let shape = RoundedRectangle(cornerRadius: isRound ? size / 2 : size * 0.26, style: isRound ? .circular : .continuous)
         shape.fill(LinearGradient(colors: [.white, Color(hex: 0xE4DEF5)], startPoint: .top, endPoint: .bottom))
             .overlay(alignment: .bottom) {
-                AssetPlaceholder("bot-\(bot.id)-\(mood.rawValue)", systemIcon: "person.fill", width: size * 0.96, height: size * 0.96)
-                    .offset(y: size * 0.04)
+                AssetPlaceholder("bot-\(bot.id)-\(mood.rawValue)", systemIcon: "person.fill", height: size * 0.98)
+                    .fixedSize()
+                    .offset(y: size * 0.02)
             }
             .clipShape(shape)
-            .overlay { shape.strokeBorder(.white, lineWidth: size * 0.045) }
+            .overlay { shape.strokeBorder(.white, lineWidth: size * 0.035) }
             .overlay { shape.strokeBorder(KPColor.Card.border, lineWidth: 1) }
             .frame(width: size, height: size)
             .shadow(color: KPColor.Brand.deep.opacity(0.15), radius: 4, y: 2)
@@ -35,14 +36,14 @@ struct CapturedRow: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            HStack(spacing: -7) {
+            HStack(spacing: -8) {
                 ForEach(kinds.indices, id: \.self) { index in
-                    PieceImage(side: side, kind: kinds[index]).frame(width: 20, height: 24)
+                    PieceImage(side: side, kind: kinds[index]).frame(width: 27, height: 27)
                 }
             }
             if lead > 0 { Text("+\(lead)").kpText(.label) }
         }
-        .frame(minHeight: 24)
+        .frame(minHeight: 27)
         .animation(.spring(response: 0.3), value: kinds.count)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(kinds.isEmpty ? "No pieces taken" : "\(kinds.count) pieces taken" + (lead > 0 ? ", ahead by \(lead)" : ""))
@@ -56,13 +57,13 @@ struct ClockPill: View {
     var body: some View {
         let isLow = clock.isLow(side), isRunning = clock.running == side
         HStack(spacing: 6) {
-            Image(systemName: "clock").font(.system(size: 15, weight: .bold))
-            Text(clock.text(side)).kpText(.heading, isLow ? KPColor.dangerText : KPColor.Text.primary).monospacedDigit()
+            Image(systemName: "clock").font(.system(size: 17, weight: .bold))
+            Text(clock.text(side)).kpText(.button, isLow ? KPColor.dangerText : KPColor.Text.primary).monospacedDigit()
         }
         .foregroundStyle(isLow ? KPColor.dangerText : KPColor.Text.primary)
-        .padding(.horizontal, 12)
-        .frame(minHeight: 42)
-        .kpCard(KPColor.softFill, border: isRunning ? KPColor.Brand.primary : KPColor.Card.border, radius: 14, lineWidth: isRunning ? 2 : 1)
+        .padding(.horizontal, 13)
+        .frame(minHeight: 48)
+        .kpCard(KPColor.softFill, border: isRunning ? KPColor.Brand.primary : KPColor.Card.border, radius: 16, lineWidth: isRunning ? 2 : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Clock \(clock.text(side))")
     }
@@ -79,7 +80,7 @@ struct GameToolButton: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                KPCircleIcon(systemName: icon, size: 56)
+                KPCircleIcon(systemName: icon, size: 60)
                     .opacity(isBusy ? 0.4 : 1)
                     .overlay { if isBusy { ProgressView() } }
                     .overlay(alignment: .topTrailing) {

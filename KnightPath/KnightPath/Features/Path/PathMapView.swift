@@ -7,7 +7,7 @@ struct PathMapView: View {
         let states = player.nodeStates
         ScrollViewReader { scroll in
             ScrollView {
-                VStack(spacing: KPSpacing.md) {
+                VStack(spacing: 10) {
                     KPHeader()
                     ForEach(PathData.chapters) { chapter in
                         ChapterMap(chapter: chapter, states: states, currentID: player.currentNode?.id).id(chapter.id)
@@ -35,18 +35,18 @@ private struct ChapterMap: View {
     @State private var nudges: CGFloat = 0
 
     /// Stop centers: across as a fraction, down in points. The trophy always takes the last place.
-    private static let spots: [(x: CGFloat, y: CGFloat)] = [(0.25, 54), (0.64, 60), (0.79, 190), (0.42, 268), (0.2, 400), (0.62, 478)]
+    private static let spots: [(x: CGFloat, y: CGFloat)] = [(0.25, 38), (0.62, 42), (0.81, 148), (0.47, 172), (0.23, 262), (0.79, 372)]
     /// Where the hero stands while pointing at each stop, and which way they face.
     private static let heroSpots: [(x: CGFloat, y: CGFloat, faces: CGFloat)] = [
-        (0.46, 168, 1), (0.38, 158, -1), (0.47, 160, -1), (0.74, 320, 1), (0.5, 380, 1), (0.88, 520, 1)
+        (0.46, 132, 1), (0.4, 130, -1), (0.8, 286, 1), (0.7, 268, 1), (0.56, 290, 1), (0.5, 372, -1)
     ]
-    private static let trophyY: CGFloat = 636
-    private static let height: CGFloat = 730
+    private static let trophyY: CGFloat = 512
+    private static let height: CGFloat = 596
 
     private var stops: [PathNode] { chapter.nodes.filter { $0.type != .trophy } }
 
     var body: some View {
-        VStack(spacing: KPSpacing.sm) {
+        VStack(spacing: 6) {
             RibbonBanner(title: "Chapter \(chapter.id): \(chapter.name)")
             GeometryReader { proxy in
                 let width = proxy.size.width
@@ -93,59 +93,57 @@ private struct ChapterMap: View {
         points.append(CGPoint(x: width / 2, y: Self.trophyY - 30))
         let reached = stops.lastIndex { states[$0.id]?.isOpen == true } ?? (states[chapter.nodes[0].id]?.isOpen == true ? 0 : -1)
         let isDone = chapter.nodes.last.flatMap { states[$0.id]?.isOpen } ?? false
+        let last = points.count - 1, walked = isDone ? last : max(0, reached)
+        let dashes = StrokeStyle(lineWidth: 5.5, lineCap: .round, dash: [7, 11])
         return ZStack {
-            TrailShape(points: points)
-                .stroke(KPColor.Brand.mist.opacity(0.8), style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: [8, 11]))
-            if reached >= 0 {
-                TrailShape(points: Array(points.prefix(isDone ? points.count : reached + 1)))
-                    .stroke(KPColor.Brand.light, style: StrokeStyle(lineWidth: 5.5, lineCap: .round, dash: [8, 11]))
-            }
+            TrailShape(points: points, from: walked, to: last).stroke(KPColor.Brand.mist.opacity(0.85), style: dashes)
+            TrailShape(points: points, from: 0, to: walked).stroke(KPColor.Brand.light, style: dashes)
         }
         .accessibilityHidden(true)
     }
 
     private func scenery(_ width: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            castle(82).position(x: width * 0.9, y: 66)
-            castle(60).position(x: width * 0.1, y: 190)
-            castle(74).position(x: width * 0.1, y: 545)
-            castle(66).position(x: width * 0.92, y: 372)
-            ghost("queen", 92).position(x: width * 0.07, y: 78)
-            ghost("king", 100).position(x: width * 0.94, y: 262)
-            ghost("pawn", 92).position(x: width * 0.08, y: 300)
-            ghost("rook", 80).position(x: width * 0.9, y: 650)
-            ghost("knight", 74).position(x: width * 0.09, y: 672)
-            cloud.position(x: width * 0.44, y: 8)
-            cloud.position(x: width * 0.6, y: 146)
-            cloud.position(x: width * 0.86, y: 470)
-            cloud.position(x: width * 0.33, y: 560)
+            scene("queen", 92, 0.08, 62, width)
+            scene("palace", 66, 0.86, 34, width)
+            scene("castle", 74, 0.33, 116, width)
+            scene("tower", 66, 0.09, 176, width)
+            scene("chapel", 62, 0.93, 238, width)
+            scene("bishop", 112, 0.94, 318, width)
+            scene("pawn", 104, 0.06, 376, width)
+            scene("castle", 86, 0.3, 390, width)
+            scene("fort", 78, 0.12, 545, width)
+            scene("keep", 84, 0.88, 482, width)
+            scene("rook", 58, 0.8, 560, width)
+            scene("trees", 44, 0.94, 572, width)
+            cloud.position(x: width * 0.44, y: 0)
+            cloud.position(x: width * 0.62, y: 120)
+            cloud.position(x: width * 0.5, y: 432)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private func castle(_ size: CGFloat) -> some View {
-        AssetPlaceholder("scene-castle", systemIcon: "building.columns", size: size).saturation(0.6).opacity(0.24)
-    }
-
-    private func ghost(_ kind: String, _ size: CGFloat) -> some View {
-        AssetPlaceholder("piece-w-\(kind)", systemIcon: "crown", size: size).colorMultiply(KPColor.Brand.mist).opacity(0.26)
+    private func scene(_ name: String, _ height: CGFloat, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat) -> some View {
+        AssetPlaceholder("map-\(name)", systemIcon: "building.columns", height: height).position(x: x * width, y: y)
     }
 
     private var cloud: some View {
-        Image(systemName: "cloud.fill").font(.system(size: 34)).foregroundStyle(KPColor.Background.lavender.opacity(0.8))
+        Image(systemName: "cloud.fill").font(.system(size: 30)).foregroundStyle(KPColor.Background.lavender.opacity(0.7))
     }
 }
 
-/// Smooth line through the stops.
+/// Smooth line through the stops, or the stretch of it between two of them.
 private struct TrailShape: Shape {
     let points: [CGPoint]
+    let from: Int
+    let to: Int
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        guard let first = points.first else { return path }
-        path.move(to: first)
-        for index in points.indices.dropLast() {
+        guard points.indices.contains(from), points.indices.contains(to) else { return path }
+        path.move(to: points[from])
+        for index in from..<to {
             let a = points[max(0, index - 1)], b = points[index], c = points[index + 1], d = points[min(points.count - 1, index + 2)]
             path.addCurve(to: c, control1: CGPoint(x: b.x + (c.x - a.x) / 5, y: b.y + (c.y - a.y) / 5),
                           control2: CGPoint(x: c.x - (d.x - b.x) / 5, y: c.y - (d.y - b.y) / 5))
@@ -159,8 +157,8 @@ private struct HeroPointer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        AssetPlaceholder("hero-point", systemIcon: "figure.wave", height: 104)
-            .background(alignment: .bottom) { Ellipse().fill(KPColor.Brand.deep.opacity(0.12)).frame(width: 70, height: 12).offset(y: 5) }
+        AssetPlaceholder("hero-point", systemIcon: "figure.wave", height: 124)
+            .background(alignment: .bottom) { Ellipse().fill(KPColor.Brand.deep.opacity(0.12)).frame(width: 82, height: 13).offset(y: 5) }
             .offset(y: isUp ? -4 : 2)
             .onAppear {
                 guard !reduceMotion else { return }
@@ -180,9 +178,10 @@ private struct PathStop: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 2) {
+            VStack(spacing: isCurrent ? 9 : 2) {
                 marker
                     .overlay(alignment: .bottomTrailing) { badge.offset(x: 3, y: 2) }
+                    .overlay(alignment: .bottom) { if isCurrent { hereMark.offset(y: 7) } }
                     .background { if isCurrent { CurrentGlow(size: 104) } }
                 if isLocked {
                     Text("???").kpText(.label, KPColor.Text.secondary)
@@ -205,7 +204,7 @@ private struct PathStop: View {
         case .bot(let id):
             if let bot = BotRoster.bot(withId: id) {
                 BotPortrait(bot: bot, size: isCurrent ? 82 : 64, isRound: true)
-                    .overlay { if isCurrent { Circle().strokeBorder(KPColor.Brand.primary, lineWidth: 3) } }
+                    .overlay { if isCurrent { Circle().strokeBorder(KPColor.Brand.light, lineWidth: 3).padding(-3) } }
                     .saturation(isLocked ? 0 : 1)
                     .opacity(isLocked ? 0.65 : 1)
             }
@@ -218,13 +217,23 @@ private struct PathStop: View {
         }
     }
 
+    /// The small arrow under the stop you're on.
+    private var hereMark: some View {
+        Triangle().fill(.white).frame(width: 9, height: 7).offset(y: 1)
+            .frame(width: 22, height: 18)
+            .background {
+                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(KPColor.Brand.dark)
+                    .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white, lineWidth: 1.5) }
+            }
+    }
+
     private func tile(_ shape: some InsettableShape, @ViewBuilder icon: () -> some View) -> some View {
         shape.fill(.white)
-            .overlay { shape.strokeBorder(KPColor.Card.border, lineWidth: 1) }
+            .overlay { shape.strokeBorder(Color(hex: 0xC9C2DE), lineWidth: 1.5) }
             .overlay {
-                shape.inset(by: 5)
-                    .fill(isLocked ? LinearGradient(colors: [KPColor.Brand.mist, Color(hex: 0xA9A0CC)], startPoint: .top, endPoint: .bottom)
-                          : KPColor.primaryFill)
+                shape.fill(isLocked ? LinearGradient(colors: [KPColor.Brand.mist, Color(hex: 0xA9A0CC)], startPoint: .top, endPoint: .bottom)
+                           : KPColor.primaryFill)
+                    .padding(5)
             }
             .overlay { icon() }
             .frame(width: 62, height: 64)

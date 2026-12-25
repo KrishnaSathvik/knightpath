@@ -44,7 +44,7 @@ struct KPButtonStyle: ButtonStyle {
         case .primary:
             shape.fill(KPColor.Background.lavender).overlay { shape.strokeBorder(.white, lineWidth: 1.5) }
         case .secondary, .danger:
-            shape.fill(.white).overlay { shape.strokeBorder(edge, lineWidth: 1.5) }
+            shape.fill(.white).overlay { shape.strokeBorder(edge, lineWidth: 1) }
         }
     }
 
@@ -58,7 +58,7 @@ struct KPButtonStyle: ButtonStyle {
 
     private var edge: Color {
         switch look {
-        case .primary: return isEnabled ? KPColor.Brand.dark : Color(hex: 0xDCD0F5)
+        case .primary: return isEnabled ? Color(hex: 0x3C0AA0) : Color(hex: 0xDCD0F5)
         case .secondary: return Color(hex: 0xD6CBF3)
         case .danger: return Color(hex: 0xF3C6C6)
         }

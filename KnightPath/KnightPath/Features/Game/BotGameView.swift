@@ -36,6 +36,12 @@ struct BotGameView: View {
         .onAppear {
             match.speechEnabled = player.progress.tauntsOn
             match.start()
+            #if DEBUG
+            if DemoScreen.requested == .game, let knight = DemoScreen.posedSquare {
+                match.game.tap(knight)
+                match.pose()
+            }
+            #endif
         }
         .onDisappear { match.leave() }
         .onChange(of: scenePhase) { _, phase in
@@ -76,7 +82,7 @@ struct BotGameView: View {
         let lead = match.game.materialLead * (us == .white ? 1 : -1)
         return VStack(spacing: KPSpacing.xs) {
             HStack(alignment: .center, spacing: KPSpacing.sm) {
-                BotPortrait(bot: match.bot, mood: match.speech == nil ? .neutral : .taunt, size: 74)
+                BotPortrait(bot: match.bot, mood: match.speech == nil ? .neutral : .taunt, size: 84)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(match.bot.name).kpText(.body).fontWeight(.bold)
                     speech
@@ -92,12 +98,12 @@ struct BotGameView: View {
             }
             BoardView(game: match.game, isFlipped: isFlipped, theme: player.progress.boardTheme, hint: match.hints.current)
                 .overlay { PromotionPicker(game: match.game) }
-                .padding(.leading, 6)
-                .padding(.trailing, 10)
+                .padding(.leading, 5)
+                .padding(.trailing, 9)
                 .frame(maxWidth: 620)
             Spacer(minLength: 0)
             HStack(spacing: KPSpacing.sm) {
-                KPAvatarRing(level: player.level, progress: player.levelProgress, size: 66, showsLevel: false)
+                KPAvatarRing(level: player.level, progress: player.levelProgress, size: 78, showsLevel: false)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("You").kpText(.body).fontWeight(.bold)
                     CapturedRow(kinds: match.game.captures(by: us), side: them, lead: lead)

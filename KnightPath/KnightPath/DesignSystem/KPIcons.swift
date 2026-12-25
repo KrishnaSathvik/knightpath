@@ -1,22 +1,16 @@
 import SwiftUI
 
-/// A gem-cut gold star, or the pale socket where one goes.
+/// A puffed gold star, or its pale silver twin while it isn't earned.
 struct StarView: View {
     let filled: Bool
     var size: CGFloat = 24
 
     var body: some View {
         ZStack {
-            if filled {
-                StarShape().fill(KPColor.Accent.goldDark).offset(y: size * 0.05)
-                StarShape().fill(KPColor.Accent.gold)
-                StarFacets(lit: true).fill(Color(hex: 0xFFE27A)).scaleEffect(0.82)
-                StarFacets(lit: false).fill(Color(hex: 0xFFC62E)).scaleEffect(0.82)
-            } else {
-                StarShape().fill(Color(hex: 0xD9D5E5)).offset(y: size * 0.04)
-                StarShape().fill(Color(hex: 0xF1EFF7))
-                StarShape().stroke(Color(hex: 0xD9D5E5), lineWidth: max(1, size * 0.03))
-            }
+            AssetPlaceholder("icon-star", systemIcon: "star.fill", size: size)
+                .saturation(filled ? 1 : 0)
+                .brightness(filled ? 0 : 0.2)
+                .opacity(filled ? 1 : 0.5)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -47,17 +41,7 @@ struct CoinView: View {
     var size: CGFloat = 24
 
     var body: some View {
-        ZStack {
-            Circle().fill(KPColor.Accent.goldDark).offset(y: size * 0.05)
-            Circle().fill(KPColor.goldFill)
-            Circle().strokeBorder(Color(hex: 0xE08C12), lineWidth: size * 0.05).padding(size * 0.12)
-            Image(systemName: "crown.fill")
-                .font(.system(size: size * 0.38, weight: .bold))
-                .foregroundStyle(Color(hex: 0xFFF1B8))
-                .shadow(color: Color(hex: 0xB86A00), radius: 0, y: size * 0.03)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        AssetPlaceholder("icon-coin", systemIcon: "circle.fill", size: size)
     }
 }
 
@@ -112,7 +96,7 @@ struct FlameView: View {
 /// A four-point glint that breathes.
 struct SparkleView: View {
     var size: CGFloat = 14
-    var color = KPColor.Accent.goldLight
+    var color = KPColor.Accent.glint
     var delay = 0.0
     @State private var isBright = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -121,8 +105,8 @@ struct SparkleView: View {
         SparkleShape()
             .fill(color)
             .frame(width: size, height: size)
-            .scaleEffect(isBright ? 1 : 0.7)
-            .opacity(isBright ? 1 : 0.55)
+            .scaleEffect(isBright ? 1 : 0.82)
+            .opacity(isBright ? 1 : 0.8)
             .onAppear {
                 guard !reduceMotion else { isBright = true; return }
                 withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true).delay(delay)) { isBright = true }
@@ -134,7 +118,7 @@ struct SparkleView: View {
 /// Sparkles at fixed spots, given as fractions of the frame.
 struct SparkleField: View {
     let spots: [(x: CGFloat, y: CGFloat, size: CGFloat)]
-    var color = KPColor.Accent.goldLight
+    var color = KPColor.Accent.glint
 
     var body: some View {
         GeometryReader { proxy in
@@ -191,40 +175,158 @@ struct DifficultyPawns: View {
     }
 }
 
+/// A purple ribbon that bows up in the middle, with folded ends hanging behind it.
+struct RibbonBand: View {
+    var bow: CGFloat = 0.14
+    var tail: CGFloat = 30
+    var fold: CGFloat = 16
+    var drop: CGFloat = 10
+    var hasGoldEdge = true
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            ZStack(alignment: .topLeading) {
+                end.frame(width: tail + fold, height: size.height).offset(x: -tail, y: drop)
+                end.frame(width: tail + fold, height: size.height).scaleEffect(x: -1).offset(x: size.width - fold, y: drop)
+                crease.frame(width: fold, height: drop).offset(y: size.height - 0.5)
+                crease.frame(width: fold, height: drop).scaleEffect(x: -1).offset(x: size.width - fold, y: size.height - 0.5)
+                RibbonShape(bow: bow)
+                    .fill(LinearGradient(stops: [.init(color: Color(hex: 0x4F15BE), location: 0), .init(color: Color(hex: 0x7C31F2), location: 0.12),
+                                                 .init(color: Color(hex: 0x6D26E4), location: 0.5), .init(color: Color(hex: 0x7C31F2), location: 0.88),
+                                                 .init(color: Color(hex: 0x4F15BE), location: 1)], startPoint: .leading, endPoint: .trailing))
+                    .overlay {
+                        if hasGoldEdge { RibbonShape(bow: bow).stroke(KPColor.Accent.gold.opacity(0.85), lineWidth: 1.2) }
+                    }
+                    .shadow(color: KPColor.Brand.deep.opacity(0.3), radius: 3, y: 2)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var end: some View {
+        RibbonTail().fill(LinearGradient(colors: [Color(hex: 0x7430EA), Color(hex: 0x4611A8)], startPoint: .leading, endPoint: .trailing))
+    }
+
+    private var crease: some View { FoldShape().fill(Color(hex: 0x2B0873)) }
+}
+
 struct RibbonBanner: View {
     let title: String
-    var height: CGFloat = 38
+    var height: CGFloat = 42
 
     var body: some View {
         Text(title)
-            .kpText(.heading, .white)
+            .kpText(.button, .white)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .shadow(color: KPColor.Brand.deep.opacity(0.5), radius: 1, y: 1)
+            .shadow(color: KPColor.Brand.deep.opacity(0.6), radius: 1, y: 1.5)
             .padding(.horizontal, KPSpacing.lg)
-            .frame(minHeight: height)
-            .frame(maxWidth: 270)
-            .background {
-                RibbonShape()
-                    .fill(KPColor.primaryFill)
-                    .overlay { RibbonShape().stroke(KPColor.Accent.gold.opacity(0.8), lineWidth: 1) }
-            }
-            .background(alignment: .bottom) {
-                HStack {
-                    tail
-                    Spacer()
-                    tail.scaleEffect(x: -1)
-                }
-                .padding(.horizontal, -26)
-                .offset(y: 9)
-            }
-            .padding(.bottom, 9)
+            .frame(maxWidth: 284, minHeight: height)
+            .background { RibbonBand() }
+            .padding(.bottom, 10)
             .accessibilityAddTraits(.isHeader)
     }
+}
 
-    private var tail: some View {
-        RibbonTail()
-            .fill(LinearGradient(colors: [KPColor.Brand.primary, KPColor.Brand.deep], startPoint: .leading, endPoint: .trailing))
-            .frame(width: 48, height: height * 0.86)
+/// A house with a doorway, for the tab bar.
+struct HouseIcon: View {
+    var body: some View {
+        Canvas { canvas, size in
+            let s = size.width / 27
+            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: y * s) }
+            var roof = Path()
+            roof.addLines([p(13.5, 3), p(24.5, 13), p(2.5, 13)])
+            roof.closeSubpath()
+            var walls = Path()
+            walls.addLines([p(5.5, 12), p(21.5, 12), p(21.5, 24), p(5.5, 24)])
+            walls.closeSubpath()
+            let round = StrokeStyle(lineWidth: 3 * s, lineJoin: .round)
+            canvas.fill(roof, with: .foreground)
+            canvas.stroke(roof, with: .foreground, style: round)
+            canvas.fill(walls, with: .foreground)
+            canvas.stroke(walls, with: .foreground, style: StrokeStyle(lineWidth: 1.5 * s, lineJoin: .round))
+            canvas.blendMode = .destinationOut
+            canvas.fill(Path(roundedRect: CGRect(x: 10.8 * s, y: 16.5 * s, width: 5.4 * s, height: 9 * s), cornerRadius: 1.4 * s), with: .color(.black))
+        }
+        .frame(width: 27, height: 27)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A crowned face, for the profile tab.
+struct CrownedFaceIcon: View {
+    var body: some View {
+        Canvas { canvas, size in
+            let s = size.width / 28
+            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: y * s) }
+            func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x * s, y: y * s, width: w * s, height: h * s) }
+            var crown = Path()
+            crown.addLines([p(8.6, 7.6), p(7.4, 2.4), p(11, 4.6), p(14, 0.6), p(17, 4.6), p(20.6, 2.4), p(19.4, 7.6)])
+            crown.closeSubpath()
+            canvas.fill(crown, with: .foreground)
+            canvas.fill(Path(ellipseIn: box(4, 8.6, 20, 17)), with: .foreground)
+            canvas.fill(Path(roundedRect: box(2.6, 17, 22.8, 9), cornerRadius: 4 * s), with: .foreground)
+            canvas.blendMode = .destinationOut
+            canvas.fill(Path(ellipseIn: box(7.2, 12.2, 13.6, 13)), with: .color(.black))
+            canvas.blendMode = .normal
+            canvas.fill(Path(ellipseIn: box(8.4, 13.4, 11.2, 10.6)), with: .foreground)
+            canvas.blendMode = .destinationOut
+            canvas.fill(Path(ellipseIn: box(10.7, 16.4, 2, 2.4)), with: .color(.black))
+            canvas.fill(Path(ellipseIn: box(15.3, 16.4, 2, 2.4)), with: .color(.black))
+            var smile = Path()
+            smile.move(to: p(11.4, 20))
+            smile.addQuadCurve(to: p(16.6, 20), control: p(14, 23))
+            canvas.stroke(smile, with: .color(.black), style: StrokeStyle(lineWidth: 1.3 * s, lineCap: .round))
+        }
+        .frame(width: 28, height: 28)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A small robot head, for the bot taunts switch.
+struct RobotIcon: View {
+    var body: some View {
+        Canvas { canvas, size in
+            let s = size.width / 24
+            func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x * s, y: y * s, width: w * s, height: h * s) }
+            canvas.fill(Path(ellipseIn: box(10, 1, 4, 4)), with: .foreground)
+            canvas.fill(Path(box(11.2, 4, 1.6, 3)), with: .foreground)
+            canvas.fill(Path(roundedRect: box(4, 6.5, 16, 14.5), cornerRadius: 5 * s), with: .foreground)
+            canvas.fill(Path(roundedRect: box(0.6, 11, 2.6, 6), cornerRadius: 1.2 * s), with: .foreground)
+            canvas.fill(Path(roundedRect: box(20.8, 11, 2.6, 6), cornerRadius: 1.2 * s), with: .foreground)
+            canvas.blendMode = .destinationOut
+            canvas.fill(Path(ellipseIn: box(7.4, 10.6, 3.2, 3.6)), with: .color(.black))
+            canvas.fill(Path(ellipseIn: box(13.4, 10.6, 3.2, 3.6)), with: .color(.black))
+            canvas.fill(Path(roundedRect: box(8.6, 16.2, 6.8, 1.8), cornerRadius: 0.9 * s), with: .color(.black))
+        }
+        .frame(width: 21, height: 21)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The compact purple switch from the design.
+struct KPToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.75)) { configuration.isOn.toggle() }
+            HapticsService.shared.tick()
+        } label: {
+            HStack(spacing: KPSpacing.sm) {
+                configuration.label
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(configuration.isOn ? AnyShapeStyle(KPColor.primaryFill) : AnyShapeStyle(Color(hex: 0xCFC8DF)))
+                    .frame(width: 46, height: 27)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Circle().fill(.white).padding(3).shadow(color: KPColor.Brand.deep.opacity(0.3), radius: 2, y: 1)
+                    }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(configuration.isOn ? "On" : "Off")
     }
 }

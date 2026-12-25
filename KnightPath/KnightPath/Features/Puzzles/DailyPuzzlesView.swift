@@ -8,24 +8,29 @@ struct DailyPuzzlesView: View {
     var body: some View {
         let puzzles = player.dailyPuzzles
         let next = puzzles.firstIndex { !player.daily.solved.contains($0.id) }
-        ScrollView {
-            VStack(spacing: KPSpacing.sm) {
-                heading
-                VStack(spacing: 10) {
-                    week
-                    ForEach(Array(puzzles.enumerated()), id: \.element.id) { index, puzzle in
-                        row(index, puzzle, next: next)
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: KPSpacing.sm) {
+                    heading
+                    VStack(spacing: 10) {
+                        week
+                        ForEach(Array(puzzles.enumerated()), id: \.element.id) { index, puzzle in
+                            row(index, puzzle, next: next)
+                        }
+                        if puzzles.isEmpty {
+                            Text("Today's puzzles couldn't be loaded.").kpText(.body, KPColor.Text.secondary).padding(KPSpacing.lg)
+                        }
+                        perfectDay
                     }
-                    if puzzles.isEmpty {
-                        Text("Today's puzzles couldn't be loaded.").kpText(.body, KPColor.Text.secondary).padding(KPSpacing.lg)
-                    }
-                    perfectDay
                 }
+                .padding(.horizontal, KPSpacing.md)
+                .padding(.vertical, KPSpacing.xs)
+                // Rows grow a little to fill tall phones.
+                .frame(minHeight: proxy.size.height, alignment: .top)
             }
-            .padding(.horizontal, KPSpacing.md)
-            .padding(.vertical, KPSpacing.xs)
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollIndicators(.hidden)
         .onAppear { player.refreshDay() }
         .alert("Streak Freeze", isPresented: $asksForFreeze) {
             if player.coins >= RewardCalculator.streakFreezePrice {
@@ -43,14 +48,14 @@ struct DailyPuzzlesView: View {
                 Text("Daily Puzzles").kpText(.hero).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 7) {
                     FlameView(size: 34, isLit: player.streak > 0)
-                    Text("\(player.streak)").kpText(.title, KPColor.streakText)
-                    Text(player.streak == 0 ? "day streak. Start today!" : "day streak").kpText(.label, KPColor.streakText)
+                    Text("\(player.streak)").kpText(.title, KPColor.streakBright)
+                    Text(player.streak == 0 ? "day streak. Start today!" : "day streak").kpText(.body, KPColor.streakText)
                 }
                 .accessibilityElement(children: .combine)
             }
             .padding(.bottom, KPSpacing.sm)
             Spacer(minLength: 0)
-            AssetPlaceholder("hero-scepter", systemIcon: "person.fill", height: 100)
+            AssetPlaceholder("hero-scepter", systemIcon: "person.fill", height: 114)
         }
         .padding(.bottom, -KPSpacing.sm)
     }
@@ -91,15 +96,16 @@ struct DailyPuzzlesView: View {
             base(index, puzzle) { numberedStar(index + 1) } trailing: {
                 HStack(spacing: 8) {
                     HStack(spacing: 4) {
-                        CoinView(size: 20)
-                        Text("+\(RewardCalculator.puzzle.coins)").kpText(.label, KPColor.Accent.goldText)
+                        CoinView(size: 23)
+                        Text("+\(RewardCalculator.puzzle.coins)").kpText(.body, KPColor.Accent.goldText).fixedSize()
                     }
                     HStack(spacing: 5) {
                         CheckBadge(size: 17)
                         Text(player.daily.missed.contains(puzzle.id) ? "Solved" : "First try").kpText(.caption, KPColor.successText).fontWeight(.bold)
+                            .lineLimit(1).fixedSize()
                     }
                     .padding(.horizontal, 9)
-                    .frame(minHeight: 30)
+                    .frame(minHeight: 34)
                     .background(Capsule().fill(Color(hex: 0xEFF9E6)))
                 }
             }
@@ -123,7 +129,7 @@ struct DailyPuzzlesView: View {
         HStack(spacing: KPSpacing.sm) {
             icon()
             VStack(alignment: .leading, spacing: 0) {
-                Text("Puzzle \(index + 1)").kpText(.body).fontWeight(.bold)
+                Text("Puzzle \(index + 1)").kpText(.body).fontWeight(.heavy)
                 Text(puzzle.theme.task).kpText(.caption, KPColor.Text.secondary)
             }
             .lineLimit(1)
@@ -132,18 +138,18 @@ struct DailyPuzzlesView: View {
             trailing()
         }
         .padding(.horizontal, KPSpacing.sm)
-        .frame(minHeight: 57)
+        .frame(minHeight: 57, idealHeight: 57, maxHeight: 74)
         .accessibilityElement(children: .combine)
     }
 
     private func active(_ index: Int, _ puzzle: PuzzleDefinition) -> some View {
         HStack(spacing: KPSpacing.sm) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: KPSpacing.xs) {
-                    numberedPiece(index + 1, isOpen: true)
-                    Text("Puzzle \(index + 1)").kpText(.body).fontWeight(.bold)
+            HStack(alignment: .top, spacing: 10) {
+                numberedPiece(index + 1, isOpen: true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Puzzle \(index + 1)").kpText(.body).fontWeight(.heavy).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(puzzle.theme.task).kpText(.caption, KPColor.Text.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                Text(puzzle.theme.task).kpText(.caption, KPColor.Text.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             MiniBoard(fen: puzzle.fen, theme: player.progress.boardTheme, isFlipped: !puzzle.playerIsWhite, window: (6, 5),
@@ -155,13 +161,13 @@ struct DailyPuzzlesView: View {
         }
         .padding(KPSpacing.sm)
         .frame(minHeight: 94)
-        .kpCard(border: KPColor.Brand.primary, lineWidth: 2.5)
+        .kpCard(border: KPColor.Brand.light, lineWidth: 2)
         .shadow(color: KPColor.Brand.primary.opacity(0.35), radius: 8)
     }
 
     private func numberedStar(_ number: Int) -> some View {
-        StarView(filled: true, size: 38)
-            .overlay { Text("\(number)").font(.system(size: 15, weight: .heavy, design: .rounded)).foregroundStyle(Color(hex: 0x6B3E00)).offset(y: 2) }
+        StarView(filled: true, size: 42)
+            .overlay { Text("\(number)").font(.system(size: 15, weight: .black, design: .rounded)).foregroundStyle(Color(hex: 0x5A3300)).offset(y: 1) }
     }
 
     private func numberedPiece(_ number: Int, isOpen: Bool) -> some View {
@@ -176,7 +182,7 @@ struct DailyPuzzlesView: View {
     private var perfectDay: some View {
         let isDone = player.daily.perfectDayClaimed
         return HStack(spacing: KPSpacing.sm) {
-            AssetPlaceholder("icon-trophy", systemIcon: "trophy.fill", height: 58)
+            AssetPlaceholder("icon-trophy", systemIcon: "trophy.fill", height: 66)
                 .overlay { SparkleField(spots: [(-0.08, 0.5, 9), (1.08, 0.2, 8), (1.1, 0.7, 9)]) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(isDone ? "Perfect Day!" : "Perfect Day").kpText(.heading)

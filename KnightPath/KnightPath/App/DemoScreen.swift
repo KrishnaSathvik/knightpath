@@ -30,6 +30,11 @@ enum DemoScreen: String, CaseIterable {
         sample.nodeStars = finished
         sample.beatenBots = Set(finished.keys.compactMap { id in PathData.allNodes.first { $0.id == id }?.botID })
         sample.badges = [.firstVictory, .weekStreak, .chapterOne]
+        if self == .victory {
+            // Nothing else to announce, so the picture shows the report itself.
+            sample.xp = 40
+            sample.badges = Set(BadgeKind.allCases)
+        }
         let pool = PuzzleCatalog.all, today = PlayerStore.today
         for day in (today - 12)...today {
             sample.daily.refresh(today: day, pool: pool)
@@ -62,6 +67,9 @@ enum DemoScreen: String, CaseIterable {
         }
         return router
     }
+
+    /// The knight held up in the game picture.
+    static var posedSquare: Square? { Square.fromUCI("c3") }
 
     private static let midGame = SavedGame(
         botID: "greg", playerColor: .white,

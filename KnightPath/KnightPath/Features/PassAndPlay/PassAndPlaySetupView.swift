@@ -15,7 +15,7 @@ struct PassAndPlaySetupView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: KPSpacing.sm) {
+            VStack(spacing: 9) {
                 PageTitle(title: "Pass & Play", subtitle: "Challenge a friend on the same device.") { router.homePage = .main }
                 playerCard(.white, $setup.white)
                 versus
@@ -34,7 +34,7 @@ struct PassAndPlaySetupView: View {
                 goodLuck
             }
             .padding(.horizontal, KPSpacing.md)
-            .padding(.top, KPSpacing.xs)
+            .padding(.top, KPSpacing.xxs)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
@@ -55,14 +55,14 @@ struct PassAndPlaySetupView: View {
         return HStack(spacing: KPSpacing.md) {
             Circle()
                 .fill(isWhite ? AnyShapeStyle(KPColor.primaryFill) : AnyShapeStyle(KPColor.goldFill))
-                .frame(width: 84, height: 84)
+                .frame(width: 82, height: 82)
                 .padding(4)
                 .overlay { Circle().strokeBorder((isWhite ? KPColor.Brand.mist : KPColor.Card.goldBorder), lineWidth: 2) }
-                .overlay(alignment: .bottom) { PieceImage(side: side, kind: .king).frame(width: 100, height: 112).offset(y: 6) }
+                .overlay(alignment: .bottom) { AssetPlaceholder(isWhite ? "king-white" : "king-black", systemIcon: "crown.fill", height: 116).offset(y: 5) }
                 .overlay(alignment: .topLeading) { SparkleView(size: 18, color: isWhite ? KPColor.Brand.mist : KPColor.Card.goldBorder).offset(x: -8, y: -2) }
-                .padding(.top, 18)
+                .padding(.top, 20)
             VStack(alignment: .leading, spacing: 3) {
-                Text(isWhite ? "PLAYER 1" : "PLAYER 2").kpText(.caption, ink)
+                Text(isWhite ? "PLAYER 1" : "PLAYER 2").kpText(.caption, ink).fontWeight(.heavy)
                 TextField("Name", text: name)
                     .kpText(.title)
                     .focused($editing, equals: side)
@@ -78,13 +78,17 @@ struct PassAndPlaySetupView: View {
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
                 .background {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(isWhite ? KPColor.Background.lavender : Color(hex: 0xFFEEC4))
+                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(isWhite ? KPColor.Background.lavender : Color(hex: 0xFFF1CF))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(isWhite ? KPColor.Brand.mist : KPColor.Card.goldBorder, lineWidth: 1)
+                        }
                 }
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, KPSpacing.md)
-        .padding(.vertical, KPSpacing.xs)
+        .padding(.vertical, 6)
         .kpCard(isWhite ? Color(hex: 0xF6F1FF) : Color(hex: 0xFFF9EA), border: isWhite ? KPColor.Brand.mist : KPColor.Card.goldBorder)
         .overlay(alignment: .topTrailing) {
             Button { editing = side } label: { KPCircleIcon(systemName: "pencil", size: 34, tint: ink) }
@@ -112,7 +116,7 @@ struct PassAndPlaySetupView: View {
     }
 
     private var timer: some View {
-        VStack(alignment: .leading, spacing: KPSpacing.xs) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 7) {
                 Image(systemName: "stopwatch").font(.system(size: 18, weight: .bold)).foregroundStyle(KPColor.Brand.primary)
                 Text("Timer").kpText(.body).fontWeight(.bold)
@@ -131,8 +135,9 @@ struct PassAndPlaySetupView: View {
                 }
             }
         }
-        .tint(KPColor.Brand.primary)
-        .padding(KPSpacing.sm)
+        .toggleStyle(KPToggleStyle())
+        .padding(.horizontal, KPSpacing.sm)
+        .padding(.vertical, 8)
         .kpCard()
     }
 
@@ -142,7 +147,7 @@ struct PassAndPlaySetupView: View {
             Rectangle().fill(KPColor.Card.border).frame(width: 1, height: 34)
             share("+\(RewardCalculator.passAndPlay.coins)", "coins each", KPColor.Accent.goldText) { CoinView(size: 38) }
         }
-        .padding(.vertical, KPSpacing.sm)
+        .padding(.vertical, 8)
         .kpCard(KPColor.softFill)
     }
 
@@ -170,8 +175,8 @@ struct PassAndPlaySetupView: View {
 
     private var goodLuck: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            AssetPlaceholder("pathy-wave", systemIcon: "figure.wave", height: 88)
-            KPBubble(text: "Friendly match,\nbig fun!", role: .caption).multilineTextAlignment(.center).padding(.bottom, 26).padding(.leading, 6)
+            AssetPlaceholder("pathy-wave", systemIcon: "figure.wave", height: 82)
+            KPBubble(text: "Friendly match,\nbig fun!", role: .caption).multilineTextAlignment(.center).padding(.bottom, 24).padding(.leading, 6)
             Spacer(minLength: 4)
             AssetPlaceholder("scene-sofa", systemIcon: "sofa.fill", width: 122)
         }
@@ -188,9 +193,9 @@ struct PageTitle: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                SparkleView(size: 15)
-                Text(title).kpText(.title).lineLimit(1).minimumScaleFactor(0.7)
-                SparkleView(size: 15, delay: 0.5)
+                SparkleView(size: 20)
+                Text(title).kpText(.hero).lineLimit(1).minimumScaleFactor(0.7)
+                SparkleView(size: 20, delay: 0.5)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .padding(.horizontal, 48)

@@ -9,9 +9,9 @@ struct ProfileView: View {
         ScrollView {
             VStack(spacing: KPSpacing.sm) {
                 HStack(spacing: 7) {
-                    AssetPlaceholder("logo-shield", systemIcon: "shield.fill", height: 34)
-                    Text("KnightPath").kpText(.title)
-                    SparkleView(size: 14)
+                    AssetPlaceholder("logo-shield", systemIcon: "shield.fill", height: 40)
+                    Text("KnightPath").kpText(.wordmark)
+                    SparkleView(size: 19)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
@@ -31,10 +31,10 @@ struct ProfileView: View {
 
     private var identity: some View {
         HStack(spacing: KPSpacing.md) {
-            KPAvatarRing(level: player.level, progress: player.levelProgress, size: 104, showsLevel: false)
+            KPAvatarRing(level: player.level, progress: player.levelProgress, size: 108, showsLevel: false)
             VStack(alignment: .leading, spacing: 7) {
                 Text("Level \(player.level): \(LevelCurve.title(for: player.level))")
-                    .kpText(.heading).lineLimit(1).minimumScaleFactor(0.65)
+                    .kpText(.title).lineLimit(1).minimumScaleFactor(0.6)
                 KPProgressBar(progress: player.levelProgress, height: 14)
                 (Text(player.progress.xp, format: .number).foregroundStyle(KPColor.Brand.dark)
                     + Text(" / \(LevelCurve.cost(of: player.level).formatted()) XP"))
@@ -63,14 +63,14 @@ struct ProfileView: View {
     }
 
     private func stat(_ title: String, _ icon: String, @ViewBuilder value: () -> some View) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(KPColor.Brand.primary)
-                .frame(width: 30, height: 30)
+                .frame(width: 28, height: 28)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(KPColor.Background.lavender))
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).kpText(.tiny).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.7)
+                Text(title).kpText(.tiny).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.6)
                 value().frame(minHeight: 24)
             }
             Spacer(minLength: 0)
@@ -120,7 +120,7 @@ struct ProfileView: View {
             Divider()
             toggle("Eval bar", "chart.bar.fill", \.evalBarOn)
             Divider()
-            toggle("Bot taunts", "bubble.left.fill", \.tauntsOn)
+            toggle("Bot taunts", "robot", \.tauntsOn)
             Divider()
             Button { picksTheme = true } label: {
                 HStack(spacing: KPSpacing.sm) {
@@ -131,7 +131,7 @@ struct ProfileView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 4))
                     Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(KPColor.Brand.primary)
                 }
-                .frame(minHeight: 46)
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -147,13 +147,17 @@ struct ProfileView: View {
         Toggle(isOn: Binding(get: { player.progress[keyPath: key] }, set: { new in player.update { $0[keyPath: key] = new } })) {
             label(title, icon)
         }
-        .tint(KPColor.Brand.primary)
-        .frame(minHeight: 46)
+        .toggleStyle(KPToggleStyle())
+        .frame(minHeight: 44)
     }
 
     private func label(_ title: String, _ icon: String) -> some View {
         HStack(spacing: KPSpacing.sm) {
-            Image(systemName: icon).font(.system(size: 16, weight: .bold)).foregroundStyle(KPColor.Brand.primary).frame(width: 26)
+            Group {
+                if icon == "robot" { RobotIcon() } else { Image(systemName: icon).font(.system(size: 16, weight: .bold)) }
+            }
+            .foregroundStyle(KPColor.Brand.primary)
+            .frame(width: 26)
             Text(title).kpText(.label)
         }
     }
@@ -163,42 +167,66 @@ extension BadgeKind: Identifiable {
     var id: String { rawValue }
 }
 
-/// The earned badge, or its pale socket with a lock.
+/// The earned badge in gold, or its pale socket with a lock.
 struct BadgeView: View {
     let kind: BadgeKind
     let isEarned: Bool
-    var size: CGFloat = 66
+    var size: CGFloat = 72
+    var sparkles = true
 
     var body: some View {
+        Group {
+            if isEarned { earned } else { locked }
+        }
+        .frame(width: size * 0.87, height: size)
+    }
+
+    private var earned: some View {
         ZStack {
-            if isEarned {
-                AssetPlaceholder("badge-\(kind.rawValue)", systemIcon: "rosette", size: size)
-                    .overlay { SparkleField(spots: [(0, 0.12, 9), (1.02, 0.55, 9)]) }
+            if hasPicture {
+                AssetPlaceholder("badge-\(kind.rawValue)", systemIcon: "rosette", height: size)
             } else {
-                HexagonShape().fill(.white).shadow(color: KPColor.Brand.deep.opacity(0.12), radius: 3, y: 2)
-                HexagonShape().inset(by: size * 0.07)
-                    .fill(LinearGradient(colors: [Color(hex: 0xE9E3F8), Color(hex: 0xD3CAEC)], startPoint: .top, endPoint: .bottom))
-                Image(systemName: icon).font(.system(size: size * 0.34, weight: .bold)).foregroundStyle(Color(hex: 0x9F94C4))
+                AssetPlaceholder("badge-blank", systemIcon: "hexagon.fill", height: size)
+                symbol.foregroundStyle(Color(hex: 0x8A4F00)).offset(y: size * 0.02)
+                symbol.foregroundStyle(LinearGradient(colors: [Color(hex: 0xFFDC55), Color(hex: 0xF5A80F)], startPoint: .top, endPoint: .bottom))
             }
         }
-        .frame(width: size * (isEarned ? 1 : 0.88), height: size)
+        .shadow(color: KPColor.Accent.gold.opacity(sparkles ? 0.45 : 0), radius: 5)
+        .overlay { if sparkles { SparkleField(spots: [(-0.04, 0.12, 13), (1.1, 0.55, 13)]) } }
+    }
+
+    private var locked: some View {
+        ZStack {
+            HexagonShape().fill(.white).shadow(color: KPColor.Brand.deep.opacity(0.16), radius: 3, y: 2)
+            HexagonShape().fill(LinearGradient(colors: [Color(hex: 0xEDE7FB), Color(hex: 0xDAD0F2)], startPoint: .top, endPoint: .bottom))
+                .overlay { HexagonShape().stroke(KPColor.Brand.mist.opacity(0.7), lineWidth: 1) }
+                .padding(size * 0.06)
+            symbol.foregroundStyle(.white).offset(y: size * 0.018)
+            symbol.foregroundStyle(Color(hex: 0xB3A6D9))
+        }
         .overlay(alignment: .bottom) {
-            if !isEarned { LockBadge(size: 19).overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.offset(y: 4) }
+            LockBadge(size: 19).overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.offset(y: 4)
         }
     }
 
-    private var icon: String {
+    /// Three badges are painted whole; the rest stamp a symbol on a blank one.
+    private var hasPicture: Bool { kind == .firstVictory || kind == .weekStreak || kind == .chapterOne }
+
+    @ViewBuilder
+    private var symbol: some View {
         switch kind {
-        case .firstVictory: return "trophy.fill"
-        case .weekStreak: return "flame.fill"
-        case .chapterOne: return "book.fill"
-        case .tacticalMaster: return "bolt.fill"
-        case .puzzleSolver: return "puzzlepiece.fill"
-        case .arenaWarrior: return "shield.fill"
-        case .streakLegend: return "crown.fill"
-        case .endgameExpert: return "flag.checkered"
+        case .puzzleSolver: PuzzleShape().frame(width: size * 0.42, height: size * 0.42)
+        case .arenaWarrior: CrossedSwords(size: size * 0.36)
+        case .firstVictory: glyph("trophy.fill")
+        case .weekStreak: glyph("flame.fill")
+        case .chapterOne: glyph("book.fill")
+        case .tacticalMaster: glyph("bolt.fill")
+        case .streakLegend: glyph("crown.fill")
+        case .endgameExpert: glyph("flag.checkered")
         }
     }
+
+    private func glyph(_ name: String) -> some View { Image(systemName: name).font(.system(size: size * 0.34, weight: .bold)) }
 }
 
 private struct BadgeSheet: View {
@@ -235,12 +263,12 @@ private struct ThemePicker: View {
                         VStack(spacing: 8) {
                             BoardSquares(columns: 4, rows: 3, theme: theme)
                                 .aspectRatio(4 / 3, contentMode: .fit)
-                                .overlay { AssetPlaceholder("piece-w-knight", systemIcon: "crown.fill", height: 56) }
+                                .overlay { AssetPlaceholder("piece-w-knight", systemIcon: "crown.fill", height: 62) }
                                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             Text(theme.name).kpText(.label)
                         }
                         .padding(10)
-                        .kpCard(border: isOn ? KPColor.Brand.primary : KPColor.Card.border, lineWidth: isOn ? 2.5 : 1.5)
+                        .kpCard(border: isOn ? KPColor.Brand.primary : KPColor.Card.border, lineWidth: isOn ? 2.5 : 1)
                     }
                     .buttonStyle(KPPressStyle())
                     .accessibilityAddTraits(isOn ? .isSelected : [])

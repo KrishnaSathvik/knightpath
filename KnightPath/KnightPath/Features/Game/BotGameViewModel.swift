@@ -273,6 +273,13 @@ final class BotGameViewModel {
         if let line = bot.line(for: moment) { show(speech: line) }
     }
 
+    #if DEBUG
+    /// Has the bot talk, for the screenshot.
+    func pose() {
+        speech = "Free pawn? Don't mind if I do."
+    }
+    #endif
+
     private func show(speech line: String) {
         guard speechEnabled else { return }
         speech = line

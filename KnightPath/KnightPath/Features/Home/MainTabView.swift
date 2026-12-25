@@ -5,20 +5,8 @@ struct MainTabView: View {
 
     var body: some View {
         @Bindable var router = router
-        ZStack {
-            KPBackdrop()
-            Group {
-                switch router.tab {
-                case .home: HomeView()
-                case .path: PathMapView()
-                case .puzzles: DailyPuzzlesView()
-                case .profile: ProfileView()
-                }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) { KPTabBar() }
-            if let bot = router.opponent {
-                OpponentCard(bot: bot).zIndex(1)
-            }
+        GeometryReader { proxy in
+            screen(sink: min(20, proxy.safeAreaInsets.bottom * 0.6))
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: router.opponent)
         .fullScreenCover(item: $router.route) { route in
@@ -32,9 +20,30 @@ struct MainTabView: View {
             }
         }
     }
+
+    /// `sink` is how far the tab bar settles into the strip around the home indicator.
+    private func screen(sink: CGFloat) -> some View {
+        ZStack {
+            KPBackdrop()
+            Group {
+                switch router.tab {
+                case .home: HomeView()
+                case .path: PathMapView()
+                case .puzzles: DailyPuzzlesView()
+                case .profile: ProfileView()
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { KPTabBar(sink: sink) }
+            if let bot = router.opponent {
+                OpponentCard(bot: bot).zIndex(1)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 }
 
 struct KPTabBar: View {
+    var sink: CGFloat = 0
     @Environment(AppRouter.self) private var router
 
     var body: some View {
@@ -50,6 +59,7 @@ struct KPTabBar: View {
             }
         }
         .padding(6)
+        .padding(.bottom, -sink)
         .background(alignment: .top) {
             UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
                 .fill(.white)
@@ -69,7 +79,7 @@ struct KPTabBar: View {
             Text(tab.title).kpText(.tiny, isOn ? KPColor.Brand.dark : KPColor.Text.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
         .foregroundStyle(ink)
-        .frame(maxWidth: .infinity, minHeight: 54)
+        .frame(maxWidth: .infinity, minHeight: 52)
         .background {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(isOn ? KPColor.Background.lavender : .clear)
@@ -81,14 +91,11 @@ struct KPTabBar: View {
     @ViewBuilder
     private func icon(_ tab: AppRouter.Tab) -> some View {
         switch tab {
-        case .home: Image(systemName: "house.fill").font(.system(size: 22))
+        case .home: HouseIcon()
         case .path: PathTabIcon()
         case .puzzles: PuzzleShape().frame(width: 25, height: 25)
         case .profile:
-            VStack(spacing: -1) {
-                Image(systemName: "crown.fill").font(.system(size: 9))
-                Image(systemName: "face.smiling.inverse").font(.system(size: 18))
-            }
+            CrownedFaceIcon()
         }
     }
 }

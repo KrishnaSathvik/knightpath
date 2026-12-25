@@ -8,7 +8,7 @@ struct OpponentCard: View {
 
     var body: some View {
         ZStack {
-            Color(hex: 0x1B1440).opacity(0.62)
+            Color(hex: 0x15112F).opacity(0.68)
                 .ignoresSafeArea()
                 .onTapGesture { close() }
                 .accessibilityHidden(true)
@@ -17,7 +17,7 @@ struct OpponentCard: View {
                 card
                 ScrollView { card }.scrollIndicators(.hidden)
             }
-            .frame(maxWidth: 300)
+            .frame(maxWidth: 316)
             .padding(.vertical, KPSpacing.md)
             .transition(.scale(scale: 0.85).combined(with: .opacity))
         }
@@ -28,11 +28,11 @@ struct OpponentCard: View {
         let hasBeaten = player.progress.beatenBots.contains(bot.id)
         let pay = RewardCalculator.botGame(tier: bot.tier, won: true, alreadyBeaten: hasBeaten, accuracy: 0, hintsUsed: 1, firstWinToday: false)
         return VStack(spacing: KPSpacing.xs) {
-            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 210, height: 156)
+            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 230, height: 172)
                 .frame(maxWidth: .infinity)
                 .overlay { SparkleField(spots: [(0.04, 0.62, 13), (0.92, 0.36, 13), (0.97, 0.58, 11)]) }
-                .padding(.top, -14)
-            Text(bot.name).kpText(.title)
+                .padding(.top, -38)
+            Text(bot.name).kpText(.hero).lineLimit(1).minimumScaleFactor(0.6).padding(.bottom, -4)
             Text(bot.flavor).kpText(.caption, KPColor.Text.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 7) {
                 row("Difficulty") { difficulty }

@@ -37,8 +37,15 @@ struct ConfettiView: View {
         for piece in pieces {
             // Reduce Motion: a still scatter down both edges.
             let time = reduceMotion ? piece.delay / piece.speed / 2.6 : elapsed - piece.delay
-            let fall = time * piece.speed
-            guard fall > 0, fall < 1.1 else { continue }
+            var fall = time * piece.speed
+            guard fall > 0 else { continue }
+            if !reduceMotion {
+                // Each piece starts over from the top until the party ends.
+                let lap = (fall / 1.1).rounded(.down)
+                guard lap * 1.1 / piece.speed < 12 else { continue }
+                fall -= lap * 1.1
+            }
+            guard fall < 1.1 else { continue }
             let edge = piece.x < 0.5 ? piece.x * 0.24 : 0.88 + (piece.x - 0.5) * 0.24
             let across = reduceMotion ? edge : piece.x
             let sway = reduceMotion ? 0 : sin(time * 2 + piece.spin) * piece.sway
@@ -88,10 +95,10 @@ struct StarReveal: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: size * 0.42) {
+        HStack(spacing: size * 0.44) {
             ForEach(0..<3, id: \.self) { index in
                 ZStack {
-                    StarView(filled: false, size: size)
+                    if index >= landed { StarView(filled: false, size: size) }
                     if index < landed {
                         if index == stars - 1 { StarBurst(size: size) }
                         StarView(filled: true, size: size)
@@ -121,12 +128,24 @@ struct BigWord: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            banner(66)
+            banner(57)
+            banner(48)
+        }
+        .onAppear { isIn = true }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(word.capitalized)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func banner(_ size: CGFloat) -> some View {
         let letters = Array(word)
         let middle = Double(letters.count - 1) / 2
-        HStack(spacing: -1) {
+        return HStack(spacing: -2) {
             ForEach(letters.indices, id: \.self) { index in
                 let away = Double(index) - middle
-                letter(String(letters[index]))
+                letter(String(letters[index]), size)
                     .rotationEffect(.degrees(away * 2.6))
                     .offset(y: away * away * 1.1)
                     .scaleEffect(isIn ? 1 : 0.2)
@@ -134,31 +153,25 @@ struct BigWord: View {
                     .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.55).delay(Double(index) * 0.05), value: isIn)
             }
         }
+        .fixedSize()
         .padding(.horizontal, 24)
         .background {
-            HStack {
-                RibbonTail().fill(KPColor.Brand.deep).frame(width: 58, height: 40)
-                Spacer()
-                RibbonTail().fill(KPColor.Brand.deep).frame(width: 58, height: 40).scaleEffect(x: -1)
-            }
-            .padding(.horizontal, -18)
-            .offset(y: 24)
+            RibbonBand(bow: 0.26, tail: 26, fold: 14, drop: 13, hasGoldEdge: false).frame(height: size * 0.76).offset(y: 8)
         }
-        .background { RibbonShape(bow: 0.2).fill(KPColor.primaryFill).frame(height: 48).offset(y: 14) }
-        .onAppear { isIn = true }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(word.capitalized)
-        .accessibilityAddTraits(.isHeader)
+        // Room for the ribbon's ends.
+        .padding(.horizontal, 28)
     }
 
-    private func letter(_ character: String) -> some View {
-        let text = Text(character).font(.system(size: 58, weight: .black, design: .rounded))
+    private func letter(_ character: String, _ size: CGFloat) -> some View {
+        let text = Text(character).font(.system(size: size, weight: .black, design: .rounded))
         return ZStack {
-            ForEach(0..<5, id: \.self) { depth in
-                text.foregroundStyle(isGold ? Color(hex: 0xB4600A) : Color(hex: 0x6E6888)).offset(y: CGFloat(depth) + 1)
+            ForEach(0..<6, id: \.self) { depth in
+                text.foregroundStyle(isGold ? Color(hex: 0xB65A06) : Color(hex: 0x6E6888)).offset(y: CGFloat(depth) + 1)
             }
+            // A bright rim just above the face.
+            text.foregroundStyle(isGold ? Color(hex: 0xFFF3B8) : .white).offset(y: -1)
             text.foregroundStyle(isGold
-                ? LinearGradient(colors: [Color(hex: 0xFFEE9A), Color(hex: 0xFFC52B), Color(hex: 0xF29A12)], startPoint: .top, endPoint: .bottom)
+                ? LinearGradient(colors: [Color(hex: 0xFFDA45), Color(hex: 0xFFBE1C), Color(hex: 0xF09509)], startPoint: .top, endPoint: .bottom)
                 : LinearGradient(colors: [.white, Color(hex: 0xD8D2EA)], startPoint: .top, endPoint: .bottom))
         }
         .shadow(color: KPColor.Brand.deep.opacity(0.35), radius: 2, y: 3)

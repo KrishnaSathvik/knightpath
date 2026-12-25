@@ -2,11 +2,12 @@ import SwiftUI
 
 /// The type scale. Everything is SF Rounded and grows with the reader's text size.
 enum KPTextRole {
-    case hero, title, heading, button, body, label, caption, tiny
+    case hero, wordmark, title, heading, button, body, label, caption, tiny
 
     var size: CGFloat {
         switch self {
-        case .hero: return 32
+        case .hero: return 34
+        case .wordmark: return 29
         case .title: return 26
         case .heading: return 19
         case .button: return 21
@@ -19,16 +20,16 @@ enum KPTextRole {
 
     var weight: Font.Weight {
         switch self {
-        case .hero, .title: return .heavy
-        case .heading, .button, .tiny: return .bold
-        case .label: return .semibold
-        case .body, .caption: return .medium
+        case .hero, .wordmark, .title: return .black
+        case .heading, .button: return .heavy
+        case .label, .tiny: return .bold
+        case .body, .caption: return .semibold
         }
     }
 
     var textStyle: Font.TextStyle {
         switch self {
-        case .hero, .title: return .title
+        case .hero, .wordmark, .title: return .title
         case .heading, .button: return .headline
         case .body, .label: return .body
         case .caption, .tiny: return .caption

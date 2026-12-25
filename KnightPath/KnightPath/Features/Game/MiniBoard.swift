@@ -27,7 +27,7 @@ struct MiniBoard: View {
                 }
                 ForEach(position.pieces, id: \.square) { piece in
                     PieceImage(piece: piece)
-                        .frame(width: cell * 0.9, height: cell * 0.9)
+                        .frame(width: cell * 0.96, height: cell * 0.96)
                         .position(place(piece.square, corner, cell))
                 }
                 if let arrow, let ends = ends(arrow) {
