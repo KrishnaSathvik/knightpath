@@ -171,7 +171,12 @@ struct BotGameView: View {
                 Button("Offer a draw") { sheet = nil; match.offerDraw() }.buttonStyle(.kpSecondary)
                     .disabled(!match.isPlayersTurn)
             }
-            Button(match.mode == .path ? "Save and leave" : "Leave practice") { sheet = nil; router.route = nil }.buttonStyle(.kpSecondary)
+            Button(match.mode == .path ? "Save and leave" : "Leave practice") {
+                sheet = nil
+                match.leave()
+                router.route = nil
+            }
+            .buttonStyle(.kpSecondary)
             Button("Resign") { confirmsResign = true }.buttonStyle(.kpDanger)
                 .confirmationDialog("Resign this game?", isPresented: $confirmsResign, titleVisibility: .visible) {
                     Button("Resign", role: .destructive) { sheet = nil; match.resign() }
