@@ -148,14 +148,15 @@ private struct FirstMovePage: View {
                 AssetPlaceholder("piece-w-knight", systemIcon: "crown.fill", size: cell)
                     .scaleEffect(x: -1)
                     .shadow(color: .black.opacity(0.3), radius: 3, y: 3)
-                    .position(center(hasMoved ? goal : start, cell))
-                    .offset(pull)
+                    .contentShape(Rectangle())
                     .gesture(drag(cell))
                     .accessibilityElement()
                     .accessibilityLabel("White knight")
                     .accessibilityHint("Moves the knight to the glowing square")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { land() }
+                    .offset(pull)
+                    .position(center(hasMoved ? goal : start, cell))
             }
             .contentShape(Rectangle())
             .onTapGesture { point in

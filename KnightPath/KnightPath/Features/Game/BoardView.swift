@@ -171,11 +171,12 @@ struct BoardView: View {
         ForEach(Square.allCases, id: \.self) { square in
             Color.clear
                 .frame(width: cell, height: cell)
-                .position(center(square, cell))
                 .accessibilityElement()
                 .accessibilityLabel(spoken(square))
                 .accessibilityAddTraits(game.selectedSquare == square ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction { game.tap(square) }
+                // Last, so each square reports its own place and not the whole board.
+                .position(center(square, cell))
         }
         .allowsHitTesting(false)
     }

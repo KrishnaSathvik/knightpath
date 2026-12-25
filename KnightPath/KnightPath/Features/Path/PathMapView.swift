@@ -18,8 +18,8 @@ struct PathMapView: View {
             }
             .scrollIndicators(.hidden)
             .onAppear {
-                guard let id = player.currentNode.flatMap({ PathData.chapter(ofNode: $0.id)?.id }), id > 1 else { return }
-                scroll.scrollTo(id, anchor: .top)
+                guard let id = player.currentNode?.id else { return }
+                scroll.scrollTo(id, anchor: .center)
             }
         }
     }
@@ -59,6 +59,7 @@ private struct ChapterMap: View {
                             .position(x: Self.spots[index].x * width, y: Self.spots[index].y + 12)
                     }
                     if let index = stops.firstIndex(where: { $0.id == currentID }) { hero(index, width) }
+                    if let currentID { marker(for: currentID) }
                     if let trophy = chapter.nodes.last {
                         ChapterTrophy(chapter: chapter.id, state: states[trophy.id] ?? .locked) { press(trophy) }
                             .modifier(ShakeEffect(count: nudged == trophy.id ? nudges : 0))
@@ -77,6 +78,19 @@ private struct ChapterMap: View {
             nudged = node.id
             HapticsService.shared.rigid()
             withAnimation(.linear(duration: 0.35)) { nudges += 1 }
+        }
+    }
+
+    /// An invisible line at the current stop's height, for the map to scroll to.
+    @ViewBuilder
+    private func marker(for id: String) -> some View {
+        if chapter.nodes.contains(where: { $0.id == id }) {
+            let y = stops.firstIndex { $0.id == id }.map { Self.spots[$0].y } ?? Self.trophyY
+            VStack(spacing: 0) {
+                Color.clear.frame(width: 1, height: y)
+                Color.clear.frame(width: 1, height: 1).id(id)
+            }
+            .accessibilityHidden(true)
         }
     }
 

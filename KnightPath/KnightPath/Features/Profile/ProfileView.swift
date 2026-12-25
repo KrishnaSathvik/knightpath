@@ -73,7 +73,7 @@ struct ProfileView: View {
                 Text(title).kpText(.tiny).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.6)
                 value().frame(minHeight: 24)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(8)
         .frame(maxWidth: .infinity, minHeight: 60)

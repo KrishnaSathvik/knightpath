@@ -180,7 +180,7 @@ struct PayoutExtras: View {
     var body: some View {
         VStack(spacing: 6) {
             if let level = payout.newLevel {
-                line("Level \(level)! You're now \(article(LevelCurve.title(for: level))).") { XPBadge(size: 26) }
+                line(news(of: level)) { XPBadge(size: 26) }
             }
             if payout.isPerfectDay { line("Perfect Day! All five on the first try.") { AssetPlaceholder("icon-trophy", systemIcon: "trophy.fill", size: 26) } }
             if let bonus = payout.streakBonus { line("Streak milestone: +\(bonus) coins") { FlameView(size: 26) } }
@@ -188,6 +188,12 @@ struct PayoutExtras: View {
                 line("New badge: \(badge.title)") { BadgeView(kind: badge, isEarned: true, size: 28, sparkles: false) }
             }
         }
+    }
+
+    /// Names the title only at the levels that bring a new one.
+    private func news(of level: Int) -> String {
+        let title = LevelCurve.title(for: level)
+        return title == LevelCurve.title(for: level - 1) ? "You reached level \(level)!" : "Level \(level)! You're now \(article(title))."
     }
 
     private func article(_ title: String) -> String { ("AEIOU".contains(title.prefix(1)) ? "an " : "a ") + title }
