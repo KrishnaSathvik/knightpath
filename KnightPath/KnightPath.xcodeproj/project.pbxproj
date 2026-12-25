@@ -7,79 +7,420 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		KP001 /* KnightPathApp.swift */ = {isa = PBXBuildFile; fileRef = KP002; };
-		KP003 /* DesignSystemGallery.swift */ = {isa = PBXBuildFile; fileRef = KP004; };
-		KP005 /* KPColor.swift */ = {isa = PBXBuildFile; fileRef = KP006; };
-		KP007 /* KPFont.swift */ = {isa = PBXBuildFile; fileRef = KP008; };
-		KP009 /* KPSpacing.swift */ = {isa = PBXBuildFile; fileRef = KP010; };
-		KP011 /* KPButton.swift */ = {isa = PBXBuildFile; fileRef = KP012; };
-		KP013 /* KPCard.swift */ = {isa = PBXBuildFile; fileRef = KP014; };
-		KP015 /* KPPill.swift */ = {isa = PBXBuildFile; fileRef = KP016; };
-		KP017 /* KPLevelRing.swift */ = {isa = PBXBuildFile; fileRef = KP018; };
-		KP019 /* KPProgressBar.swift */ = {isa = PBXBuildFile; fileRef = KP020; };
-		KP021 /* KPChip.swift */ = {isa = PBXBuildFile; fileRef = KP022; };
-		KP023 /* AssetPlaceholder.swift */ = {isa = PBXBuildFile; fileRef = KP024; };
+		KPB0102 /* KnightPathApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0101 /* KnightPathApp.swift */; };
+		KPB0104 /* AppServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0103 /* AppServices.swift */; };
+		KPB0106 /* GameStateManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0105 /* GameStateManager.swift */; };
+		KPB0108 /* HapticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0107 /* HapticsService.swift */; };
+		KPB0110 /* LottieService.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0109 /* LottieService.swift */; };
+		KPB0112 /* SoundService.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0111 /* SoundService.swift */; };
+		KPB0114 /* BotDefinition.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0113 /* BotDefinition.swift */; };
+		KPB0116 /* BotRoster.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0115 /* BotRoster.swift */; };
+		KPB0118 /* GamePhase.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0117 /* GamePhase.swift */; };
+		KPB0120 /* GameState.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0119 /* GameState.swift */; };
+		KPB0122 /* GameViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0121 /* GameViewModel.swift */; };
+		KPB0124 /* Square+UCI.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0123 /* Square+UCI.swift */; };
+		KPB0126 /* AssetPlaceholder.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0125 /* AssetPlaceholder.swift */; };
+		KPB0128 /* DesignSystemGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0127 /* DesignSystemGallery.swift */; };
+		KPB0130 /* KPButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0129 /* KPButton.swift */; };
+		KPB0132 /* KPCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0131 /* KPCard.swift */; };
+		KPB0134 /* KPChip.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0133 /* KPChip.swift */; };
+		KPB0136 /* KPColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0135 /* KPColor.swift */; };
+		KPB0138 /* KPFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0137 /* KPFont.swift */; };
+		KPB0140 /* KPLevelRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0139 /* KPLevelRing.swift */; };
+		KPB0142 /* KPPill.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0141 /* KPPill.swift */; };
+		KPB0144 /* KPProgressBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0143 /* KPProgressBar.swift */; };
+		KPB0146 /* KPSpacing.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0145 /* KPSpacing.swift */; };
+		KPB0148 /* RewardCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0147 /* RewardCalculator.swift */; };
+		KPB0150 /* AccuracyTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0149 /* AccuracyTracker.swift */; };
+		KPB0152 /* HintSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0151 /* HintSystem.swift */; };
+		KPB0154 /* StockfishEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0153 /* StockfishEngine.swift */; };
+		KPB0156 /* UCIEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0155 /* UCIEngine.swift */; };
+		KPB0158 /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0157 /* BoardView.swift */; };
+		KPB0160 /* BotGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0159 /* BotGameView.swift */; };
+		KPB0162 /* BotGameViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0161 /* BotGameViewModel.swift */; };
+		KPB0164 /* GameCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0163 /* GameCoordinator.swift */; };
+		KPB0166 /* LocalGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0165 /* LocalGameView.swift */; };
+		KPB0168 /* PromotionPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0167 /* PromotionPicker.swift */; };
+		KPB0170 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0169 /* HomeView.swift */; };
+		KPB0172 /* InterruptedGameBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0171 /* InterruptedGameBanner.swift */; };
+		KPB0174 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0173 /* MainTabView.swift */; };
+		KPB0176 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0175 /* OnboardingView.swift */; };
+		KPB0178 /* SplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0177 /* SplashView.swift */; };
+		KPB0180 /* PassAndPlayGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0179 /* PassAndPlayGameView.swift */; };
+		KPB0182 /* PassAndPlaySetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0181 /* PassAndPlaySetupView.swift */; };
+		KPB0184 /* DrillCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0183 /* DrillCatalog.swift */; };
+		KPB0186 /* DrillGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0185 /* DrillGameView.swift */; };
+		KPB0188 /* PathMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0187 /* PathMapView.swift */; };
+		KPB0190 /* PathNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0189 /* PathNode.swift */; };
+		KPB0192 /* PathProgressStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0191 /* PathProgressStore.swift */; };
+		KPB0194 /* PathPuzzleSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0193 /* PathPuzzleSessionView.swift */; };
+		KPB0196 /* GameReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0195 /* GameReviewView.swift */; };
+		KPB0198 /* PostGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0197 /* PostGameView.swift */; };
+		KPB0200 /* PracticeGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0199 /* PracticeGameView.swift */; };
+		KPB0202 /* PracticeSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0201 /* PracticeSetupView.swift */; };
+		KPB0204 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0203 /* ProfileView.swift */; };
+		KPB0206 /* DailyPuzzleService.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0205 /* DailyPuzzleService.swift */; };
+		KPB0208 /* DailyPuzzlesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0207 /* DailyPuzzlesView.swift */; };
+		KPB0210 /* PuzzleModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0209 /* PuzzleModels.swift */; };
+		KPB0212 /* PuzzlePlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0211 /* PuzzlePlayerView.swift */; };
+		KPB0214 /* PlayerProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPR0213 /* PlayerProfile.swift */; };
+		KPZB0218 /* puzzles.json in Resources */ = {isa = PBXBuildFile; fileRef = KPZ0217 /* puzzles.json */; };
+		KPSB0220 /* capture.wav in Resources */ = {isa = PBXBuildFile; fileRef = KPS0219 /* capture.wav */; };
+		KPSB0222 /* check.wav in Resources */ = {isa = PBXBuildFile; fileRef = KPS0221 /* check.wav */; };
+		KPSB0224 /* move.wav in Resources */ = {isa = PBXBuildFile; fileRef = KPS0223 /* move.wav */; };
+		KPSB0226 /* puzzle.wav in Resources */ = {isa = PBXBuildFile; fileRef = KPS0225 /* puzzle.wav */; };
+		KPSB0228 /* victory.wav in Resources */ = {isa = PBXBuildFile; fileRef = KPS0227 /* victory.wav */; };
+		KPLB0230 /* coin-rain.json in Resources */ = {isa = PBXBuildFile; fileRef = KPL0229 /* coin-rain.json */; };
+		KPLB0232 /* confetti-burst.json in Resources */ = {isa = PBXBuildFile; fileRef = KPL0231 /* confetti-burst.json */; };
+		KPLB0234 /* flame.json in Resources */ = {isa = PBXBuildFile; fileRef = KPL0233 /* flame.json */; };
+		KPLB0236 /* level-up-ring.json in Resources */ = {isa = PBXBuildFile; fileRef = KPL0235 /* level-up-ring.json */; };
+		KPLB0238 /* star-pop.json in Resources */ = {isa = PBXBuildFile; fileRef = KPL0237 /* star-pop.json */; };
+		KPPB0239 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = KPP0216 /* PrivacyInfo.xcprivacy */; };
+		KPBFCK /* ChessKit in Frameworks */ = {isa = PBXBuildFile; productRef = KPPRODCK /* ChessKit */; };
+		KPBFCKE /* ChessKitEngine in Frameworks */ = {isa = PBXBuildFile; productRef = KPPRODCKE /* ChessKitEngine */; };
+		KPBFLOT /* Lottie in Frameworks */ = {isa = PBXBuildFile; productRef = KPPRODLOT /* Lottie */; };
+		KPAB0240 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = KPA0215 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		KP002 /* KnightPathApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnightPathApp.swift; sourceTree = "<group>"; };
-		KP004 /* DesignSystemGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystemGallery.swift; sourceTree = "<group>"; };
-		KP006 /* KPColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPColor.swift; sourceTree = "<group>"; };
-		KP008 /* KPFont.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPFont.swift; sourceTree = "<group>"; };
-		KP010 /* KPSpacing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPSpacing.swift; sourceTree = "<group>"; };
-		KP012 /* KPButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPButton.swift; sourceTree = "<group>"; };
-		KP014 /* KPCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPCard.swift; sourceTree = "<group>"; };
-		KP016 /* KPPill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPPill.swift; sourceTree = "<group>"; };
-		KP018 /* KPLevelRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPLevelRing.swift; sourceTree = "<group>"; };
-		KP020 /* KPProgressBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPProgressBar.swift; sourceTree = "<group>"; };
-		KP022 /* KPChip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KP022; sourceTree = "<group>"; };
-		KP024 /* AssetPlaceholder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetPlaceholder.swift; sourceTree = "<group>"; };
+		KPR0101 /* KnightPathApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnightPathApp.swift; sourceTree = "<group>"; };
+		KPR0103 /* AppServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppServices.swift; sourceTree = "<group>"; };
+		KPR0105 /* GameStateManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameStateManager.swift; sourceTree = "<group>"; };
+		KPR0107 /* HapticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticsService.swift; sourceTree = "<group>"; };
+		KPR0109 /* LottieService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LottieService.swift; sourceTree = "<group>"; };
+		KPR0111 /* SoundService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundService.swift; sourceTree = "<group>"; };
+		KPR0113 /* BotDefinition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BotDefinition.swift; sourceTree = "<group>"; };
+		KPR0115 /* BotRoster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BotRoster.swift; sourceTree = "<group>"; };
+		KPR0117 /* GamePhase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamePhase.swift; sourceTree = "<group>"; };
+		KPR0119 /* GameState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameState.swift; sourceTree = "<group>"; };
+		KPR0121 /* GameViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewModel.swift; sourceTree = "<group>"; };
+		KPR0123 /* Square+UCI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Square+UCI.swift; sourceTree = "<group>"; };
+		KPR0125 /* AssetPlaceholder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetPlaceholder.swift; sourceTree = "<group>"; };
+		KPR0127 /* DesignSystemGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystemGallery.swift; sourceTree = "<group>"; };
+		KPR0129 /* KPButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPButton.swift; sourceTree = "<group>"; };
+		KPR0131 /* KPCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPCard.swift; sourceTree = "<group>"; };
+		KPR0133 /* KPChip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPChip.swift; sourceTree = "<group>"; };
+		KPR0135 /* KPColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPColor.swift; sourceTree = "<group>"; };
+		KPR0137 /* KPFont.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPFont.swift; sourceTree = "<group>"; };
+		KPR0139 /* KPLevelRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPLevelRing.swift; sourceTree = "<group>"; };
+		KPR0141 /* KPPill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPPill.swift; sourceTree = "<group>"; };
+		KPR0143 /* KPProgressBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPProgressBar.swift; sourceTree = "<group>"; };
+		KPR0145 /* KPSpacing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KPSpacing.swift; sourceTree = "<group>"; };
+		KPR0147 /* RewardCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RewardCalculator.swift; sourceTree = "<group>"; };
+		KPR0149 /* AccuracyTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccuracyTracker.swift; sourceTree = "<group>"; };
+		KPR0151 /* HintSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HintSystem.swift; sourceTree = "<group>"; };
+		KPR0153 /* StockfishEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockfishEngine.swift; sourceTree = "<group>"; };
+		KPR0155 /* UCIEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UCIEngine.swift; sourceTree = "<group>"; };
+		KPR0157 /* BoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardView.swift; sourceTree = "<group>"; };
+		KPR0159 /* BotGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BotGameView.swift; sourceTree = "<group>"; };
+		KPR0161 /* BotGameViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BotGameViewModel.swift; sourceTree = "<group>"; };
+		KPR0163 /* GameCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCoordinator.swift; sourceTree = "<group>"; };
+		KPR0165 /* LocalGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalGameView.swift; sourceTree = "<group>"; };
+		KPR0167 /* PromotionPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromotionPicker.swift; sourceTree = "<group>"; };
+		KPR0169 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		KPR0171 /* InterruptedGameBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterruptedGameBanner.swift; sourceTree = "<group>"; };
+		KPR0173 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
+		KPR0175 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		KPR0177 /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
+		KPR0179 /* PassAndPlayGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassAndPlayGameView.swift; sourceTree = "<group>"; };
+		KPR0181 /* PassAndPlaySetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassAndPlaySetupView.swift; sourceTree = "<group>"; };
+		KPR0183 /* DrillCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrillCatalog.swift; sourceTree = "<group>"; };
+		KPR0185 /* DrillGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrillGameView.swift; sourceTree = "<group>"; };
+		KPR0187 /* PathMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PathMapView.swift; sourceTree = "<group>"; };
+		KPR0189 /* PathNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PathNode.swift; sourceTree = "<group>"; };
+		KPR0191 /* PathProgressStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PathProgressStore.swift; sourceTree = "<group>"; };
+		KPR0193 /* PathPuzzleSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PathPuzzleSessionView.swift; sourceTree = "<group>"; };
+		KPR0195 /* GameReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameReviewView.swift; sourceTree = "<group>"; };
+		KPR0197 /* PostGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostGameView.swift; sourceTree = "<group>"; };
+		KPR0199 /* PracticeGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeGameView.swift; sourceTree = "<group>"; };
+		KPR0201 /* PracticeSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeSetupView.swift; sourceTree = "<group>"; };
+		KPR0203 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
+		KPR0205 /* DailyPuzzleService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyPuzzleService.swift; sourceTree = "<group>"; };
+		KPR0207 /* DailyPuzzlesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyPuzzlesView.swift; sourceTree = "<group>"; };
+		KPR0209 /* PuzzleModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PuzzleModels.swift; sourceTree = "<group>"; };
+		KPR0211 /* PuzzlePlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PuzzlePlayerView.swift; sourceTree = "<group>"; };
+		KPR0213 /* PlayerProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerProfile.swift; sourceTree = "<group>"; };
+		KPA0215 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		KPP0216 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		KPZ0217 /* puzzles.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = puzzles.json; sourceTree = "<group>"; };
+		KPS0219 /* capture.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = capture.wav; sourceTree = "<group>"; };
+		KPS0221 /* check.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = check.wav; sourceTree = "<group>"; };
+		KPS0223 /* move.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = move.wav; sourceTree = "<group>"; };
+		KPS0225 /* puzzle.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = puzzle.wav; sourceTree = "<group>"; };
+		KPS0227 /* victory.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = victory.wav; sourceTree = "<group>"; };
+		KPL0229 /* coin-rain.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = coin-rain.json; sourceTree = "<group>"; };
+		KPL0231 /* confetti-burst.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = confetti-burst.json; sourceTree = "<group>"; };
+		KPL0233 /* flame.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = flame.json; sourceTree = "<group>"; };
+		KPL0235 /* level-up-ring.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = level-up-ring.json; sourceTree = "<group>"; };
+		KPL0237 /* star-pop.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = star-pop.json; sourceTree = "<group>"; };
 		KPAPP /* KnightPath.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KnightPath.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFrameworksBuildPhase section */
+		KPFRAMEWORKS /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				KPBFCK /* ChessKit in Frameworks */,
+				KPBFCKE /* ChessKitEngine in Frameworks */,
+				KPBFLOT /* Lottie in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
 /* Begin PBXGroup section */
-		KPROOT = {
+		KPG0241 /* Sounds */ = {
 			isa = PBXGroup;
 			children = (
-				KPMAIN /* KnightPath */,
-				KPPROD /* Products */,
+				KPS0219 /* capture.wav */,
+				KPS0221 /* check.wav */,
+				KPS0223 /* move.wav */,
+				KPS0225 /* puzzle.wav */,
+				KPS0227 /* victory.wav */,
 			);
+			path = Sounds;
+			sourceTree = "<group>";
+		};
+		KPG0242 /* Lottie */ = {
+			isa = PBXGroup;
+			children = (
+				KPL0229 /* coin-rain.json */,
+				KPL0231 /* confetti-burst.json */,
+				KPL0233 /* flame.json */,
+				KPL0235 /* level-up-ring.json */,
+				KPL0237 /* star-pop.json */,
+			);
+			path = Lottie;
+			sourceTree = "<group>";
+		};
+		KPG0243 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				KPZ0217 /* puzzles.json */,
+				KPG0241 /* Sounds */,
+				KPG0242 /* Lottie */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		KPG0245 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0101 /* KnightPathApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		KPG0247 /* Bots */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0113 /* BotDefinition.swift */,
+				KPR0115 /* BotRoster.swift */,
+			);
+			path = Bots;
+			sourceTree = "<group>";
+		};
+		KPG0248 /* ChessCore */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0117 /* GamePhase.swift */,
+				KPR0119 /* GameState.swift */,
+				KPR0121 /* GameViewModel.swift */,
+				KPR0123 /* Square+UCI.swift */,
+			);
+			path = ChessCore;
+			sourceTree = "<group>";
+		};
+		KPG0249 /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0125 /* AssetPlaceholder.swift */,
+				KPR0127 /* DesignSystemGallery.swift */,
+				KPR0129 /* KPButton.swift */,
+				KPR0131 /* KPCard.swift */,
+				KPR0133 /* KPChip.swift */,
+				KPR0135 /* KPColor.swift */,
+				KPR0137 /* KPFont.swift */,
+				KPR0139 /* KPLevelRing.swift */,
+				KPR0141 /* KPPill.swift */,
+				KPR0143 /* KPProgressBar.swift */,
+				KPR0145 /* KPSpacing.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		KPG0250 /* Economy */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0147 /* RewardCalculator.swift */,
+			);
+			path = Economy;
+			sourceTree = "<group>";
+		};
+		KPG0251 /* Engine */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0149 /* AccuracyTracker.swift */,
+				KPR0151 /* HintSystem.swift */,
+				KPR0153 /* StockfishEngine.swift */,
+				KPR0155 /* UCIEngine.swift */,
+			);
+			path = Engine;
+			sourceTree = "<group>";
+		};
+		KPG0252 /* Game */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0157 /* BoardView.swift */,
+				KPR0159 /* BotGameView.swift */,
+				KPR0161 /* BotGameViewModel.swift */,
+				KPR0163 /* GameCoordinator.swift */,
+				KPR0165 /* LocalGameView.swift */,
+				KPR0167 /* PromotionPicker.swift */,
+			);
+			path = Game;
+			sourceTree = "<group>";
+		};
+		KPG0253 /* Home */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0169 /* HomeView.swift */,
+				KPR0171 /* InterruptedGameBanner.swift */,
+				KPR0173 /* MainTabView.swift */,
+			);
+			path = Home;
+			sourceTree = "<group>";
+		};
+		KPG0254 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0175 /* OnboardingView.swift */,
+				KPR0177 /* SplashView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		KPG0255 /* PassAndPlay */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0179 /* PassAndPlayGameView.swift */,
+				KPR0181 /* PassAndPlaySetupView.swift */,
+			);
+			path = PassAndPlay;
+			sourceTree = "<group>";
+		};
+		KPG0256 /* Path */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0183 /* DrillCatalog.swift */,
+				KPR0185 /* DrillGameView.swift */,
+				KPR0187 /* PathMapView.swift */,
+				KPR0189 /* PathNode.swift */,
+				KPR0191 /* PathProgressStore.swift */,
+				KPR0193 /* PathPuzzleSessionView.swift */,
+			);
+			path = Path;
+			sourceTree = "<group>";
+		};
+		KPG0257 /* PostGame */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0195 /* GameReviewView.swift */,
+				KPR0197 /* PostGameView.swift */,
+			);
+			path = PostGame;
+			sourceTree = "<group>";
+		};
+		KPG0258 /* Practice */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0199 /* PracticeGameView.swift */,
+				KPR0201 /* PracticeSetupView.swift */,
+			);
+			path = Practice;
+			sourceTree = "<group>";
+		};
+		KPG0259 /* Profile */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0203 /* ProfileView.swift */,
+			);
+			path = Profile;
+			sourceTree = "<group>";
+		};
+		KPG0260 /* Puzzles */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0205 /* DailyPuzzleService.swift */,
+				KPR0207 /* DailyPuzzlesView.swift */,
+				KPR0209 /* PuzzleModels.swift */,
+				KPR0211 /* PuzzlePlayerView.swift */,
+			);
+			path = Puzzles;
+			sourceTree = "<group>";
+		};
+		KPG0261 /* Persistence */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0213 /* PlayerProfile.swift */,
+			);
+			path = Persistence;
+			sourceTree = "<group>";
+		};
+		KPG0262 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0103 /* AppServices.swift */,
+				KPR0105 /* GameStateManager.swift */,
+				KPR0107 /* HapticsService.swift */,
+				KPR0109 /* LottieService.swift */,
+				KPR0111 /* SoundService.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		KPG0263 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				KPR0101 /* KnightPathApp.swift */,
+				KPG0262 /* Services */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		KPG0244 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				KPG0252 /* Game */,
+				KPG0253 /* Home */,
+				KPG0254 /* Onboarding */,
+				KPG0255 /* PassAndPlay */,
+				KPG0256 /* Path */,
+				KPG0257 /* PostGame */,
+				KPG0258 /* Practice */,
+				KPG0259 /* Profile */,
+				KPG0260 /* Puzzles */,
+			);
+			path = Features;
 			sourceTree = "<group>";
 		};
 		KPMAIN /* KnightPath */ = {
 			isa = PBXGroup;
 			children = (
-				KPAPPDIR /* App */,
-				KPDESIGN /* DesignSystem */,
-				KPASSETS /* Assets.xcassets */,
+				KPG0263 /* App */,
+				KPG0247 /* Bots */,
+				KPG0248 /* ChessCore */,
+				KPG0249 /* DesignSystem */,
+				KPG0250 /* Economy */,
+				KPG0251 /* Engine */,
+				KPG0261 /* Persistence */,
+				KPG0244 /* Features */,
+				KPG0243 /* Resources */,
+				KPA0215 /* Assets.xcassets */,
+				KPP0216 /* PrivacyInfo.xcprivacy */,
 			);
 			path = KnightPath;
-			sourceTree = "<group>";
-		};
-		KPAPPDIR /* App */ = {
-			isa = PBXGroup;
-			children = (
-				KP002 /* KnightPathApp.swift */,
-			);
-			path = App;
-			sourceTree = "<group>";
-		};
-		KPDESIGN /* DesignSystem */ = {
-			isa = PBXGroup;
-			children = (
-				KP006 /* KPColor.swift */,
-				KP008 /* KPFont.swift */,
-				KP010 /* KPSpacing.swift */,
-				KP012 /* KPButton.swift */,
-				KP014 /* KPCard.swift */,
-				KP016 /* KPPill.swift */,
-				KP018 /* KPLevelRing.swift */,
-				KP020 /* KPProgressBar.swift */,
-				KP022 /* KPChip.swift */,
-				KP024 /* AssetPlaceholder.swift */,
-				KP004 /* DesignSystemGallery.swift */,
-			);
-			path = DesignSystem;
 			sourceTree = "<group>";
 		};
 		KPPROD /* Products */ = {
@@ -87,13 +428,14 @@
 			children = (
 				KPAPP /* KnightPath.app */,
 			);
-			name = Products;
 			sourceTree = "<group>";
 		};
-		KPASSETS /* Assets.xcassets */ = {
-			isa = PBXFileReference;
-			lastKnownFileType = folder.assetcatalog;
-			path = Assets.xcassets;
+		KPROOT /* Root */ = {
+			isa = PBXGroup;
+			children = (
+				KPMAIN /* KnightPath */,
+				KPPROD /* Products */,
+			);
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -112,6 +454,11 @@
 			dependencies = (
 			);
 			name = KnightPath;
+			packageProductDependencies = (
+				KPPRODCK /* ChessKit */,
+				KPPRODCKE /* ChessKitEngine */,
+				KPPRODLOT /* Lottie */,
+			);
 			productName = KnightPath;
 			productReference = KPAPP /* KnightPath.app */;
 			productType = "com.apple.product-type.application";
@@ -135,6 +482,11 @@
 				Base,
 			);
 			mainGroup = KPROOT;
+			packageReferences = (
+				KPPKG0001 /* XCRemoteSwiftPackageReference "chesskit-swift" */,
+				KPPKG0002 /* XCRemoteSwiftPackageReference "chesskit-engine" */,
+				KPPKG0003 /* XCRemoteSwiftPackageReference "lottie-ios" */,
+			);
 			productRefGroup = KPPROD /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -144,27 +496,140 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		KPRESOURCES /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				KPAB0240 /* Assets.xcassets in Resources */,
+				KPZB0218 /* puzzles.json in Resources */,
+				KPSB0220 /* capture.wav in Resources */,
+				KPSB0222 /* check.wav in Resources */,
+				KPSB0224 /* move.wav in Resources */,
+				KPSB0226 /* puzzle.wav in Resources */,
+				KPSB0228 /* victory.wav in Resources */,
+				KPLB0230 /* coin-rain.json in Resources */,
+				KPLB0232 /* confetti-burst.json in Resources */,
+				KPLB0234 /* flame.json in Resources */,
+				KPLB0236 /* level-up-ring.json in Resources */,
+				KPLB0238 /* star-pop.json in Resources */,
+				KPPB0239 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		KPSOURCES /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				KP001 /* KnightPathApp.swift in Sources */,
-				KP003 /* DesignSystemGallery.swift in Sources */,
-				KP005 /* KPColor.swift in Sources */,
-				KP007 /* KPFont.swift in Sources */,
-				KP009 /* KPSpacing.swift in Sources */,
-				KP011 /* KPButton.swift in Sources */,
-				KP013 /* KPCard.swift in Sources */,
-				KP015 /* KPPill.swift in Sources */,
-				KP017 /* KPLevelRing.swift in Sources */,
-				KP019 /* KPProgressBar.swift in Sources */,
-				KP021 /* KPChip.swift in Sources */,
-				KP023 /* AssetPlaceholder.swift in Sources */,
+				KPB0102 /* KnightPathApp.swift in Sources */,
+				KPB0104 /* AppServices.swift in Sources */,
+				KPB0106 /* GameStateManager.swift in Sources */,
+				KPB0108 /* HapticsService.swift in Sources */,
+				KPB0110 /* LottieService.swift in Sources */,
+				KPB0112 /* SoundService.swift in Sources */,
+				KPB0114 /* BotDefinition.swift in Sources */,
+				KPB0116 /* BotRoster.swift in Sources */,
+				KPB0118 /* GamePhase.swift in Sources */,
+				KPB0120 /* GameState.swift in Sources */,
+				KPB0122 /* GameViewModel.swift in Sources */,
+				KPB0124 /* Square+UCI.swift in Sources */,
+				KPB0126 /* AssetPlaceholder.swift in Sources */,
+				KPB0128 /* DesignSystemGallery.swift in Sources */,
+				KPB0130 /* KPButton.swift in Sources */,
+				KPB0132 /* KPCard.swift in Sources */,
+				KPB0134 /* KPChip.swift in Sources */,
+				KPB0136 /* KPColor.swift in Sources */,
+				KPB0138 /* KPFont.swift in Sources */,
+				KPB0140 /* KPLevelRing.swift in Sources */,
+				KPB0142 /* KPPill.swift in Sources */,
+				KPB0144 /* KPProgressBar.swift in Sources */,
+				KPB0146 /* KPSpacing.swift in Sources */,
+				KPB0148 /* RewardCalculator.swift in Sources */,
+				KPB0150 /* AccuracyTracker.swift in Sources */,
+				KPB0152 /* HintSystem.swift in Sources */,
+				KPB0154 /* StockfishEngine.swift in Sources */,
+				KPB0156 /* UCIEngine.swift in Sources */,
+				KPB0158 /* BoardView.swift in Sources */,
+				KPB0160 /* BotGameView.swift in Sources */,
+				KPB0162 /* BotGameViewModel.swift in Sources */,
+				KPB0164 /* GameCoordinator.swift in Sources */,
+				KPB0166 /* LocalGameView.swift in Sources */,
+				KPB0168 /* PromotionPicker.swift in Sources */,
+				KPB0170 /* HomeView.swift in Sources */,
+				KPB0172 /* InterruptedGameBanner.swift in Sources */,
+				KPB0174 /* MainTabView.swift in Sources */,
+				KPB0176 /* OnboardingView.swift in Sources */,
+				KPB0178 /* SplashView.swift in Sources */,
+				KPB0180 /* PassAndPlayGameView.swift in Sources */,
+				KPB0182 /* PassAndPlaySetupView.swift in Sources */,
+				KPB0184 /* DrillCatalog.swift in Sources */,
+				KPB0186 /* DrillGameView.swift in Sources */,
+				KPB0188 /* PathMapView.swift in Sources */,
+				KPB0190 /* PathNode.swift in Sources */,
+				KPB0192 /* PathProgressStore.swift in Sources */,
+				KPB0194 /* PathPuzzleSessionView.swift in Sources */,
+				KPB0196 /* GameReviewView.swift in Sources */,
+				KPB0198 /* PostGameView.swift in Sources */,
+				KPB0200 /* PracticeGameView.swift in Sources */,
+				KPB0202 /* PracticeSetupView.swift in Sources */,
+				KPB0204 /* ProfileView.swift in Sources */,
+				KPB0206 /* DailyPuzzleService.swift in Sources */,
+				KPB0208 /* DailyPuzzlesView.swift in Sources */,
+				KPB0210 /* PuzzleModels.swift in Sources */,
+				KPB0212 /* PuzzlePlayerView.swift in Sources */,
+				KPB0214 /* PlayerProfile.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		KPPKG0001 /* XCRemoteSwiftPackageReference "chesskit-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/chesskit-app/chesskit-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.3.0;
+			};
+		};
+		KPPKG0002 /* XCRemoteSwiftPackageReference "chesskit-engine" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/chesskit-app/chesskit-engine";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.1.0;
+			};
+		};
+		KPPKG0003 /* XCRemoteSwiftPackageReference "lottie-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/airbnb/lottie-ios";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 4.3.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		KPPRODCK /* ChessKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = KPPKG0001 /* XCRemoteSwiftPackageReference "chesskit-swift" */;
+			productName = ChessKit;
+		};
+		KPPRODCKE /* ChessKitEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = KPPKG0002 /* XCRemoteSwiftPackageReference "chesskit-engine" */;
+			productName = ChessKitEngine;
+		};
+		KPPRODLOT /* Lottie */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = KPPKG0003 /* XCRemoteSwiftPackageReference "lottie-ios" */;
+			productName = Lottie;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCBuildConfiguration section */
 		KPDEBUG /* Debug */ = {
@@ -173,6 +638,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KnightPath/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -181,6 +647,8 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.knightpath.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -192,6 +660,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KnightPath/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -200,7 +669,8 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.knightpath.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -212,28 +682,12 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
-				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
-				CLANG_WARN_BOOL_CONVERSION = YES;
-				CLANG_WARN_CONSTANT_CONVERSION = YES;
-				CLANG_WARN_EMPTY_BODY = YES;
-				CLANG_WARN_ENUM_CONVERSION = YES;
-				CLANG_WARN_INT_CONVERSION = YES;
-				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
-				CLANG_WARN_UNREACHABLE_CODE = YES;
 				COPY_PHASE_STRIP = NO;
-				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_TESTABILITY = YES;
-				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_OPTIMIZATION_LEVEL = 0;
-				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
-				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
-				GCC_WARN_UNDECLARED_SELECTOR = YES;
-				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
-				GCC_WARN_UNUSED_FUNCTION = YES;
-				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
-				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -247,30 +701,11 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
-				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
-				CLANG_WARN_BOOL_CONVERSION = YES;
-				CLANG_WARN_CONSTANT_CONVERSION = YES;
-				CLANG_WARN_EMPTY_BODY = YES;
-				CLANG_WARN_ENUM_CONVERSION = YES;
-				CLANG_WARN_INT_CONVERSION = YES;
-				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
-				CLANG_WARN_UNREACHABLE_CODE = YES;
 				COPY_PHASE_STRIP = NO;
-				ENABLE_NS_ASSERTIONS = NO;
-				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				GCC_NO_COMMON_BLOCKS = YES;
-				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
-				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
-				GCC_WARN_UNDECLARED_SELECTOR = YES;
-				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
-				GCC_WARN_UNUSED_FUNCTION = YES;
-				GCC_WARN_UNUSED_VARIABLE = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MTL_ENABLE_DEBUG_INFO = NO;
-				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
-				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;

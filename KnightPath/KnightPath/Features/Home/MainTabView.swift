@@ -5,20 +5,19 @@ struct MainTabView: View {
     
     var body: some View {
         ZStack(alignment: .bottom) {
-            TabView(selection: $selectedTab) {
-                HomeView()
-                    .tag(0)
-                
-                PathMapView()
-                    .tag(1)
-                
-                DailyPuzzlesView()
-                    .tag(2)
-                
-                ProfileView()
-                    .tag(3)
+            Group {
+                switch selectedTab {
+                case 0:
+                    HomeView(onOpenPuzzles: { selectedTab = 2 })
+                case 1:
+                    PathMapView()
+                case 2:
+                    DailyPuzzlesView()
+                default:
+                    ProfileView()
+                }
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             
             customTabBar
         }
@@ -41,6 +40,7 @@ struct MainTabView: View {
         )
         .padding(.horizontal, KPSpacing.md)
         .padding(.bottom, KPSpacing.sm)
+        .accessibilityElement(children: .contain)
     }
     
     private func tabButton(index: Int, icon: String, label: String) -> some View {
@@ -62,14 +62,18 @@ struct MainTabView: View {
                         .font(.system(size: 20))
                         .foregroundColor(selectedTab == index ? KPColor.Brand.primary : KPColor.Text.secondary)
                 }
+                .frame(height: 32)
                 
                 Text(label)
                     .font(KPFont.captionSmall())
                     .foregroundColor(selectedTab == index ? KPColor.Brand.primary : KPColor.Text.secondary)
             }
             .frame(maxWidth: .infinity)
+            .frame(minHeight: 44)
         }
-        .buttonStyle(PlainButtonStyle())
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selectedTab == index ? .isSelected : [])
     }
 }
 

@@ -1,0 +1,9 @@
+# Local AI asset generation workspace (refs + phase dumps)
+asset-gen/
+
+# Xcode / SPM
+DerivedData/
+.build/
+*.xcuserdata/
+xcuserdata/
+.swiftpm/

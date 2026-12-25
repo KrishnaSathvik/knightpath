@@ -14,7 +14,7 @@ actor AccuracyTracker {
         let classification: MoveClassification
     }
     
-    enum MoveClassification {
+    enum MoveClassification: CustomStringConvertible {
         case brilliant
         case great
         case good
@@ -29,6 +29,18 @@ actor AccuracyTracker {
             case .good, .book: return "neutral"
             case .inaccuracy: return "warning"
             case .mistake, .blunder: return "danger"
+            }
+        }
+        
+        var description: String {
+            switch self {
+            case .brilliant: return "brilliant"
+            case .great: return "great"
+            case .good: return "good"
+            case .book: return "book"
+            case .inaccuracy: return "inaccuracy"
+            case .mistake: return "mistake"
+            case .blunder: return "blunder"
             }
         }
     }

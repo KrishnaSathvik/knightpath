@@ -1,12 +1,17 @@
 import AVFoundation
 
 final class SoundService {
-    static let shared = SoundService()
+    /// Configured by `AppServices` at launch. Prefer injecting via AppServices.
+    private(set) static var shared = SoundService()
+    
+    static func configureShared(_ service: SoundService) {
+        shared = service
+    }
     
     private var isEnabled: Bool = true
     private var players: [String: AVAudioPlayer] = [:]
     
-    private init() {
+    init() {
         setupAudioSession()
     }
     
@@ -52,15 +57,17 @@ final class SoundService {
     }
     
     private func playSound(_ name: String) {
-        if let url = Bundle.main.url(forResource: name, withExtension: "wav") {
-            do {
-                let player = try AVAudioPlayer(contentsOf: url)
-                player.volume = 0.5
-                players[name] = player
-                player.play()
-            } catch {
-                print("Failed to play sound \(name): \(error)")
-            }
+        let url = Bundle.main.url(forResource: name, withExtension: "wav")
+            ?? Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "Sounds")
+        guard let url else { return }
+        
+        do {
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.volume = 0.5
+            players[name] = player
+            player.play()
+        } catch {
+            print("Failed to play sound \(name): \(error)")
         }
     }
     

@@ -1,35 +1,47 @@
 import SwiftUI
+import SwiftData
 
 struct PassAndPlayGameView: View {
     let player1Name: String
     let player2Name: String
     let flipBoard: Bool
+    let timerSeconds: Int?
+    
+    @Environment(\.modelContext) private var modelContext
+    @Query private var profiles: [PlayerProfile]
+    @Environment(\.dismiss) private var dismiss
     
     @State private var viewModel = GameViewModel()
     @State private var showPassInterstitial = false
     @State private var rotationAngle: Double = 0
-    @Environment(\.dismiss) private var dismiss
+    @State private var whiteRemaining: Int = 0
+    @State private var blackRemaining: Int = 0
+    @State private var ticker: Timer?
+    @State private var rewardsGranted = false
     
     var body: some View {
         ZStack {
             KPColor.Background.base.ignoresSafeArea()
             
             VStack(spacing: KPSpacing.lg) {
-                if !flipBoard {
-                    playerHUD(name: player2Name, color: .black, isTop: true)
-                }
+                playerHUD(
+                    name: player2Name,
+                    color: .black,
+                    seconds: blackRemaining,
+                    mirrored: !flipBoard
+                )
                 
                 BoardView(viewModel: viewModel)
                     .padding(.horizontal, KPSpacing.md)
-                    .rotation3DEffect(
-                        .degrees(rotationAngle),
-                        axis: (x: 1, y: 0, z: 0)
-                    )
+                    .rotationEffect(.degrees(flipBoard ? rotationAngle : 0))
                     .animation(.easeInOut(duration: 0.4), value: rotationAngle)
                 
-                if !flipBoard {
-                    playerHUD(name: player1Name, color: .white, isTop: false)
-                }
+                playerHUD(
+                    name: player1Name,
+                    color: .white,
+                    seconds: whiteRemaining,
+                    mirrored: false
+                )
                 
                 actionButtons
             }
@@ -47,9 +59,7 @@ struct PassAndPlayGameView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    dismiss()
-                } label: {
+                Button { dismiss() } label: {
                     HStack(spacing: KPSpacing.xs) {
                         Image(systemName: "chevron.left")
                         Text("Back")
@@ -58,38 +68,65 @@ struct PassAndPlayGameView: View {
                 }
             }
         }
-        .onChange(of: viewModel.gameState.currentPlayer) { oldValue, newValue in
-            if flipBoard && case .playing = viewModel.phase {
+        .onAppear { startClocksIfNeeded() }
+        .onDisappear { ticker?.invalidate() }
+        .onChange(of: viewModel.gameState.moveHistory.count) { oldCount, newCount in
+            guard newCount > oldCount, case .playing = viewModel.phase else { return }
+            if flipBoard {
                 showPassInterstitial = true
+            }
+        }
+        .onChange(of: viewModel.phase) { _, phase in
+            if case .over = phase {
+                ticker?.invalidate()
+                grantParticipationRewards()
             }
         }
     }
     
-    private func playerHUD(name: String, color: PieceColor, isTop: Bool) -> some View {
-        let isCurrentPlayer = viewModel.gameState.currentPlayer == color
+    private func playerHUD(name: String, color: PieceColor, seconds: Int, mirrored: Bool) -> some View {
+        let isCurrent = viewModel.gameState.currentPlayer == color
         
         return HStack {
             VStack(alignment: .leading, spacing: KPSpacing.xxs) {
                 Text(name)
                     .font(KPFont.bodyLarge())
-                    .fontWeight(isCurrentPlayer ? .bold : .regular)
+                    .fontWeight(isCurrent ? .bold : .regular)
                     .foregroundColor(KPColor.Text.primary)
                 
                 Text(color == .white ? "White" : "Black")
                     .font(KPFont.captionLarge())
-                    .foregroundColor(isCurrentPlayer ? KPColor.Brand.primary : KPColor.Text.secondary)
+                    .foregroundColor(isCurrent ? KPColor.Brand.primary : KPColor.Text.secondary)
             }
             
             Spacer()
+            
+            if timerSeconds != nil {
+                Text(formatClock(seconds))
+                    .font(KPFont.displaySmall())
+                    .monospacedDigit()
+                    .foregroundColor(seconds <= 30 ? KPColor.danger : KPColor.Text.primary)
+                    .padding(.horizontal, KPSpacing.sm)
+                    .padding(.vertical, KPSpacing.xxs)
+                    .background(
+                        RoundedRectangle(cornerRadius: KPRadius.sm)
+                            .fill(isCurrent ? KPColor.Brand.primary.opacity(0.15) : KPColor.Background.soft)
+                    )
+                    .accessibilityLabel("\(name) clock \(formatClock(seconds))")
+            }
         }
         .padding(.horizontal, KPSpacing.lg)
-        .opacity(isCurrentPlayer ? 1.0 : 0.6)
+        .opacity(isCurrent ? 1.0 : 0.6)
+        .rotationEffect(.degrees(mirrored ? 180 : 0))
     }
     
     private var actionButtons: some View {
         HStack(spacing: KPSpacing.md) {
             Button {
                 viewModel.reset()
+                rewardsGranted = false
+                startClocksIfNeeded()
+                rotationAngle = 0
             } label: {
                 Image(systemName: "arrow.counterclockwise")
                     .font(.system(size: 20))
@@ -101,6 +138,7 @@ struct PassAndPlayGameView: View {
                             .shadow(color: KPColor.Card.border, radius: 2)
                     )
             }
+            .accessibilityLabel("Reset game")
             
             Spacer()
         }
@@ -120,11 +158,13 @@ struct PassAndPlayGameView: View {
                 Text("Pass to \(viewModel.gameState.currentPlayer == .white ? player1Name : player2Name)")
                     .font(KPFont.displayLarge())
                     .foregroundColor(.white)
+                    .multilineTextAlignment(.center)
                 
                 Text("Tap when ready")
                     .font(KPFont.body())
                     .foregroundColor(.white.opacity(0.8))
             }
+            .padding()
         }
         .onTapGesture {
             withAnimation {
@@ -132,12 +172,13 @@ struct PassAndPlayGameView: View {
                 showPassInterstitial = false
             }
         }
+        .accessibilityLabel("Pass the device. Tap when ready.")
+        .accessibilityAddTraits(.isButton)
     }
     
     private func gameOverOverlay(result: GameResult) -> some View {
         ZStack {
-            Color.black.opacity(0.7)
-                .ignoresSafeArea()
+            Color.black.opacity(0.7).ignoresSafeArea()
             
             KPCard(background: .white) {
                 VStack(spacing: KPSpacing.lg) {
@@ -145,14 +186,16 @@ struct PassAndPlayGameView: View {
                         .font(KPFont.displayLarge())
                         .foregroundColor(KPColor.Text.primary)
                     
-                    Text(resultMessage(result))
+                    Text("Both players earned +15 XP and +5 coins")
                         .font(KPFont.body())
                         .foregroundColor(KPColor.Text.secondary)
                         .multilineTextAlignment(.center)
                     
                     KPButton("New Game", style: .primary) {
                         viewModel.reset()
+                        rewardsGranted = false
                         rotationAngle = 0
+                        startClocksIfNeeded()
                     }
                     
                     KPButton("Back to Menu", style: .secondary) {
@@ -165,33 +208,83 @@ struct PassAndPlayGameView: View {
         }
     }
     
+    private func startClocksIfNeeded() {
+        ticker?.invalidate()
+        guard let timerSeconds else {
+            whiteRemaining = 0
+            blackRemaining = 0
+            return
+        }
+        whiteRemaining = timerSeconds
+        blackRemaining = timerSeconds
+        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            tickClock()
+        }
+    }
+    
+    private func tickClock() {
+        guard case .playing = viewModel.phase, timerSeconds != nil else { return }
+        
+        if viewModel.gameState.currentPlayer == .white {
+            whiteRemaining = max(0, whiteRemaining - 1)
+            if whiteRemaining == 0 {
+                ticker?.invalidate()
+                viewModel.resign()
+            }
+        } else {
+            blackRemaining = max(0, blackRemaining - 1)
+            if blackRemaining == 0 {
+                ticker?.invalidate()
+                viewModel.resign()
+            }
+        }
+        
+        if whiteRemaining <= 10 || blackRemaining <= 10 {
+            HapticsService.shared.tick()
+        }
+    }
+    
+    private func grantParticipationRewards() {
+        guard !rewardsGranted else { return }
+        rewardsGranted = true
+        
+        let rewards = RewardCalculator.calculateRewards(
+            gameType: .passAndPlay,
+            result: .draw,
+            accuracy: 0,
+            hintsUsed: 0,
+            playerColor: .white
+        )
+        
+        // Participation for both players — single local profile gets 2× in couch play
+        if let profile = profiles.first {
+            profile.addXP(rewards.xp * 2)
+            profile.addCoins(rewards.coins * 2)
+            try? modelContext.save()
+        }
+    }
+    
+    private func formatClock(_ seconds: Int) -> String {
+        let m = seconds / 60
+        let s = seconds % 60
+        return String(format: "%d:%02d", m, s)
+    }
+    
     private func resultTitle(_ result: GameResult) -> String {
         switch result {
-        case .checkmate(let winner):
+        case .checkmate(let winner), .resignation(let winner):
             return "\(winner == .white ? player1Name : player2Name) Wins!"
         case .stalemate:
             return "Stalemate"
         case .draw:
             return "Draw"
-        case .resignation(let winner):
-            return "\(winner == .white ? player1Name : player2Name) Wins!"
-        }
-    }
-    
-    private func resultMessage(_ result: GameResult) -> String {
-        switch result {
-        case .checkmate:
-            return "Checkmate"
-        case .stalemate:
-            return "The game is a draw by stalemate"
-        case .draw:
-            return "The game ended in a draw"
-        case .resignation:
-            return "By resignation"
         }
     }
 }
 
 #Preview {
-    PassAndPlayGameView(player1Name: "Alice", player2Name: "Bob", flipBoard: true)
+    NavigationStack {
+        PassAndPlayGameView(player1Name: "Alice", player2Name: "Bob", flipBoard: true, timerSeconds: 300)
+    }
+    .modelContainer(for: PlayerProfile.self, inMemory: true)
 }

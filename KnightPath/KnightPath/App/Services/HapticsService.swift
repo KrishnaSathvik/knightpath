@@ -1,11 +1,16 @@
 import UIKit
 
 final class HapticsService {
-    static let shared = HapticsService()
+    /// Configured by `AppServices` at launch. Prefer injecting via AppServices.
+    private(set) static var shared = HapticsService()
+    
+    static func configureShared(_ service: HapticsService) {
+        shared = service
+    }
     
     private var isEnabled: Bool = true
     
-    private init() {}
+    init() {}
     
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
