@@ -172,7 +172,7 @@ struct BigWord: View {
             text.foregroundStyle(isGold ? Color(hex: 0xFFF3B8) : .white).offset(y: -1)
             text.foregroundStyle(isGold
                 ? LinearGradient(colors: [Color(hex: 0xFFDA45), Color(hex: 0xFFBE1C), Color(hex: 0xF09509)], startPoint: .top, endPoint: .bottom)
-                : LinearGradient(colors: [.white, Color(hex: 0xD8D2EA)], startPoint: .top, endPoint: .bottom))
+                : LinearGradient(colors: [Color(hex: 0xF3F0FA), Color(hex: 0xC2B9DE), Color(hex: 0xA89DCB)], startPoint: .top, endPoint: .bottom))
         }
         .shadow(color: KPColor.Brand.deep.opacity(0.35), radius: 2, y: 3)
     }

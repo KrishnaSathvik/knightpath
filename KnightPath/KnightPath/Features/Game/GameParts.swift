@@ -130,6 +130,7 @@ struct PromotionPicker: View {
             ZStack {
                 Color.black.opacity(0.35)
                     .onTapGesture { game.cancelPromotion() }
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(spacing: 10) {
                     Text("Crown your pawn").kpText(.heading)
@@ -165,26 +166,30 @@ struct MoveListSheet: View {
                 Text("Your moves will show up here.").kpText(.body, KPColor.Text.secondary)
                 Spacer()
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 4) {
-                        ForEach(Array(stride(from: 0, to: history.count, by: 2)), id: \.self) { index in
-                            HStack {
-                                Text("\(index / 2 + 1).").kpText(.label, KPColor.Text.secondary).frame(width: 36, alignment: .leading)
-                                cell(history[index])
-                                if index + 1 < history.count { cell(history[index + 1]) } else { Spacer().frame(maxWidth: .infinity) }
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        VStack(spacing: 4) {
+                            ForEach(Array(stride(from: 0, to: history.count, by: 2)), id: \.self) { index in
+                                HStack {
+                                    Text("\(index / 2 + 1).").kpText(.label, KPColor.Text.secondary).frame(width: 36, alignment: .leading)
+                                    cell(history[index])
+                                    if index + 1 < history.count { cell(history[index + 1]) } else { Spacer().frame(maxWidth: .infinity) }
+                                }
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 36)
+                                .background(RoundedRectangle(cornerRadius: 10).fill((index / 2).isMultiple(of: 2) ? KPColor.Background.soft : .white))
+                                .id(index)
                             }
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 36)
-                            .background(RoundedRectangle(cornerRadius: 10).fill((index / 2).isMultiple(of: 2) ? KPColor.Background.soft : .white))
                         }
                     }
+                    .onAppear { scroll.scrollTo((history.count - 1) / 2 * 2, anchor: .bottom) }
                 }
-                .defaultScrollAnchor(.bottom)
             }
         }
         .padding(.horizontal, KPSpacing.md)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .presentationBackground(.white)
     }
 
     private func cell(_ move: PlayedMove) -> some View {

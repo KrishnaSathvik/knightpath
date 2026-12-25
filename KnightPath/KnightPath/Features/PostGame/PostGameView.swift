@@ -48,7 +48,8 @@ struct PostGameView: View {
     private var opponent: some View {
         HStack(alignment: .center, spacing: 10) {
             AssetPlaceholder("bot-\(match.bot.id)-\(won ? "defeated" : isDraw ? "neutral" : "taunt")", systemIcon: "person.fill",
-                             width: 206, height: 136)
+                             height: 136)
+                .fixedSize()
             KPBubble(text: match.closingLine, role: .label).padding(.top, 20)
         }
         .padding(.horizontal, KPSpacing.md)
@@ -109,11 +110,11 @@ struct PostGameView: View {
             HStack(alignment: .top, spacing: 10) {
                 if let best {
                     HighlightCard(title: "Best Move: \(best.notation)", text: best.wasCheckmate ? "Checkmate!" : "The strongest move there was",
-                                  review: best, isGood: true, isFlipped: match.playerColor == .black)
+                                  review: best, isGood: true, isFlipped: match.playerColor == .black, isAlone: worst == nil)
                 }
                 if let worst {
                     HighlightCard(title: "Biggest Mistake: move \(worst.moveNumber)", text: "\(worst.bestNotation) was stronger",
-                                  review: worst, isGood: false, isFlipped: match.playerColor == .black)
+                                  review: worst, isGood: false, isFlipped: match.playerColor == .black, isAlone: best == nil)
                 }
             }
             .padding(.horizontal, KPSpacing.md)
@@ -241,10 +242,13 @@ private struct HighlightCard: View {
     let review: MoveReview
     let isGood: Bool
     let isFlipped: Bool
+    /// With no second card beside it, the words sit next to the board.
+    var isAlone = false
     @Environment(PlayerStore.self) private var player
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        let layout = isAlone ? AnyLayout(HStackLayout(alignment: .top, spacing: 14)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
+        layout {
             HStack(alignment: .top, spacing: 7) {
                 Image(systemName: isGood ? "star.fill" : "xmark")
                     .font(.system(size: 12, weight: .heavy))
@@ -256,8 +260,9 @@ private struct HighlightCard: View {
                     Text(text).kpText(.tiny).fontWeight(.medium)
                 }
                 .fixedSize(horizontal: false, vertical: true)
+                if isAlone { Spacer(minLength: 0) }
             }
-            Spacer(minLength: 0)
+            if !isAlone { Spacer(minLength: 0) }
             MiniBoard(fen: review.fenBefore, arrow: review.uci, arrowColor: isGood ? KPColor.success : KPColor.danger,
                       theme: player.progress.boardTheme, isFlipped: isFlipped)
                 .frame(maxWidth: 176)

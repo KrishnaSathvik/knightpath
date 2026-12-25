@@ -244,6 +244,7 @@ private struct BadgeSheet: View {
         .padding(KPSpacing.lg)
         .presentationDetents([.height(300)])
         .presentationDragIndicator(.visible)
+        .presentationBackground(.white)
     }
 }
 
@@ -279,6 +280,7 @@ private struct ThemePicker: View {
         .padding(.horizontal, KPSpacing.md)
         .presentationDetents([.height(440)])
         .presentationDragIndicator(.visible)
+        .presentationBackground(.white)
     }
 }
 

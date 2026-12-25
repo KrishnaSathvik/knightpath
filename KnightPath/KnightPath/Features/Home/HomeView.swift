@@ -17,7 +17,7 @@ struct HomeView: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: KPSpacing.sm) {
-                    KPHeader()
+                    KPHeader().fixedSize(horizontal: false, vertical: true)
                     cards
                 }
                 .padding(.top, 2)
@@ -105,9 +105,10 @@ struct HomeView: View {
             .accessibilityLabel("Challenge \(bot.name)")
         }
         .padding(KPSpacing.md)
+        .fixedSize(horizontal: false, vertical: true)
         .background(alignment: .bottomTrailing) {
-            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 190, height: 212)
-                .frame(width: 190, height: 212, alignment: .bottom)
+            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 196, height: 217)
+                .frame(width: 196, height: 217, alignment: .bottom)
                 .padding(.bottom, 75)
                 .accessibilityHidden(true)
         }
@@ -120,18 +121,19 @@ struct HomeView: View {
 
     /// A hall of tall pieces in purple mist, behind the opponent.
     private var heroScene: some View {
-        ZStack(alignment: .bottomTrailing) {
-            FloorTiles(columns: 10, rows: 4)
-                .fill(LinearGradient(colors: [KPColor.Brand.mist.opacity(0), KPColor.Brand.mist.opacity(0.55)], startPoint: .top, endPoint: .bottom))
-                .frame(width: 380, height: 92)
-                .offset(x: 60)
-            ghost("ghost-king", 178, 0.42).offset(x: -150, y: -70)
-            ghost("ghost-darkqueen", 172, 0.62).offset(x: 6, y: -78)
-            RadialGradient(colors: [KPColor.Brand.light.opacity(0.42), KPColor.Brand.light.opacity(0)], center: .center, startRadius: 0, endRadius: 130)
-                .frame(width: 330, height: 190)
-                .offset(x: 70, y: -20)
+        Color.clear.overlay(alignment: .bottomTrailing) {
+            ZStack(alignment: .bottomTrailing) {
+                FloorTiles(columns: 10, rows: 4)
+                    .fill(LinearGradient(colors: [KPColor.Brand.mist.opacity(0), KPColor.Brand.mist.opacity(0.55)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 380, height: 92)
+                    .offset(x: 60)
+                ghost("ghost-king", 178, 0.42).offset(x: -150, y: -70)
+                ghost("ghost-darkqueen", 172, 0.62).offset(x: 6, y: -78)
+                RadialGradient(colors: [KPColor.Brand.light.opacity(0.42), KPColor.Brand.light.opacity(0)], center: .center, startRadius: 0, endRadius: 130)
+                    .frame(width: 330, height: 190)
+                    .offset(x: 70, y: -20)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         .overlay { SparkleField(spots: [(0.5, 0.36, 15), (0.94, 0.09, 15), (0.56, 0.62, 10)], color: KPColor.Brand.mist) }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -150,7 +152,7 @@ struct HomeView: View {
         HStack(spacing: KPSpacing.sm) {
             BotPortrait(bot: bot, size: 48, isRound: true)
             VStack(alignment: .leading, spacing: 1) {
-                Text("\(bot.shortName) is waiting").kpText(.label)
+                Text("\(bot.shortName) is waiting").kpText(.label).lineLimit(1).minimumScaleFactor(0.8)
                 Text("Move \(game.moves.count / 2 + 1)").kpText(.caption, KPColor.Text.secondary)
             }
             Spacer()

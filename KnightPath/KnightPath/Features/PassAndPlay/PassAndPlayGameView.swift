@@ -24,7 +24,8 @@ struct PassAndPlayGameView: View {
         let top: PieceColor = isFlipped ? .white : .black
         ZStack {
             KPBackdrop()
-            VStack(spacing: KPSpacing.sm) {
+            VStack(spacing: KPSpacing.xs) {
+                Spacer(minLength: 0)
                 playerRow(top)
                 Spacer(minLength: 0)
                 BoardView(game: game, isFlipped: isFlipped, theme: player.progress.boardTheme)
@@ -34,6 +35,7 @@ struct PassAndPlayGameView: View {
                     .frame(maxWidth: 620)
                 Spacer(minLength: 0)
                 playerRow(top.opposite)
+                Spacer(minLength: 0)
                 HStack(alignment: .top, spacing: 0) {
                     GameToolButton(icon: "arrow.uturn.backward", label: "Undo") { undo() }
                     GameToolButton(icon: "arrow.triangle.2.circlepath", label: "Flip Board") { turnBoard(to: !isFlipped) }
@@ -66,7 +68,7 @@ struct PassAndPlayGameView: View {
         return HStack(spacing: KPSpacing.sm) {
             Circle()
                 .fill(side == .white ? AnyShapeStyle(KPColor.primaryFill) : AnyShapeStyle(KPColor.goldFill))
-                .frame(width: 50, height: 50)
+                .frame(width: 58, height: 58)
                 .overlay { PieceImage(side: side, kind: .king).padding(4) }
                 .overlay { Circle().strokeBorder(isTurn ? KPColor.Brand.primary : .white, lineWidth: 3).padding(-4) }
             VStack(alignment: .leading, spacing: 2) {

@@ -81,9 +81,10 @@ struct BotGameView: View {
         let them = match.playerColor.opposite, us = match.playerColor
         let lead = match.game.materialLead * (us == .white ? 1 : -1)
         return VStack(spacing: KPSpacing.xs) {
+            Spacer(minLength: 0)
             HStack(alignment: .center, spacing: KPSpacing.sm) {
                 BotPortrait(bot: match.bot, mood: match.speech == nil ? .neutral : .taunt, size: 84)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(match.bot.name).kpText(.body).fontWeight(.bold)
                     speech
                     CapturedRow(kinds: match.game.captures(by: them), side: us, lead: -lead)
@@ -113,7 +114,8 @@ struct BotGameView: View {
             }
             .padding(.horizontal, KPSpacing.md)
             .overlay(alignment: .top) { coach }
-            tools.padding(.top, KPSpacing.xs)
+            Spacer(minLength: 0)
+            tools.padding(.top, KPSpacing.xxs)
         }
         .padding(.vertical, KPSpacing.xs)
     }
@@ -129,7 +131,7 @@ struct BotGameView: View {
                 Color.clear.frame(width: 1, height: 1)
             }
         }
-        .frame(minHeight: 31, alignment: .leading)
+        .frame(minHeight: 44, alignment: .leading)
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: match.speech)
     }
 
@@ -192,6 +194,7 @@ struct BotGameView: View {
         .padding(.horizontal, KPSpacing.lg)
         .presentationDetents([.height(400), .large])
         .presentationDragIndicator(.visible)
+        .presentationBackground(.white)
     }
 
     // MARK: - Actions
