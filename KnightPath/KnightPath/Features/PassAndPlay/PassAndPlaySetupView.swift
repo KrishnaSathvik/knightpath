@@ -14,6 +14,11 @@ struct PassAndPlaySetupView: View {
     @FocusState private var editing: PieceColor?
 
     var body: some View {
+        GeometryReader { proxy in page(isShort: proxy.size.height < 640) }
+    }
+
+    /// On short phones the start button stays at the bottom instead of scrolling away.
+    private func page(isShort: Bool) -> some View {
         ScrollView {
             VStack(spacing: 9) {
                 PageTitle(title: "Pass & Play", subtitle: "Challenge a friend on the same device.") { router.homePage = .main }
@@ -23,14 +28,7 @@ struct PassAndPlaySetupView: View {
                 timer
                 flip
                 pay
-                Button { editing = nil; router.route = .passAndPlay(cleaned) } label: {
-                    HStack(spacing: 22) {
-                        rays
-                        Text("Start Match")
-                        rays.scaleEffect(x: -1)
-                    }
-                }
-                .buttonStyle(.kpPrimary)
+                if !isShort { startButton }
                 goodLuck
             }
             .padding(.horizontal, KPSpacing.md)
@@ -38,6 +36,25 @@ struct PassAndPlaySetupView: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if isShort {
+                startButton
+                    .padding(.horizontal, KPSpacing.md)
+                    .padding(.vertical, 6)
+                    .background(Color.white.opacity(0.94))
+            }
+        }
+    }
+
+    private var startButton: some View {
+        Button { editing = nil; router.route = .passAndPlay(cleaned) } label: {
+            HStack(spacing: 22) {
+                rays
+                Text("Start Match")
+                rays.scaleEffect(x: -1)
+            }
+        }
+        .buttonStyle(.kpPrimary)
     }
 
     private var cleaned: PassAndPlaySetup {

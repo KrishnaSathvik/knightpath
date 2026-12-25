@@ -58,7 +58,7 @@ struct ClockPill: View {
         let isLow = clock.isLow(side), isRunning = clock.running == side
         HStack(spacing: 6) {
             Image(systemName: "clock").font(.system(size: 17, weight: .bold))
-            Text(clock.text(side)).kpText(.button, isLow ? KPColor.dangerText : KPColor.Text.primary).monospacedDigit()
+            Text(clock.text(side)).kpText(.button, isLow ? KPColor.dangerText : KPColor.Text.primary).monospacedDigit().lineLimit(1).fixedSize()
         }
         .foregroundStyle(isLow ? KPColor.dangerText : KPColor.Text.primary)
         .padding(.horizontal, 13)

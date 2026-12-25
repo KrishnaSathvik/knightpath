@@ -143,26 +143,35 @@ struct DailyPuzzlesView: View {
     }
 
     private func active(_ index: Int, _ puzzle: PuzzleDefinition) -> some View {
-        HStack(spacing: KPSpacing.sm) {
-            HStack(alignment: .top, spacing: 10) {
-                numberedPiece(index + 1, isOpen: true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Puzzle \(index + 1)").kpText(.body).fontWeight(.heavy).lineLimit(1).minimumScaleFactor(0.8)
-                    Text(puzzle.theme.task).kpText(.caption, KPColor.Text.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer(minLength: 0)
-            MiniBoard(fen: puzzle.fen, theme: player.progress.boardTheme, isFlipped: !puzzle.playerIsWhite, window: (6, 5),
-                      focus: puzzle.solution.prefix(1).flatMap { [String($0.prefix(2)), String($0.dropFirst(2).prefix(2))] })
-                .frame(width: 98)
-            Button("Solve") { router.route = .dailyPuzzle(id: puzzle.id) }
-                .buttonStyle(KPButtonStyle(height: 44, fillsWidth: false))
-                .accessibilityLabel("Solve puzzle \(index + 1)")
+        ViewThatFits(in: .horizontal) {
+            next(index, puzzle, board: 98)
+            next(index, puzzle, board: 74)
+            next(index, puzzle, board: 56)
         }
         .padding(KPSpacing.sm)
         .frame(minHeight: 94)
         .kpCard(border: KPColor.Brand.light, lineWidth: 2)
         .shadow(color: KPColor.Brand.primary.opacity(0.35), radius: 8)
+    }
+
+    private func next(_ index: Int, _ puzzle: PuzzleDefinition, board: CGFloat) -> some View {
+        HStack(spacing: KPSpacing.sm) {
+            HStack(alignment: .top, spacing: 10) {
+                numberedPiece(index + 1, isOpen: true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Puzzle \(index + 1)").kpText(.body).fontWeight(.heavy).lineLimit(1).fixedSize()
+                    Text(puzzle.theme.task).kpText(.caption, KPColor.Text.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(idealWidth: 74, maxWidth: .infinity, alignment: .leading)
+            }
+            MiniBoard(fen: puzzle.fen, theme: player.progress.boardTheme, isFlipped: !puzzle.playerIsWhite, window: (6, 5),
+                      focus: puzzle.solution.prefix(1).flatMap { [String($0.prefix(2)), String($0.dropFirst(2).prefix(2))] })
+                .frame(width: board)
+            Button("Solve") { router.route = .dailyPuzzle(id: puzzle.id) }
+                .buttonStyle(KPButtonStyle(height: 44, fillsWidth: false))
+                .fixedSize()
+                .accessibilityLabel("Solve puzzle \(index + 1)")
+        }
     }
 
     private func numberedStar(_ number: Int) -> some View {
