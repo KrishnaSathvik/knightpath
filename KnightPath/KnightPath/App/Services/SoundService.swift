@@ -16,9 +16,15 @@ final class SoundService {
     private var players: [String: AVAudioPlayer] = [:]
     #endif
 
-    private init() {
+    private init() {}
+
+    /// Joins the phone's audio once the first screen is up. The system can take a while to answer,
+    /// so this stays off the main thread and out of the launch.
+    func prepare() {
         #if canImport(UIKit)
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        Task.detached(priority: .utility) {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        }
         #endif
     }
 
