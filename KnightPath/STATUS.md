@@ -1,47 +1,23 @@
-# KnightPath v1 Implementation Status
+# Status, December 25, 2026
 
-**Updated**: 2026-12-13 (America/Chicago)  
-**Branch**: `cursor/fix-audit-blockers-6cae`
-
----
-
-## Snapshot
+Everything is on `main`. The `PHASE_*` files and `IMPLEMENTATION_SUMMARY.md` describe earlier versions and are kept as history.
 
 | Area | State |
-|------|--------|
-| ChessKit board core (`GameState` → `Board`) | DONE (rewritten) |
-| `GameViewModel.apply(_:)` mutation entry | DONE |
-| Xcode project membership (Swift + Resources + SPM) | DONE (regenerated) |
-| Path puzzle / drill / trophy sessions | DONE (playable, not auto-complete) |
-| Bucket A image inventory | DONE (84 imagesets + AppIcon + avatar) |
-| Bucket C Lottie (5) | DONE (placeholders) |
-| Sounds (5) | DONE (tone placeholders) |
-| AppServices DI root | DONE (bridges legacy `.shared`) |
-| Device / TestFlight QA | NEEDS-DEVICE-TEST |
+|---|---|
+| Rules, clocks, undo, draws | Done, tested against ChessKit |
+| Engine | Our own, no Stockfish. Tested for move counts, mates and tactics |
+| Nine bots | Done. Each one beats the one before in test matches |
+| Path: 3 chapters, 20 stops | Done: matches, puzzle sets, drills, trophies |
+| Daily puzzles, streaks, freezes | Done, 248 puzzles from Lichess (CC0) |
+| Practice with coach notes | Done |
+| Pass and play | Done |
+| XP, coins, levels, badges | Done, saved on the phone |
+| Screens | Rebuilt to the mockups |
+| Boss Battles | Locked on Home, planned for later |
 
----
+## Before release
 
-## Still NEEDS-DEVICE-TEST
-- Stockfish / ChessKitEngine binary on device
-- Full Xcode archive / TestFlight
-- VoiceOver + 44pt board feel
-- Bot personality playtests
-- Path drill timers / puzzle theme coverage with real bundle
-
----
-
-## Known intentional gaps (v1.5+)
-- Boss Battles locked on Home
-- Opening books for Castle King / Gwen
-- Full Pathy pose coverage on every empty state
-- Cosmetics / IAP / online
-
----
-
-## Manual test notes (when on Mac)
-1. Open `KnightPath.xcodeproj`, resolve packages, run on iPhone 16 simulator.
-2. Onboarding → make knight move → Home.
-3. Path: play Ryan; complete a puzzle node (3 puzzles); run a drill to mate.
-4. Daily puzzles: solve one; confirm sound/haptic.
-5. Practice: coach bubble + eval bar; takeback.
-6. Confirm Assets: pieces on board, bot portraits, mode icons.
+- Character art: seven bots still have older pictures, and the art cut from the mockups is small
+- Sounds are simple placeholders
+- A privacy policy page and App Store screenshots
+- Play through on a real iPhone, with VoiceOver and large text

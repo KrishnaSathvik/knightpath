@@ -7,7 +7,8 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [.library(name: "KnightEngine", targets: ["KnightEngine"])],
     targets: [
-        .target(name: "KnightEngine"),
+        // Optimized in debug builds too: unoptimized, the bots would think many times slower.
+        .target(name: "KnightEngine", swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
         .testTarget(name: "KnightEngineTests", dependencies: ["KnightEngine"])
     ]
 )
