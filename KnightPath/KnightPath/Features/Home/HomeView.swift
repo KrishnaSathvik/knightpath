@@ -80,6 +80,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Image(systemName: "crown.fill").font(.system(size: 17, weight: .bold)).foregroundStyle(KPColor.Brand.primary)
                 Text("Continue Your Path").kpText(.heading, KPColor.Brand.deep)
+                    .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: 180, alignment: .leading)
                 Text("Face your next opponent\nand level up!").kpText(.caption, KPColor.Text.secondary)
                 HStack(spacing: 8) {
                     line.frame(width: 22)

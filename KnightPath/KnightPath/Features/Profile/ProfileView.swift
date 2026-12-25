@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfileView: View {
     @Environment(PlayerStore.self) private var player
     @State private var picksTheme = false
+    @State private var showsAbout = false
     @State private var badge: BadgeKind?
 
     var body: some View {
@@ -15,18 +16,34 @@ struct ProfileView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .overlay(alignment: .trailing) { gear }
                 identity
                 stats
                 badges
                 settings
             }
             .padding(.horizontal, KPSpacing.md)
-            .padding(.top, KPSpacing.xs)
-            .padding(.bottom, KPSpacing.md)
+            .padding(.top, 2)
+            .padding(.bottom, KPSpacing.xs)
         }
         .scrollIndicators(.hidden)
         .sheet(isPresented: $picksTheme) { ThemePicker() }
+        .sheet(isPresented: $showsAbout) { AboutSheet() }
         .sheet(item: $badge) { BadgeSheet(badge: $0, isEarned: player.progress.badges.contains($0)) }
+    }
+
+    private var gear: some View {
+        Button { showsAbout = true } label: {
+            Image(systemName: "gearshape")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(KPColor.Brand.primary)
+                .frame(width: 38, height: 38)
+                .kpCard(KPColor.softFill, radius: 11)
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(KPPressStyle())
+        .accessibilityLabel("About KnightPath")
     }
 
     private var identity: some View {
