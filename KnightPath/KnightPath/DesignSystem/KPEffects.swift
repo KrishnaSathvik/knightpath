@@ -25,26 +25,30 @@ struct ConfettiView: View {
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { context in
             Canvas { canvas, size in
-                let elapsed = context.date.timeIntervalSince(start)
-                for piece in pieces {
-                    // Reduce Motion: a still scatter along the edges.
-                    let time = reduceMotion ? piece.delay / piece.speed / 2.6 : elapsed - piece.delay
-                    let fall = time * piece.speed
-                    guard fall > 0, fall < 1.1 else { continue }
-                    var x = piece.x * size.width + sin(time * 2 + piece.spin) * piece.sway
-                    if reduceMotion { x = piece.x < 0.5 ? piece.x * 0.24 * size.width : (0.76 + (piece.x - 0.5) * 0.48) * size.width }
-                    var layer = canvas
-                    layer.translateBy(x: x, y: fall * size.height)
-                    layer.rotate(by: .radians(time * piece.spin))
-                    layer.scaleBy(x: 1, y: abs(cos(time * piece.spin)) * 0.8 + 0.2)
-                    let box = CGRect(x: -piece.size / 2, y: -piece.size / 3, width: piece.size, height: piece.size * 0.66)
-                    layer.fill(Path(roundedRect: box, cornerRadius: 1.5), with: .color(piece.color))
-                }
+                draw(on: canvas, size: size, elapsed: context.date.timeIntervalSince(start))
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onAppear { start = Date() }
+    }
+
+    private func draw(on canvas: GraphicsContext, size: CGSize, elapsed: Double) {
+        for piece in pieces {
+            // Reduce Motion: a still scatter down both edges.
+            let time = reduceMotion ? piece.delay / piece.speed / 2.6 : elapsed - piece.delay
+            let fall = time * piece.speed
+            guard fall > 0, fall < 1.1 else { continue }
+            let edge = piece.x < 0.5 ? piece.x * 0.24 : 0.88 + (piece.x - 0.5) * 0.24
+            let across = reduceMotion ? edge : piece.x
+            let sway = reduceMotion ? 0 : sin(time * 2 + piece.spin) * piece.sway
+            var layer = canvas
+            layer.translateBy(x: across * size.width + sway, y: fall * size.height)
+            layer.rotate(by: .radians(time * piece.spin))
+            layer.scaleBy(x: 1, y: abs(cos(time * piece.spin)) * 0.8 + 0.2)
+            let box = CGRect(x: -piece.size / 2, y: -piece.size / 3, width: piece.size, height: piece.size * 0.66)
+            layer.fill(Path(roundedRect: box, cornerRadius: 1.5), with: .color(piece.color))
+        }
     }
 }
 
