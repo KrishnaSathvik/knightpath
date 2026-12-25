@@ -46,7 +46,7 @@ enum BotRoster {
         weakness: "Defend calmly. Her attack runs out of steam.",
         thinkingDelay: 0.3...0.7,
         book: .common,
-        style: BotStyle(depth: 4, milliseconds: 300, breadth: nil, looseness: 35, tolerance: 110, slipRate: 0.16, slipLimit: 320) {
+        style: BotStyle(depth: 3, milliseconds: 300, breadth: nil, looseness: 45, tolerance: 120, slipRate: 0.26, slipLimit: 420) {
             ($0.givesCheck ? 45 : 0) + ($0.taken > 0 ? 25 : 0) + Double($0.advance) * 6 - ($0.advance < 0 ? 15 : 0)
         },
         lines: BotLines(
@@ -67,7 +67,7 @@ enum BotRoster {
         weakness: "Leave bait. He can't resist poisoned pawns.",
         thinkingDelay: 0.6...1.3,
         book: .common,
-        style: BotStyle(depth: 4, milliseconds: 350, breadth: nil, looseness: 30, tolerance: 130, slipRate: 0.12, slipLimit: 380) {
+        style: BotStyle(depth: 4, milliseconds: 350, breadth: nil, looseness: 32, tolerance: 125, slipRate: 0.17, slipLimit: 380) {
             $0.taken > 0 ? 50 + Double($0.taken) * 8 : 0
         },
         lines: BotLines(
@@ -88,7 +88,7 @@ enum BotRoster {
         weakness: "Take your time. He rarely comes out to fight.",
         thinkingDelay: 0.7...1.6,
         book: .castleEarly,
-        style: BotStyle(depth: 5, milliseconds: 450, breadth: nil, looseness: 22, tolerance: 80, slipRate: 0.07, slipLimit: 260) {
+        style: BotStyle(depth: 5, milliseconds: 450, breadth: nil, looseness: 24, tolerance: 80, slipRate: 0.10, slipLimit: 280) {
             ($0.castles ? 90 : 0) - ($0.losesCastling ? 60 : 0) - ($0.opensOwnKing ? 35 : 0)
                 + ($0.develops ? 18 : 0) - ($0.advance > 2 ? 15 : 0)
         },
@@ -152,7 +152,7 @@ enum BotRoster {
         weakness: "Shake things up early, before she settles in.",
         thinkingDelay: 0.9...1.9,
         book: .common,
-        style: BotStyle(depth: 10, milliseconds: 750, breadth: 6, looseness: 9, tolerance: 35, slipRate: 0.015, slipLimit: 130) {
+        style: BotStyle(depth: 10, milliseconds: 700, breadth: 6, looseness: 11, tolerance: 40, slipRate: 0.025, slipLimit: 150) {
             ($0.trades ? -12 : 0) - ($0.givesCheck ? 6 : 0) - ($0.opensOwnKing ? 12 : 0)
         },
         lines: BotLines(
@@ -173,7 +173,7 @@ enum BotRoster {
         weakness: "Keep the queens on. He hates a messy middlegame.",
         thinkingDelay: 0.8...1.8,
         book: .common,
-        style: BotStyle(depth: 12, milliseconds: 900, breadth: 5, looseness: 8, tolerance: 30, slipRate: 0.01, slipLimit: 110) {
+        style: BotStyle(depth: 14, milliseconds: 1200, breadth: 4, looseness: 5, tolerance: 18, slipRate: 0, slipLimit: 0) {
             $0.trades ? ($0.piecesLeft > 14 ? 20 : 8) : 0
         },
         lines: BotLines(
