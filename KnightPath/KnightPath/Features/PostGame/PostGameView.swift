@@ -26,7 +26,7 @@ struct PostGameView: View {
                             BigWord(word: won ? "VICTORY" : isDraw ? "DRAW" : "DEFEAT", isGold: won).zIndex(0)
                             opponent.zIndex(1)
                         }
-                        if won { StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 74).padding(.top, -4) }
+                        if won { StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 72).padding(.top, -6) }
                         payRow
                         extras
                         highlights
@@ -48,7 +48,7 @@ struct PostGameView: View {
     private var opponent: some View {
         HStack(alignment: .center, spacing: 10) {
             AssetPlaceholder("bot-\(match.bot.id)-\(won ? "defeated" : isDraw ? "neutral" : "taunt")", systemIcon: "person.fill",
-                             height: 122)
+                             height: 112)
                 .fixedSize()
             KPBubble(text: match.closingLine, role: .label).padding(.top, 20)
         }

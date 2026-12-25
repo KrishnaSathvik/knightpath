@@ -16,17 +16,17 @@ struct PracticeSetupView: View {
             VStack(spacing: KPSpacing.sm) {
                 PageTitle(title: "Practice", subtitle: "Free hints, take-backs and tips. No stakes.") { router.homePage = .main }
                 HStack(alignment: .bottom, spacing: 0) {
-                    AssetPlaceholder("pathy-teach", systemIcon: "figure.wave", height: 112)
-                    KPBubble(text: "Pick someone to spar with. I'll whisper tips.", role: .label).padding(.bottom, 40)
+                    AssetPlaceholder("pathy-teach", systemIcon: "figure.wave", height: 96)
+                    KPBubble(text: "Pick someone to spar with. I'll whisper tips.", role: .label).padding(.bottom, 32)
                     Spacer(minLength: 0)
                 }
                 .accessibilityElement(children: .combine)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                    ForEach(BotRoster.all) { bot in tile(bot, isOpen: open.contains(bot), isOn: bot == pick) }
-                }
                 VStack(alignment: .leading, spacing: KPSpacing.xs) {
                     Text("Your side").kpText(.body).fontWeight(.bold)
                     KPSegments(options: [(Side.white, "White"), (.black, "Black"), (.random, "Surprise me")], selection: $side)
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                    ForEach(BotRoster.all) { bot in tile(bot, isOpen: open.contains(bot), isOn: bot == pick) }
                 }
             }
             .padding(.horizontal, KPSpacing.md)

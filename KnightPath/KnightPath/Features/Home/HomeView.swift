@@ -108,8 +108,8 @@ struct HomeView: View {
         .padding(KPSpacing.md)
         .fixedSize(horizontal: false, vertical: true)
         .background(alignment: .bottomTrailing) {
-            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 196, height: 217)
-                .frame(width: 196, height: 217, alignment: .bottom)
+            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 192, height: 204)
+                .frame(width: 192, height: 204, alignment: .bottom)
                 .padding(.bottom, 75)
                 .accessibilityHidden(true)
         }

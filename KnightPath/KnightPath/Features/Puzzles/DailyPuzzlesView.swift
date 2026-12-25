@@ -54,7 +54,7 @@ struct DailyPuzzlesView: View {
                 .accessibilityElement(children: .combine)
             }
             .padding(.bottom, KPSpacing.sm)
-            Spacer(minLength: 0)
+            Spacer(minLength: 10)
             AssetPlaceholder("hero-scepter", systemIcon: "person.fill", height: 114)
         }
         .padding(.bottom, -KPSpacing.sm)
