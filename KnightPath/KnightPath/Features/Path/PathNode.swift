@@ -1,95 +1,150 @@
 import Foundation
 
-enum NodeType {
-    case bot(botId: String)
-    case puzzle(theme: String, count: Int)
+enum PuzzleTheme: String, Codable, Sendable {
+    case fork, pin, skewer, mateIn1, mateIn2, mate, discoveredAttack, backRankMate, endgame, mixed
+
+    /// The job, in plain words.
+    var task: String {
+        switch self {
+        case .fork: return "Find the fork"
+        case .pin: return "Pin the piece"
+        case .skewer: return "Skewer it"
+        case .mateIn1: return "Mate in 1"
+        case .mateIn2: return "Mate in 2"
+        case .mate: return "Checkmate"
+        case .discoveredAttack: return "Discovered attack"
+        case .backRankMate: return "Back-rank mate"
+        case .endgame: return "Win the endgame"
+        case .mixed: return "Find the best move"
+        }
+    }
+}
+
+enum NodeType: Equatable, Sendable {
+    case bot(id: String)
+    case puzzles(title: String, themes: [PuzzleTheme], count: Int)
     case drill(id: String)
-    case trophy(chapter: Int)
+    case trophy
 }
 
-enum NodeState {
+enum NodeState: Equatable, Sendable {
     case locked
-    case available
-    case inProgress
-    case completed(stars: Int)
+    case current
+    case done(stars: Int)
+
+    var isOpen: Bool { self != .locked }
+    var stars: Int {
+        if case .done(let stars) = self { return stars }
+        return 0
+    }
 }
 
-struct PathNode: Identifiable {
+struct PathNode: Identifiable, Equatable, Sendable {
     let id: String
     let type: NodeType
-    let chapter: Int
-    let position: Int
-    var state: NodeState
-    
+
     var title: String {
         switch type {
-        case .bot(let botId):
-            return BotRoster.bot(withId: botId)?.name ?? "Bot"
-        case .puzzle(let theme, _):
-            return theme.capitalized
-        case .drill(let id):
-            return "Drill: \(id)"
-        case .trophy(let chapter):
-            return "Chapter \(chapter) Trophy"
+        case .bot(let id): return BotRoster.bot(withId: id)?.name ?? "Opponent"
+        case .puzzles(let title, _, _): return title
+        case .drill(let id): return DrillCatalog.drill(id: id)?.title ?? "Drill"
+        case .trophy: return "Chapter Trophy"
         }
     }
-    
-    var icon: String {
-        switch type {
-        case .bot:
-            return "person.circle"
-        case .puzzle:
-            return "puzzlepiece.fill"
-        case .drill:
-            return "stopwatch.fill"
-        case .trophy:
-            return "trophy.fill"
-        }
+
+    var botID: String? {
+        if case .bot(let id) = type { return id }
+        return nil
     }
 }
 
-struct PathData {
-    static let chapters: [[PathNode]] = [
-        chapter1,
-        chapter2,
-        chapter3
+struct Chapter: Identifiable, Sendable {
+    let id: Int
+    let name: String
+    let nodes: [PathNode]
+}
+
+enum PathData {
+    static let chapters: [Chapter] = [
+        Chapter(id: 1, name: "First Steps", nodes: [
+            PathNode(id: "c1-ryan", type: .bot(id: "ryan")),
+            PathNode(id: "c1-puzzle1", type: .puzzles(title: "Forks", themes: [.fork], count: 3)),
+            PathNode(id: "c1-fiona", type: .bot(id: "fiona")),
+            PathNode(id: "c1-drill1", type: .drill(id: "checkmate-basic")),
+            PathNode(id: "c1-greg", type: .bot(id: "greg")),
+            PathNode(id: "c1-puzzle2", type: .puzzles(title: "Quick Mates", themes: [.mateIn1], count: 3)),
+            PathNode(id: "c1-trophy", type: .trophy)
+        ]),
+        Chapter(id: 2, name: "Castle Walls", nodes: [
+            PathNode(id: "c2-castle", type: .bot(id: "castle-king")),
+            PathNode(id: "c2-puzzle1", type: .puzzles(title: "Pins & Skewers", themes: [.pin, .skewer], count: 3)),
+            PathNode(id: "c2-gwen", type: .bot(id: "gwen")),
+            PathNode(id: "c2-drill1", type: .drill(id: "endgame-pawns")),
+            PathNode(id: "c2-tara", type: .bot(id: "tara")),
+            PathNode(id: "c2-puzzle2", type: .puzzles(title: "Surprise Attacks", themes: [.discoveredAttack], count: 3)),
+            PathNode(id: "c2-trophy", type: .trophy)
+        ]),
+        Chapter(id: 3, name: "The Crown", nodes: [
+            PathNode(id: "c3-sofia", type: .bot(id: "sofia")),
+            PathNode(id: "c3-drill1", type: .drill(id: "tactical-sequence")),
+            PathNode(id: "c3-eli", type: .bot(id: "eli")),
+            PathNode(id: "c3-puzzle1", type: .puzzles(title: "Mate in 2", themes: [.mateIn2], count: 3)),
+            PathNode(id: "c3-grandmaster", type: .bot(id: "grandmaster")),
+            PathNode(id: "c3-trophy", type: .trophy)
+        ])
     ]
-    
-    static func nodeId(forBotId botId: String) -> String? {
-        for chapter in chapters {
-            for node in chapter {
-                if case .bot(let id) = node.type, id == botId {
-                    return node.id
-                }
+
+    static var allNodes: [PathNode] { chapters.flatMap(\.nodes) }
+
+    static func nodeID(forBot botID: String) -> String? {
+        allNodes.first { $0.botID == botID }?.id
+    }
+
+    static func chapter(ofNode id: String) -> Chapter? {
+        chapters.first { chapter in chapter.nodes.contains { $0.id == id } }
+    }
+
+    /// The trophy mixes everything its chapter taught.
+    static func trophyThemes(chapter: Int) -> [PuzzleTheme] {
+        let themes = chapters.first { $0.id == chapter }?.nodes.flatMap { node -> [PuzzleTheme] in
+            if case .puzzles(_, let themes, _) = node.type { return themes }
+            return []
+        } ?? []
+        return themes.isEmpty ? [.mixed] : themes
+    }
+}
+
+/// Which stops are open. One rule: finish a stop to open the next, across chapters.
+enum PathRules {
+    static func states(stars: [String: Int], chapters: [Chapter] = PathData.chapters) -> [String: NodeState] {
+        var states: [String: NodeState] = [:]
+        var open = true
+        for node in chapters.flatMap(\.nodes) {
+            if let earned = stars[node.id], earned > 0 {
+                states[node.id] = .done(stars: earned)
+            } else {
+                states[node.id] = open ? .current : .locked
+                open = false
             }
         }
-        return nil
+        return states
     }
-    
-    static let chapter1: [PathNode] = [
-        PathNode(id: "c1-ryan", type: .bot(botId: "ryan"), chapter: 1, position: 0, state: .available),
-        PathNode(id: "c1-puzzle1", type: .puzzle(theme: "forks", count: 3), chapter: 1, position: 1, state: .locked),
-        PathNode(id: "c1-fiona", type: .bot(botId: "fiona"), chapter: 1, position: 2, state: .locked),
-        PathNode(id: "c1-drill1", type: .drill(id: "checkmate-basic"), chapter: 1, position: 3, state: .locked),
-        PathNode(id: "c1-greg", type: .bot(botId: "greg"), chapter: 1, position: 4, state: .locked),
-        PathNode(id: "c1-trophy", type: .trophy(chapter: 1), chapter: 1, position: 5, state: .locked)
-    ]
-    
-    static let chapter2: [PathNode] = [
-        PathNode(id: "c2-castle", type: .bot(botId: "castle-king"), chapter: 2, position: 0, state: .locked),
-        PathNode(id: "c2-puzzle1", type: .puzzle(theme: "pins", count: 3), chapter: 2, position: 1, state: .locked),
-        PathNode(id: "c2-gwen", type: .bot(botId: "gwen"), chapter: 2, position: 2, state: .locked),
-        PathNode(id: "c2-drill1", type: .drill(id: "endgame-pawns"), chapter: 2, position: 3, state: .locked),
-        PathNode(id: "c2-tara", type: .bot(botId: "tara"), chapter: 2, position: 4, state: .locked),
-        PathNode(id: "c2-trophy", type: .trophy(chapter: 2), chapter: 2, position: 5, state: .locked)
-    ]
-    
-    static let chapter3: [PathNode] = [
-        PathNode(id: "c3-sofia", type: .bot(botId: "sofia"), chapter: 3, position: 0, state: .locked),
-        PathNode(id: "c3-drill1", type: .drill(id: "tactical-sequence"), chapter: 3, position: 1, state: .locked),
-        PathNode(id: "c3-eli", type: .bot(botId: "eli"), chapter: 3, position: 2, state: .locked),
-        PathNode(id: "c3-puzzle1", type: .puzzle(theme: "mate-in-2", count: 3), chapter: 3, position: 3, state: .locked),
-        PathNode(id: "c3-grandmaster", type: .bot(botId: "grandmaster"), chapter: 3, position: 4, state: .locked),
-        PathNode(id: "c3-trophy", type: .trophy(chapter: 3), chapter: 3, position: 5, state: .locked)
-    ]
+
+    static func currentNode(stars: [String: Int]) -> PathNode? {
+        PathData.allNodes.first { (stars[$0.id] ?? 0) == 0 }
+    }
+
+    /// The next opponent to face, or the last one when the path is finished.
+    static func nextBot(stars: [String: Int]) -> BotDefinition {
+        let node = PathData.allNodes.first { $0.botID != nil && (stars[$0.id] ?? 0) == 0 }
+        return node?.botID.flatMap(BotRoster.bot(withId:)) ?? BotRoster.theGrandmaster
+    }
+
+    /// Opponents open for practice: everyone met so far, plus the one you're facing.
+    static func practiceBots(stars: [String: Int]) -> [BotDefinition] {
+        let states = states(stars: stars)
+        return BotRoster.all.filter { bot in
+            PathData.nodeID(forBot: bot.id).flatMap { states[$0]?.isOpen } ?? false
+        }
+    }
 }

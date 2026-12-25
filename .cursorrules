@@ -6,7 +6,7 @@ SOURCE OF TRUTH
 - /design-refs/ mockups define layout and feel. Match structure and spacing; text/exact pixels in mockups are AI-generated and approximate.
 
 HARD RULES
-- NEVER hand-roll chess rules. All move generation/legality/mate detection via the ChessKit Swift package. If ChessKit lacks something, wrap it — do not reimplement.
+- NEVER hand-roll chess rules. All move generation/legality/mate detection via the ChessKit Swift package. If ChessKit lacks something, wrap it — do not reimplement. One exception, approved Dec 25, 2026: our own engine (Packages/KnightEngine) uses its own fast move generator while it thinks. ChessKit still checks every move that is really played, and tests compare the two.
 - Architecture: MVVM with @Observable (Observation framework). NO ObservableObject/@Published. NO singletons except a DI container. SwiftData for persistence.
 - GameViewModel.apply(_ move:) is the ONLY board mutation entry point.
 - All colors/fonts/radii/spacing come from DesignSystem token files (KPColor, KPFont, KPSpacing) that mirror PRD §5.1 exactly. NEVER hardcode a hex or magic number in a feature view.
@@ -19,4 +19,4 @@ HARD RULES
 WORKFLOW
 - Small commits per component. After each feature: build must succeed, include a brief manual test note.
 - When a design decision is ambiguous, check the PRD first; if still ambiguous, choose the simpler option and flag it in a TODO comment — do not ask and stall.
-- Do not add dependencies beyond: ChessKit, lottie-ios, (Phase 1+) the Stockfish xcframework.
+- Do not add dependencies beyond ChessKit. The engine is our own (no Stockfish, no GPL code) and effects are drawn in SwiftUI (no Lottie).

@@ -1,59 +1,44 @@
+import Foundation
+#if canImport(UIKit)
 import UIKit
+#endif
 
+/// Every tap and buzz in the app. Off when the player turns haptics off.
+@MainActor
 final class HapticsService {
-    /// Configured by `AppServices` at launch. Prefer injecting via AppServices.
-    private(set) static var shared = HapticsService()
-    
-    static func configureShared(_ service: HapticsService) {
-        shared = service
-    }
-    
-    private var isEnabled: Bool = true
-    
-    init() {}
-    
-    func setEnabled(_ enabled: Bool) {
-        isEnabled = enabled
-    }
-    
-    func move() {
-        guard isEnabled else { return }
-        let generator = UIImpactFeedbackGenerator(style: .light)
-        generator.impactOccurred()
-    }
-    
-    func capture() {
-        guard isEnabled else { return }
-        let generator = UIImpactFeedbackGenerator(style: .medium)
-        generator.impactOccurred()
-    }
-    
-    func check() {
-        guard isEnabled else { return }
-        let generator = UIImpactFeedbackGenerator(style: .heavy)
-        generator.impactOccurred()
-    }
-    
+    static let shared = HapticsService()
+    var isEnabled = true
+
+    func move() { impact(.light) }
+    func capture() { impact(.medium) }
+    func check() { impact(.heavy) }
+    func rigid() { impact(.rigid) }
+    func tick() { impact(.light, strength: 0.5) }
+
     func checkmate() {
         guard isEnabled else { return }
-        let generator = UINotificationFeedbackGenerator()
-        generator.notificationOccurred(.success)
-        
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            let impact = UIImpactFeedbackGenerator(style: .heavy)
-            impact.impactOccurred()
+        #if canImport(UIKit)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            impact(.heavy)
         }
     }
-    
-    func tick() {
+
+    private enum Weight { case light, medium, heavy, rigid }
+
+    private func impact(_ weight: Weight, strength: Double = 1) {
         guard isEnabled else { return }
-        let generator = UIImpactFeedbackGenerator(style: .light)
-        generator.impactOccurred(intensity: 0.5)
-    }
-    
-    func rigid() {
-        guard isEnabled else { return }
-        let generator = UIImpactFeedbackGenerator(style: .rigid)
-        generator.impactOccurred()
+        #if canImport(UIKit)
+        let style: UIImpactFeedbackGenerator.FeedbackStyle
+        switch weight {
+        case .light: style = .light
+        case .medium: style = .medium
+        case .heavy: style = .heavy
+        case .rigid: style = .rigid
+        }
+        UIImpactFeedbackGenerator(style: style).impactOccurred(intensity: strength)
+        #endif
     }
 }

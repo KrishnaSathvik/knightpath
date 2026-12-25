@@ -1,31 +1,39 @@
 // swift-tools-version: 5.9
 import PackageDescription
 
+/// Runs KnightPath's tests without the simulator: `swift test` in this folder.
+/// The app itself is built from KnightPath.xcodeproj. Both use the same source files.
 let package = Package(
-    name: "KnightPath",
-    platforms: [.iOS(.v17)],
-    products: [
-        .library(
-            name: "KnightPath",
-            targets: ["KnightPath"])
-    ],
+    name: "KnightPathLogic",
+    platforms: [.iOS(.v17), .macOS(.v14)],
     dependencies: [
-        .package(url: "https://github.com/chesskit-app/chesskit-swift", from: "1.3.0"),
-        .package(url: "https://github.com/chesskit-app/chesskit-engine", from: "0.1.0"),
-        .package(url: "https://github.com/airbnb/lottie-ios", from: "4.3.0")
+        .package(path: "Packages/KnightEngine"),
+        .package(url: "https://github.com/chesskit-app/chesskit-swift", .upToNextMinor(from: "0.17.0"))
     ],
     targets: [
         .target(
-            name: "KnightPath",
-            dependencies: [
-                .product(name: "ChessKit", package: "chesskit-swift"),
-                .product(name: "ChessKitEngine", package: "chesskit-engine"),
-                .product(name: "Lottie", package: "lottie-ios")
-            ],
+            name: "KnightPathLogic",
+            dependencies: ["KnightEngine", .product(name: "ChessKit", package: "chesskit-swift")],
             path: "KnightPath",
-            resources: [
-                .process("Resources")
+            exclude: ["Assets.xcassets", "Resources", "Info.plist", "PrivacyInfo.xcprivacy"],
+            sources: [
+                "App/Services/HapticsService.swift",
+                "App/Services/SoundService.swift",
+                "App/Services/SavedGame.swift",
+                "Bots",
+                "ChessCore",
+                "Economy",
+                "Engine",
+                "Features/Game/BotGameViewModel.swift",
+                "Features/Game/GameClock.swift",
+                "Features/Path/DrillCatalog.swift",
+                "Features/Path/DrillSession.swift",
+                "Features/Path/PathNode.swift",
+                "Features/Puzzles/DailyPuzzles.swift",
+                "Features/Puzzles/PuzzleModels.swift",
+                "Features/Puzzles/PuzzleSession.swift"
             ]
-        )
+        ),
+        .testTarget(name: "KnightPathLogicTests", dependencies: ["KnightPathLogic"], path: "KnightPathTests")
     ]
 )

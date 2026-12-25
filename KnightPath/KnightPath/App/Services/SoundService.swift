@@ -1,78 +1,48 @@
+import Foundation
+#if canImport(AVFoundation)
 import AVFoundation
+#endif
 
+/// Every sound in the app. Follows the silent switch and the player's setting.
+@MainActor
 final class SoundService {
-    /// Configured by `AppServices` at launch. Prefer injecting via AppServices.
-    private(set) static var shared = SoundService()
-    
-    static func configureShared(_ service: SoundService) {
-        shared = service
+    static let shared = SoundService()
+
+    var isEnabled = true {
+        didSet { if !isEnabled { stop() } }
     }
-    
-    private var isEnabled: Bool = true
+
+    #if canImport(AVFoundation)
     private var players: [String: AVAudioPlayer] = [:]
-    
-    init() {
-        setupAudioSession()
+    #endif
+
+    private init() {
+        #if canImport(UIKit)
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        #endif
     }
-    
-    private func setupAudioSession() {
-        do {
-            try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
-            try AVAudioSession.sharedInstance().setActive(true)
-        } catch {
-            print("Failed to setup audio session: \(error)")
+
+    func move() { play("move") }
+    func capture() { play("capture") }
+    func check() { play("check") }
+    func victory() { play("victory") }
+    func puzzleSolve() { play("puzzle") }
+
+    private func play(_ name: String) {
+        guard isEnabled else { return }
+        #if canImport(AVFoundation)
+        if players[name] == nil, let url = Bundle.main.url(forResource: name, withExtension: "wav") {
+            players[name] = try? AVAudioPlayer(contentsOf: url)
+            players[name]?.volume = 0.6
         }
+        players[name]?.currentTime = 0
+        players[name]?.play()
+        #endif
     }
-    
-    func setEnabled(_ enabled: Bool) {
-        isEnabled = enabled
-        if !enabled {
-            stopAll()
-        }
-    }
-    
-    func move() {
-        guard isEnabled else { return }
-        playSound("move")
-    }
-    
-    func capture() {
-        guard isEnabled else { return }
-        playSound("capture")
-    }
-    
-    func check() {
-        guard isEnabled else { return }
-        playSound("check")
-    }
-    
-    func victory() {
-        guard isEnabled else { return }
-        playSound("victory")
-    }
-    
-    func puzzleSolve() {
-        guard isEnabled else { return }
-        playSound("puzzle")
-    }
-    
-    private func playSound(_ name: String) {
-        let url = Bundle.main.url(forResource: name, withExtension: "wav")
-            ?? Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "Sounds")
-        guard let url else { return }
-        
-        do {
-            let player = try AVAudioPlayer(contentsOf: url)
-            player.volume = 0.5
-            players[name] = player
-            player.play()
-        } catch {
-            print("Failed to play sound \(name): \(error)")
-        }
-    }
-    
-    private func stopAll() {
+
+    private func stop() {
+        #if canImport(AVFoundation)
         players.values.forEach { $0.stop() }
-        players.removeAll()
+        #endif
     }
 }

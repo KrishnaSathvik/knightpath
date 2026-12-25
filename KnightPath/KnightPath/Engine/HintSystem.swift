@@ -1,46 +1,40 @@
 import Foundation
-import ChessKit
+import Observation
 
+/// Counts hints. `limit` is nil in practice, where hints are free.
 @Observable
 final class HintSystem {
-    private(set) var currentHint: Hint?
-    private(set) var hintsUsed: Int = 0
-    private(set) var hintsAvailable: Int
-    
-    let maxHints: Int
-    
-    struct Hint {
-        let from: Square
-        let to: Square
-        let evaluation: Double
+    struct Hint: Equatable {
+        let from: String
+        let to: String
     }
-    
-    init(maxHints: Int = 3) {
-        self.maxHints = maxHints
-        self.hintsAvailable = maxHints
+
+    let limit: Int?
+    private(set) var used = 0
+    private(set) var extra = 0
+    private(set) var current: Hint?
+
+    init(limit: Int?, used: Int = 0) {
+        self.limit = limit
+        self.used = used
     }
-    
-    func canUseHint() -> Bool {
-        hintsAvailable > 0
+
+    var left: Int? { limit.map { max(0, $0 + extra - used) } }
+    var canUse: Bool { left.map { $0 > 0 } ?? true }
+
+    func show(uci: String) {
+        guard canUse, uci.count >= 4 else { return }
+        current = Hint(from: String(uci.prefix(2)), to: String(uci.dropFirst(2).prefix(2)))
+        used += 1
     }
-    
-    func showHint(from: Square, to: Square, evaluation: Double) {
-        guard canUseHint() else { return }
-        
-        currentHint = Hint(from: from, to: to, evaluation: evaluation)
-        hintsUsed += 1
-        hintsAvailable -= 1
-        
-        HapticsService.shared.move()
-    }
-    
-    func clearHint() {
-        currentHint = nil
-    }
-    
+
+    /// One more hint, bought with coins.
+    func addOne() { extra += 1 }
+    func clear() { current = nil }
+
     func reset() {
-        currentHint = nil
-        hintsUsed = 0
-        hintsAvailable = maxHints
+        used = 0
+        extra = 0
+        current = nil
     }
 }

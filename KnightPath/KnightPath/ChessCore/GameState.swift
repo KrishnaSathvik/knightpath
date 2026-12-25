@@ -1,167 +1,118 @@
 import Foundation
+import Observation
 import ChessKit
 
-/// ChessKit `Board` wrapper — all legality / mate / promotion via ChessKit, never hand-rolled.
+/// One finished half-move, with what the rest of the app needs to know about it.
+struct PlayedMove: Equatable, Identifiable {
+    /// 1 for White's first move, 2 for Black's reply, and so on.
+    let ply: Int
+    let color: PieceColor
+    let from: Square
+    let to: Square
+    let uci: String
+    let notation: String
+    let fenBefore: String
+    let fenAfter: String
+    let captured: Piece.Kind?
+    let givesCheck: Bool
+
+    var id: Int { ply }
+    var moveNumber: Int { (ply + 1) / 2 }
+}
+
+/// Wraps ChessKit's `Board`. Every rule comes from ChessKit; nothing here decides legality.
 @Observable
 final class GameState {
     private var board: Board
-    private(set) var moveHistory: [Move] = []
-    private var undoFENs: [String] = []
-    private var redoFENs: [String] = []
-    private var redoMoves: [Move] = []
-    
-    var position: Position {
-        board.position
+    private(set) var history: [PlayedMove] = []
+    /// Boards before each move. Kept whole so taking a move back also restores the repetition count.
+    @ObservationIgnored private var earlier: [Board] = []
+
+    init() {
+        board = Board(position: .standard)
     }
-    
-    var boardState: Board.State {
-        board.state
+
+    init(fen: String) {
+        board = Board(position: Position(fen: fen) ?? .standard)
     }
-    
-    var currentPlayer: PieceColor {
-        position.sideToMove == .white ? .white : .black
-    }
-    
+
+    var position: Position { board.position }
+    var fen: String { board.position.fen }
+    var currentPlayer: PieceColor { board.position.sideToMove == .white ? .white : .black }
+
     var isCheck: Bool {
         switch board.state {
-        case .check, .checkmate:
-            return true
-        default:
-            return false
+        case .check, .checkmate: return true
+        default: return false
         }
     }
-    
-    var isCheckmate: Bool {
-        if case .checkmate = board.state { return true }
-        return false
-    }
-    
-    var isStalemate: Bool {
-        if case .draw(let reason) = board.state, reason == .stalemate {
-            return true
-        }
-        return false
-    }
-    
-    var isDraw: Bool {
-        if case .draw = board.state { return true }
-        return false
-    }
-    
-    init() {
-        self.board = Board(position: .standard)
-    }
-    
-    init(fen: String) {
-        if let parsed = Position(fen: fen) {
-            self.board = Board(position: parsed)
-        } else {
-            self.board = Board(position: .standard)
-        }
-    }
-    
-    func legalMoves(from square: Square) -> [Square] {
-        board.legalMoves(forPieceAt: square)
-    }
-    
-    /// Every legal destination from every piece belonging to the side to move.
-    func allLegalMoves() -> [(from: Square, to: Square)] {
-        var result: [(from: Square, to: Square)] = []
-        let side = position.sideToMove
-        for square in Square.allCases {
-            guard let piece = position.piece(at: square), piece.color == side else { continue }
-            for end in board.legalMoves(forPieceAt: square) {
-                result.append((square, end))
+
+    /// Set once ChessKit says the game is over.
+    var result: GameResult? {
+        switch board.state {
+        case .checkmate: return .checkmate(winner: currentPlayer.opposite)
+        case .draw(let reason):
+            switch reason {
+            case .stalemate: return .draw(.stalemate)
+            case .fiftyMoves: return .draw(.fiftyMoves)
+            case .repetition: return .draw(.repetition)
+            case .insufficientMaterial: return .draw(.insufficientMaterial)
+            case .agreement: return .draw(.agreement)
             }
+        default: return nil
         }
-        return result
     }
-    
-    func canMove(from: Square, to: Square) -> Bool {
-        board.canMove(pieceAt: from, to: to)
-    }
-    
-    func piece(at square: Square) -> Piece? {
-        position.piece(at: square)
-    }
-    
-    /// True when moving `from → to` is a legal pawn move onto the promotion rank.
+
+    func piece(at square: Square) -> Piece? { board.position.piece(at: square) }
+    func legalMoves(from square: Square) -> [Square] { board.legalMoves(forPieceAt: square) }
+    func canMove(from: Square, to: Square) -> Bool { board.canMove(pieceAt: from, to: to) }
+
     func needsPromotion(from: Square, to: Square) -> Bool {
-        guard let piece = position.piece(at: from), piece.kind == .pawn else { return false }
-        guard canMove(from: from, to: to) else { return false }
-        if piece.color == .white {
-            return to.rank.value == 8
-        }
-        return to.rank.value == 1
+        guard let piece = piece(at: from), piece.kind == .pawn, canMove(from: from, to: to) else { return false }
+        return to.rank.value == (piece.color == .white ? 8 : 1)
     }
-    
-    func makeMove(from: Square, to: Square, promotion: Piece.Kind? = nil) throws {
-        guard canMove(from: from, to: to) else {
+
+    @discardableResult
+    func makeMove(from: Square, to: Square, promotion: Piece.Kind? = nil) throws -> PlayedMove {
+        guard let mover = piece(at: from), mover.side == currentPlayer, canMove(from: from, to: to) else {
             throw GameError.illegalMove
         }
-        
-        undoFENs.append(position.fen)
-        redoFENs.removeAll()
-        redoMoves.removeAll()
-        
-        guard let move = board.move(pieceAt: from, to: to) else {
-            _ = undoFENs.popLast()
-            throw GameError.illegalMove
+        if needsPromotion(from: from, to: to), promotion == nil { throw GameError.promotionRequired }
+
+        let before = board
+        var captured = piece(at: to)?.kind
+        if captured == nil, mover.kind == .pawn, from.file != to.file { captured = .pawn }
+
+        guard var move = board.move(pieceAt: from, to: to) else { throw GameError.illegalMove }
+        if case .promotion(let pending) = board.state, let promotion {
+            move = board.completePromotion(of: pending, to: promotion)
         }
-        
-        if case .promotion(let promoMove) = board.state {
-            guard let promotion else {
-                // Roll back — caller should have asked for a piece first.
-                if let fen = undoFENs.popLast(), let pos = Position(fen: fen) {
-                    board = Board(position: pos)
-                }
-                throw GameError.promotionRequired
-            }
-            let completed = board.completePromotion(of: promoMove, to: promotion)
-            moveHistory.append(completed)
-        } else {
-            moveHistory.append(move)
-        }
+
+        earlier.append(before)
+        let played = PlayedMove(
+            ply: history.count + 1,
+            color: mover.side,
+            from: from,
+            to: to,
+            uci: from.notation + to.notation + (promotion?.uciLetter ?? ""),
+            notation: move.san,
+            fenBefore: before.position.fen,
+            fenAfter: fen,
+            captured: captured,
+            givesCheck: isCheck
+        )
+        history.append(played)
+        return played
     }
-    
+
     func undo() {
-        guard let fen = undoFENs.popLast(), let pos = Position(fen: fen) else { return }
-        redoFENs.append(position.fen)
-        if let last = moveHistory.popLast() {
-            redoMoves.append(last)
-        }
-        board = Board(position: pos)
-    }
-    
-    func redo() {
-        guard let fen = redoFENs.popLast(), let pos = Position(fen: fen) else { return }
-        undoFENs.append(position.fen)
-        board = Board(position: pos)
-        if let move = redoMoves.popLast() {
-            moveHistory.append(move)
-        }
-    }
-    
-    func reset() {
-        board = Board(position: .standard)
-        moveHistory.removeAll()
-        undoFENs.removeAll()
-        redoFENs.removeAll()
-        redoMoves.removeAll()
-    }
-    
-    func load(fen: String) {
-        guard let pos = Position(fen: fen) else { return }
-        board = Board(position: pos)
-        moveHistory.removeAll()
-        undoFENs.removeAll()
-        redoFENs.removeAll()
-        redoMoves.removeAll()
+        guard let previous = earlier.popLast() else { return }
+        board = previous
+        history.removeLast()
     }
 }
 
-enum GameError: Error {
+enum GameError: Error, Equatable {
     case illegalMove
-    case gameOver
     case promotionRequired
 }

@@ -1,266 +1,277 @@
 import Foundation
-import ChessKit
+import Observation
+import KnightEngine
 
+enum BotGameMode: Equatable, Sendable {
+    /// A path match: three hints, no take-backs, rewards at the end.
+    case path
+    /// Free play: unlimited hints and take-backs, with Pathy commenting.
+    case practice
+}
+
+/// Pathy's note after a practice move.
+struct CoachNote: Equatable {
+    let text: String
+    let verdict: MoveVerdict
+}
+
+/// Runs a game against a bot: the bot's turns, hints, move reviews, speech and saving.
+@MainActor
 @Observable
 final class BotGameViewModel {
-    private(set) var gameViewModel: GameViewModel
-    private(set) var bot: BotDefinition
-    private(set) var playerColor: PieceColor
-    
+    let bot: BotDefinition
+    let playerColor: PieceColor
+    let mode: BotGameMode
+    let game: GameViewModel
+    let hints: HintSystem
+    let clock: GameClock
+
     private(set) var isThinking = false
-    private(set) var currentTaunt: String?
-    
-    let hintSystem: HintSystem
-    private let accuracyTracker: AccuracyTracker
-    
-    private var engine: StockfishEngine?
-    private var botTask: Task<Void, Never>?
-    
-    init(bot: BotDefinition, playerColor: PieceColor = .white) {
+    private(set) var speech: String?
+    private(set) var coach: CoachNote?
+    private(set) var reviews: [MoveReview] = []
+    /// White's winning chance, 0 to 100, for the evaluation bar.
+    private(set) var whiteChance = 50.0
+    private(set) var isFindingHint = false
+    /// Set once the game is over and its last move has been judged.
+    private(set) var finished: GameResult?
+
+    @ObservationIgnored var speechEnabled = true
+    @ObservationIgnored private let engine = MoveEngine()
+    @ObservationIgnored private var turn: Task<Void, Never>?
+    @ObservationIgnored private var speechTask: Task<Void, Never>?
+    /// What the engine makes of the player's turn, worked out while they think.
+    @ObservationIgnored private var outlook: Task<[EngineLine], Never>?
+    @ObservationIgnored private var hasStarted = false
+
+    init(bot: BotDefinition, playerColor: PieceColor = .white, mode: BotGameMode = .path, resuming saved: SavedGame? = nil) {
         self.bot = bot
-        self.playerColor = playerColor
-        self.gameViewModel = GameViewModel()
-        self.hintSystem = HintSystem(maxHints: 3)
-        self.accuracyTracker = AccuracyTracker()
-        self.engine = StockfishEngine()
-        
-        Task {
-            try? await engine?.start()
-            try? await engine?.newGame()
-            
-            if playerColor == .black {
-                await makeBotMove()
-            }
+        self.playerColor = saved?.playerColor ?? playerColor
+        self.mode = mode
+        game = GameViewModel()
+        hints = HintSystem(limit: mode == .path ? 3 : nil, used: saved?.hintsUsed ?? 0)
+        clock = GameClock(limit: nil, used: saved?.secondsUsed ?? [])
+        if let saved {
+            saved.moves.forEach { game.play(uci: $0) }
+            reviews = saved.reviews
+        }
+        game.playableSides = [self.playerColor]
+        game.onMove = { [weak self] in self?.moved($0) }
+        game.onEnd = { [weak self] in self?.ended($0) }
+    }
+
+    var isPlayersTurn: Bool { game.currentPlayer == playerColor }
+    var accuracy: Double { AccuracyMath.gameAccuracy(reviews) }
+    var playerWon: Bool { finished?.winner == playerColor }
+
+    /// Call when the screen appears.
+    func start() {
+        guard !hasStarted else { return }
+        hasStarted = true
+        if game.gameState.history.isEmpty { say(.start) }
+        clock.start(game.currentPlayer)
+        nextTurn()
+    }
+
+    /// Call when the screen goes away. Keeps an unfinished path game for later.
+    func leave() {
+        turn?.cancel()
+        outlook?.cancel()
+        clock.pause()
+        hasStarted = false
+        guard mode == .path else { return }
+        let moves = game.gameState.history.map(\.uci)
+        if game.phase.isOver || moves.count < 2 {
+            SavedGame.clear()
+        } else {
+            SavedGame(botID: bot.id, playerColor: playerColor, moves: moves, hintsUsed: hints.used, reviews: reviews,
+                      secondsUsed: [clock.used[.white] ?? 0, clock.used[.black] ?? 0]).save()
         }
     }
-    
-    func selectSquare(_ square: Square) {
-        guard !isThinking,
-              gameViewModel.phase == .playing,
-              gameViewModel.gameState.currentPlayer == playerColor else {
-            return
-        }
-        
-        gameViewModel.selectSquare(square)
-    }
-    
-    func attemptMove(from: Square, to: Square) {
-        guard !isThinking else { return }
-        
-        let movesBefore = gameViewModel.gameState.moveHistory.count
-        gameViewModel.attemptMove(from: from, to: to)
-        let movesAfter = gameViewModel.gameState.moveHistory.count
-        
-        if movesAfter > movesBefore {
-            checkForTaunt(event: .capture)
-            
-            Task {
-                await recordPlayerAccuracyIfPossible()
-                await makeBotMove()
-            }
+
+    func resign() { game.apply(.resign(playerColor)) }
+
+    /// Bots agree to a draw only when they aren't better.
+    func offerDraw() {
+        guard isPlayersTurn, !isThinking else { return }
+        let botChance = playerColor == .white ? 100 - whiteChance : whiteChance
+        if game.gameState.history.count >= 20, botChance <= 52 {
+            game.apply(.agreeDraw)
+        } else {
+            show(speech: "Not yet. Let's play on.")
         }
     }
-    
-    /// BoardView talks to GameViewModel directly — detect player plies and reply.
-    func handleExternalMoveIfNeeded() async {
-        guard !isThinking,
-              case .playing = gameViewModel.phase,
-              gameViewModel.gameState.currentPlayer != playerColor else {
-            return
-        }
-        await recordPlayerAccuracyIfPossible()
-        await makeBotMove()
-    }
-    
-    private func recordPlayerAccuracyIfPossible() async {
-        guard let engine,
-              let lastMove = gameViewModel.gameState.moveHistory.last else { return }
-        
-        do {
-            let candidates = try await engine.analyze(
-                position: gameViewModel.gameState.position,
-                multiPV: 1,
-                depth: 10,
-                moveTime: 300
-            )
-            let bestEval = candidates.first?.centipawns ?? 0
-            await accuracyTracker.recordMove(
-                moveNumber: gameViewModel.gameState.moveHistory.count,
-                move: lastMove,
-                engineEval: -bestEval,
-                bestMove: nil,
-                bestEval: 0
-            )
-        } catch {
-            // Skip accuracy sample when engine unavailable
-        }
-    }
-    
-    func requestHint() async {
-        guard hintSystem.canUseHint(),
-              gameViewModel.phase == .playing,
-              gameViewModel.gameState.currentPlayer == playerColor else {
-            return
-        }
-        
-        guard let engine = engine else { return }
-        
-        do {
-            let candidates = try await engine.analyze(
-                position: gameViewModel.gameState.position,
-                multiPV: 1,
-                depth: 15,
-                moveTime: 1000
-            )
-            
-            guard let best = candidates.first,
-                  let fromSquare = Square.fromUCI(best.from),
-                  let toSquare = Square.fromUCI(best.to) else {
-                return
-            }
-            
-            hintSystem.showHint(from: fromSquare, to: toSquare, evaluation: best.evaluation)
-        } catch {
-            print("Hint request failed: \(error)")
-        }
-    }
-    
-    func resign() {
-        gameViewModel.resign()
-        checkForTaunt(event: .win)
-    }
-    
-    func reset() {
-        botTask?.cancel()
-        gameViewModel.reset()
-        hintSystem.reset()
-        
-        Task {
-            await accuracyTracker.reset()
-            try? await engine?.newGame()
-            
-            if playerColor == .black {
-                await makeBotMove()
-            }
-        }
-    }
-    
-    func getAccuracy() async -> Double {
-        await accuracyTracker.getAccuracy()
-    }
-    
-    private func makeBotMove() async {
-        guard case .playing = gameViewModel.phase,
-              gameViewModel.gameState.currentPlayer != playerColor else {
-            return
-        }
-        
-        isThinking = true
-        
-        let thinkingTime = Double.random(in: bot.thinkingDelay)
-        try? await Task.sleep(for: .seconds(thinkingTime))
-        
-        guard let engine = engine else {
-            isThinking = false
-            return
-        }
-        
-        do {
-            let moveTime = Int.random(in: bot.moveTimeRange)
-            let candidates = try await engine.analyze(
-                position: gameViewModel.gameState.position,
-                multiPV: bot.multiPV,
-                depth: bot.skillLevel,
-                moveTime: moveTime
-            )
-            
-            guard let selectedCandidate = bot.selectMove(
-                from: candidates,
-                position: gameViewModel.gameState.position
-            ) else {
-                isThinking = false
-                return
-            }
-            
-            if let fromSquare = Square.fromUCI(selectedCandidate.from),
-               let toSquare = Square.fromUCI(selectedCandidate.to) {
-                
-                await MainActor.run {
-                    gameViewModel.apply(.play(from: fromSquare, to: toSquare))
-                }
-                
-                if gameViewModel.gameState.isCheck {
-                    checkForTaunt(event: .check)
-                }
-                
-                if case .over = gameViewModel.phase {
-                    checkForTaunt(event: .lose)
-                }
-            }
-        } catch {
-            // Legal-move fallback when engine binary is unavailable
-            if let move = gameViewModel.gameState.allLegalMoves().randomElement() {
-                await MainActor.run {
-                    gameViewModel.apply(.play(from: move.from, to: move.to))
-                }
-            }
-        }
-        
+
+    func restart() {
+        turn?.cancel()
+        outlook?.cancel()
+        game.apply(.reset())
+        hints.reset()
+        clock.reset()
+        reviews = []
+        coach = nil
+        finished = nil
+        whiteChance = 50
         isThinking = false
+        hasStarted = false
+        start()
     }
-    
-    func reviewItems() async -> [MoveReviewItem] {
-        let analyses = await accuracyTracker.getMoveAnalyses()
-        return analyses.map { analysis in
-            MoveReviewItem(
-                plyIndex: analysis.moveNumber,
-                sanLabel: "\(analysis.actualMove.start)\(analysis.actualMove.end)",
-                classification: "\(analysis.classification)",
-                centipawnLoss: max(0, analysis.centipawnLoss),
-                fenBefore: nil
-            )
+
+    /// Practice only: takes back the bot's reply and the player's move.
+    func takeBack() {
+        guard mode == .practice, !game.gameState.history.isEmpty else { return }
+        turn?.cancel()
+        outlook?.cancel()
+        isThinking = false
+        finished = nil
+        repeat { game.apply(.undo) } while !isPlayersTurn && !game.gameState.history.isEmpty
+        let ply = game.gameState.history.count
+        reviews.removeAll { $0.ply > ply }
+        hints.clear()
+        coach = nil
+        clock.start(game.currentPlayer)
+        nextTurn()
+    }
+
+    func hint() async {
+        guard hints.canUse, isPlayersTurn, !isThinking, !game.phase.isOver, hints.current == nil else { return }
+        isFindingHint = true
+        defer { isFindingHint = false }
+        let ply = game.gameState.history.count
+        let lines = await outlook?.value ?? []
+        guard ply == game.gameState.history.count, let best = lines.first else { return }
+        hints.show(uci: best.move.uci)
+        HapticsService.shared.tick()
+    }
+
+    // MARK: - Turns
+
+    private func nextTurn() {
+        guard !game.phase.isOver else { return }
+        if isPlayersTurn {
+            studyPosition()
+        } else {
+            turn = Task { [weak self] in await self?.botTurn() }
         }
     }
-    
-    func bestAndWorstLabels() async -> (best: String?, worst: String?, bestPly: Int?, worstPly: Int?) {
-        let best = await accuracyTracker.getBestMove()
-        let worst = await accuracyTracker.getWorstMove()
-        let bestLabel = best.map { "\($0.actualMove.start)\($0.actualMove.end)" }
-        let worstLabel = worst.map { "\($0.actualMove.start)\($0.actualMove.end)" }
-        return (bestLabel, worstLabel, best?.moveNumber, worst?.moveNumber)
+
+    private var earlierPositions: [String] { game.gameState.history.map(\.fenBefore) }
+
+    private func studyPosition() {
+        let fen = game.gameState.fen, earlier = earlierPositions, engine = engine
+        outlook = Task {
+            await engine.analyze(fen: fen, limits: SearchLimits(depth: 14, milliseconds: 600), earlier: earlier)
+        }
     }
-    
-    private func checkForTaunt(event: TauntEvent) {
-        guard let taunt = bot.randomTaunt(for: event) else { return }
-        
-        currentTaunt = taunt
-        
-        Task {
-            try? await Task.sleep(for: .seconds(3))
-            await MainActor.run {
-                if self.currentTaunt == taunt {
-                    self.currentTaunt = nil
-                }
+
+    private func moved(_ move: PlayedMove) {
+        hints.clear()
+        clock.start(move.color.opposite)
+        if move.color == playerColor {
+            coach = nil
+            let study = outlook
+            outlook = nil
+            turn = Task { [weak self] in
+                await self?.judge(move, with: study)
+                guard !Task.isCancelled else { return }
+                await self?.botTurn()
+            }
+        } else {
+            if move.givesCheck { say(.check) } else if (move.captured?.points ?? 0) >= 3 || move.captured != nil && Bool.random() {
+                say(.capture)
+            }
+            nextTurn()
+        }
+    }
+
+    private func ended(_ result: GameResult) {
+        clock.pause()
+        SavedGame.clear()
+        if result.winner == playerColor { SoundService.shared.victory() }
+        say(result.winner == playerColor ? .lose : result.winner == nil ? .capture : .win)
+        if result.winner == nil { show(speech: "A draw. Same time tomorrow?") }
+        let pending = turn
+        Task { [weak self] in
+            // Let the last move be judged before the report opens.
+            await pending?.value
+            try? await Task.sleep(for: .milliseconds(700))
+            self?.finished = result
+        }
+    }
+
+    private func judge(_ move: PlayedMove, with study: Task<[EngineLine], Never>?) async {
+        guard let best = await study?.value.first, let position = ChessPosition(fen: move.fenBefore) else { return }
+        let chanceBefore = AccuracyMath.winChance(centipawns: best.centipawns)
+        var chanceAfter = chanceBefore
+        let mates = game.gameState.history.last?.ply == move.ply && move.notation.hasSuffix("#")
+        if mates {
+            chanceAfter = 100
+        } else if best.move.uci != move.uci {
+            if case .over = game.phase {
+                chanceAfter = 50
+            } else {
+                let replies = await engine.analyze(fen: move.fenAfter,
+                                                   limits: SearchLimits(depth: max(4, best.depth - 1), milliseconds: 350))
+                chanceAfter = replies.first.map { AccuracyMath.winChance(centipawns: -$0.centipawns) } ?? 50
             }
         }
-    }
-    
-    func persistInterruptedGame() {
-        let history = gameViewModel.gameState.moveHistory.map {
-            "\($0.start.notation)\($0.end.notation)"
-        }
-        GameStateManager.saveGame(
-            position: gameViewModel.gameState.position,
-            botId: bot.id,
-            playerColor: playerColor,
-            moveHistory: history
+        guard !Task.isCancelled else { return }
+        let review = MoveReview(
+            ply: move.ply,
+            notation: move.notation,
+            uci: move.uci,
+            bestNotation: position.notation(for: best.move),
+            bestUCI: best.move.uci,
+            fenBefore: move.fenBefore,
+            chanceBefore: chanceBefore,
+            chanceAfter: min(chanceAfter, max(chanceBefore, mates ? 100 : 0)),
+            wasCheckmate: mates
         )
+        reviews.append(review)
+        whiteChance = playerColor == .white ? chanceAfter : 100 - chanceAfter
+        if mode == .practice, !game.phase.isOver { coach = BotGameViewModel.note(for: review) }
     }
-    
-    deinit {
-        botTask?.cancel()
-        Task {
-            await engine?.stop()
+
+    private func botTurn() async {
+        guard !game.phase.isOver, !isPlayersTurn else { return }
+        isThinking = true
+        defer { isThinking = false }
+        let pause = Task { try? await Task.sleep(for: .seconds(Double.random(in: bot.thinkingDelay))) }
+        let choice = await BotBrain(bot: bot).chooseMove(
+            fen: game.gameState.fen, moves: game.gameState.history.map(\.uci), earlier: earlierPositions, engine: engine
+        )
+        await pause.value
+        guard !Task.isCancelled, !game.phase.isOver, !isPlayersTurn, let choice else { return }
+        isThinking = false
+        game.play(uci: choice)
+    }
+
+    static func note(for review: MoveReview) -> CoachNote? {
+        let text: String
+        switch review.verdict {
+        case .best: text = ["Lovely. I'd play that too.", "Spot on!", "That's the one."].randomElement() ?? "Spot on!"
+        case .good: return nil
+        case .inaccuracy: text = "Not bad. \(review.bestNotation) was a touch stronger."
+        case .mistake: text = "Careful. \(review.bestNotation) kept more of your lead."
+        case .blunder: text = "Ouch, that one hurts. Take it back and look at \(review.bestNotation)."
+        }
+        return CoachNote(text: text, verdict: review.verdict)
+    }
+
+    // MARK: - Speech
+
+    private func say(_ moment: BotMoment) {
+        if let line = bot.line(for: moment) { show(speech: line) }
+    }
+
+    private func show(speech line: String) {
+        guard speechEnabled else { return }
+        speech = line
+        speechTask?.cancel()
+        speechTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.speech = nil
         }
     }
 }

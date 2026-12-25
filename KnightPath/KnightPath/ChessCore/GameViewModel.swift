@@ -1,261 +1,238 @@
 import Foundation
+import Observation
 import ChessKit
 
-/// Intent passed through `GameViewModel.apply` — the sole board-mutation entry point.
+/// The only ways to change a board. Everything goes through `GameViewModel.apply`.
 enum BoardCommand: Equatable {
-    case play(from: Square, to: Square, promotion: Piece.Kind?)
+    case play(from: Square, to: Square, promotion: Piece.Kind? = nil)
     case undo
-    case resign
-    case draw
-    case reset
+    case resign(PieceColor)
+    case flagFell(PieceColor)
+    case agreeDraw
+    case reset(fen: String? = nil)
 }
 
-extension BoardCommand {
-    static func play(from: Square, to: Square) -> BoardCommand {
-        .play(from: from, to: to, promotion: nil)
-    }
+/// A piece with an identity that survives moves, so the board can slide it.
+struct BoardPiece: Identifiable, Equatable {
+    let id: Int
+    var piece: Piece
+    var square: Square
 }
 
+@MainActor
 @Observable
 final class GameViewModel {
     private(set) var gameState: GameState
     private(set) var phase: GamePhase = .playing
-    
+    private(set) var pieces: [BoardPiece] = []
     private(set) var selectedSquare: Square?
     private(set) var legalMoves: [Square] = []
     private(set) var lastMove: (from: Square, to: Square)?
-    
-    private(set) var capturedPieces: (white: [Piece], black: [Piece]) = ([], [])
-    
-    /// Pending from-square while the promotion picker is open.
-    private var promotionFrom: Square?
-    
-    init() {
-        self.gameState = GameState()
+
+    /// Sides the person holding the phone may move. Both for two players, one against a bot.
+    var playableSides: Set<PieceColor> = [.white, .black]
+    /// Blocks touches while a bot thinks or a reply plays out.
+    var isLocked = false
+
+    @ObservationIgnored var onMove: ((PlayedMove) -> Void)?
+    @ObservationIgnored var onEnd: ((GameResult) -> Void)?
+
+    @ObservationIgnored private var startFEN: String?
+    @ObservationIgnored private var promotionFrom: Square?
+    @ObservationIgnored private var nextID = 0
+
+    init(fen: String? = nil) {
+        startFEN = fen
+        gameState = fen.map(GameState.init(fen:)) ?? GameState()
+        syncPieces()
     }
-    
-    init(fen: String) {
-        self.gameState = GameState(fen: fen)
+
+    var currentPlayer: PieceColor { gameState.currentPlayer }
+    var canUndo: Bool { !gameState.history.isEmpty }
+    var result: GameResult? {
+        if case .over(let result) = phase { return result }
+        return nil
     }
-    
-    // MARK: - Sole mutation entry
-    
-    func apply(_ command: BoardCommand) {
+
+    // MARK: - The one way in
+
+    @discardableResult
+    func apply(_ command: BoardCommand) -> Bool {
         switch command {
-        case .play(let from, let to, let promotion):
-            executePlay(from: from, to: to, promotion: promotion)
-        case .undo:
-            executeUndo()
-        case .resign:
-            executeResign()
-        case .draw:
-            executeDraw()
-        case .reset:
-            executeReset()
+        case .play(let from, let to, let promotion): return play(from: from, to: to, promotion: promotion)
+        case .undo: undo()
+        case .resign(let loser): finish(.resignation(winner: loser.opposite))
+        case .flagFell(let loser): finish(.timeout(winner: loser.opposite))
+        case .agreeDraw: finish(.draw(.agreement))
+        case .reset(let fen): reset(fen: fen)
         }
+        return true
     }
-    
-    // MARK: - Selection (non-mutating board)
-    
-    func selectSquare(_ square: Square) {
-        guard phase == .playing else { return }
-        
-        if let selected = selectedSquare {
-            if selected == square {
-                deselectSquare()
-            } else if legalMoves.contains(square) {
-                attemptMove(from: selected, to: square)
-            } else if isSelectablePiece(at: square) {
-                selectedSquare = square
-                legalMoves = gameState.legalMoves(from: square)
-                HapticsService.shared.move()
-            } else {
-                deselectSquare()
-            }
-        } else if isSelectablePiece(at: square) {
-            selectedSquare = square
-            legalMoves = gameState.legalMoves(from: square)
-            HapticsService.shared.move()
-        }
+
+    /// Plays a move written like `e2e4` or `e7e8q`.
+    @discardableResult
+    func play(uci: String) -> Bool {
+        guard uci.count >= 4, let from = Square.fromUCI(uci.prefix(2)),
+              let to = Square.fromUCI(uci.dropFirst(2).prefix(2)) else { return false }
+        return apply(.play(from: from, to: to, promotion: Piece.Kind.promotion(uciLetter: String(uci.dropFirst(4)))))
     }
-    
-    func deselectSquare() {
+
+    // MARK: - Touch
+
+    var canTouch: Bool { phase == .playing && !isLocked && playableSides.contains(currentPlayer) }
+
+    func canPickUp(_ square: Square) -> Bool {
+        canTouch && gameState.piece(at: square)?.side == currentPlayer
+    }
+
+    func select(_ square: Square) {
+        guard canPickUp(square) else { return }
+        selectedSquare = square
+        legalMoves = gameState.legalMoves(from: square)
+    }
+
+    func deselect() {
         selectedSquare = nil
         legalMoves = []
     }
-    
-    /// Convenience for views / bots — routes through `apply`.
-    func attemptMove(from: Square, to: Square) {
-        apply(.play(from: from, to: to))
-    }
-    
-    func promoteTopiece(_ kind: Piece.Kind) {
-        guard case .promotion(let squareStr, _) = phase,
-              let from = promotionFrom ?? selectedSquare else {
-            return
+
+    func tap(_ square: Square) {
+        guard canTouch else { return }
+        if let selected = selectedSquare, legalMoves.contains(square) {
+            apply(.play(from: selected, to: square))
+        } else if selectedSquare == square || !canPickUp(square) {
+            deselect()
+        } else {
+            select(square)
+            HapticsService.shared.tick()
         }
-        let target = Square(squareStr)
-        apply(.play(from: from, to: target, promotion: kind))
     }
-    
-    func resign() {
-        apply(.resign)
+
+    func choosePromotion(_ kind: Piece.Kind) {
+        guard case .promotion(let target) = phase, let from = promotionFrom, let to = Square.fromUCI(target) else { return }
+        phase = .playing
+        apply(.play(from: from, to: to, promotion: kind))
     }
-    
-    func reset() {
-        apply(.reset)
+
+    func cancelPromotion() {
+        guard phase.isPromotion else { return }
+        phase = .playing
+        promotionFrom = nil
+        deselect()
     }
-    
-    func applyUndo() {
-        apply(.undo)
+
+    // MARK: - Material
+
+    /// White's lead in pawns; negative when Black is ahead.
+    var materialLead: Int {
+        pieces.reduce(0) { $0 + ($1.piece.color == .white ? 1 : -1) * $1.piece.kind.points }
     }
-    
-    var canUndo: Bool {
-        !gameState.moveHistory.isEmpty
+
+    /// Pieces `color` has taken, smallest first.
+    func captures(by color: PieceColor) -> [Piece.Kind] {
+        gameState.history.filter { $0.color == color }.compactMap(\.captured).sorted { $0.points < $1.points }
     }
-    
-    /// Material balance in pawns (white-positive): Q=9 R=5 B/N=3 P=1.
-    var materialDiff: Int {
-        let values: [Piece.Kind: Int] = [
-            .pawn: 1, .knight: 3, .bishop: 3, .rook: 5, .queen: 9, .king: 0
-        ]
-        var score = 0
-        for square in Square.allCases {
-            guard let piece = gameState.piece(at: square) else { continue }
-            let v = values[piece.kind] ?? 0
-            score += piece.color == .white ? v : -v
-        }
-        return score
-    }
-    
-    // MARK: - Private execution
-    
-    private func executePlay(from: Square, to: Square, promotion: Piece.Kind?) {
-        guard phase == .playing || phase.isPromotion else { return }
-        
+
+    // MARK: - Private
+
+    private func play(from: Square, to: Square, promotion: Piece.Kind?) -> Bool {
+        guard phase == .playing else { return false }
         if promotion == nil, gameState.needsPromotion(from: from, to: to) {
-            phase = .promotion(square: to.notation, availablePieces: ["queen", "rook", "bishop", "knight"])
             promotionFrom = from
-            selectedSquare = from
-            return
+            phase = .promotion(square: to.notation)
+            deselect()
+            return false
         }
-        
-        let wasCapture = isCapture(from: from, to: to)
-        
-        do {
-            try gameState.makeMove(from: from, to: to, promotion: promotion)
-            
-            lastMove = (from, to)
-            promotionFrom = nil
-            phase = .playing
-            deselectSquare()
-            
-            if wasCapture {
-                HapticsService.shared.capture()
-                SoundService.shared.capture()
-            } else {
-                HapticsService.shared.move()
-                SoundService.shared.move()
-            }
-            updateCapturedPieces()
-            syncPhaseFromBoard()
-        } catch {
-            if phase.isPromotion {
-                phase = .playing
-            }
-            deselectSquare()
-            promotionFrom = nil
+        guard let move = try? gameState.makeMove(from: from, to: to, promotion: promotion) else {
+            deselect()
+            return false
         }
-    }
-    
-    private func executeUndo() {
-        guard phase == .playing || phase.isPromotion else { return }
-        gameState.undo()
-        phase = .playing
-        selectedSquare = nil
-        legalMoves = []
-        lastMove = nil
         promotionFrom = nil
-        updateCapturedPieces()
-        HapticsService.shared.tick()
-    }
-    
-    private func executeResign() {
-        let winner = gameState.currentPlayer.opposite
-        phase = .over(result: .resignation(winner: winner))
-        HapticsService.shared.checkmate()
-        SoundService.shared.victory()
-    }
-    
-    private func executeDraw() {
-        phase = .over(result: .draw)
-        HapticsService.shared.tick()
-    }
-    
-    private func executeReset() {
-        gameState.reset()
-        phase = .playing
-        selectedSquare = nil
-        legalMoves = []
-        lastMove = nil
-        promotionFrom = nil
-        capturedPieces = ([], [])
-    }
-    
-    private func syncPhaseFromBoard() {
-        if gameState.isCheckmate {
-            let winner = gameState.currentPlayer.opposite
-            phase = .over(result: .checkmate(winner: winner))
-            HapticsService.shared.checkmate()
-            SoundService.shared.victory()
-        } else if gameState.isStalemate || gameState.isDraw {
-            phase = .over(result: gameState.isStalemate ? .stalemate : .draw)
-            HapticsService.shared.checkmate()
-        } else if gameState.isCheck {
+        lastMove = (from, to)
+        deselect()
+        slide(move)
+
+        if move.captured != nil {
+            HapticsService.shared.capture()
+            SoundService.shared.capture()
+        } else {
+            HapticsService.shared.move()
+            SoundService.shared.move()
+        }
+        onMove?(move)
+        if let result = gameState.result {
+            finish(result)
+        } else if move.givesCheck {
             HapticsService.shared.check()
             SoundService.shared.check()
         }
+        return true
     }
-    
-    private func isSelectablePiece(at square: Square) -> Bool {
-        guard let piece = gameState.piece(at: square) else { return false }
-        let side: Piece.Color = gameState.currentPlayer == .white ? .white : .black
-        return piece.color == side
+
+    private func finish(_ result: GameResult) {
+        guard !phase.isOver else { return }
+        phase = .over(result: result)
+        deselect()
+        HapticsService.shared.checkmate()
+        onEnd?(result)
     }
-    
-    private func isCapture(from: Square, to: Square) -> Bool {
-        if gameState.piece(at: to) != nil { return true }
-        // En passant: destination empty but pawn move onto capture square.
-        guard let piece = gameState.piece(at: from), piece.kind == .pawn else { return false }
-        return from.file != to.file && gameState.piece(at: to) == nil
+
+    private func undo() {
+        guard canUndo else { return }
+        gameState.undo()
+        phase = .playing
+        promotionFrom = nil
+        lastMove = gameState.history.last.map { ($0.from, $0.to) }
+        deselect()
+        syncPieces()
+        HapticsService.shared.tick()
     }
-    
-    private func updateCapturedPieces() {
-        var whiteCaptured: [Piece] = []
-        var blackCaptured: [Piece] = []
-        
-        let currentPieces = Square.allCases.compactMap { gameState.piece(at: $0) }
-        
-        let startingCounts: [Piece.Kind: Int] = [
-            .pawn: 8, .knight: 2, .bishop: 2, .rook: 2, .queen: 1, .king: 1
-        ]
-        
-        for color: Piece.Color in [.white, .black] {
-            for kind in [Piece.Kind.pawn, .knight, .bishop, .rook, .queen] {
-                let currentCount = currentPieces.filter { $0.kind == kind && $0.color == color }.count
-                let captured = (startingCounts[kind] ?? 0) - currentCount
-                for _ in 0..<max(0, captured) {
-                    // Square is required by ChessKit Piece init; captured tray ignores location.
-                    let piece = Piece(kind, color: color, square: .a1)
-                    if color == .white {
-                        whiteCaptured.append(piece)
-                    } else {
-                        blackCaptured.append(piece)
-                    }
-                }
+
+    private func reset(fen: String?) {
+        if let fen { startFEN = fen }
+        gameState = startFEN.map(GameState.init(fen:)) ?? GameState()
+        phase = .playing
+        promotionFrom = nil
+        lastMove = nil
+        isLocked = false
+        deselect()
+        syncPieces()
+    }
+
+    private func slide(_ move: PlayedMove) {
+        pieces.removeAll { $0.square == move.to }
+        if let mover = pieces.firstIndex(where: { $0.square == move.from }) { pieces[mover].square = move.to }
+        syncPieces()
+    }
+
+    /// Lines the drawn pieces up with the board, keeping identities wherever a piece can be traced.
+    private func syncPieces() {
+        var wanted: [(square: Square, piece: Piece)] = Square.allCases.compactMap { square in
+            gameState.piece(at: square).map { (square, $0) }
+        }
+        var kept: [BoardPiece] = []
+        var loose: [BoardPiece] = []
+        for old in pieces {
+            if let match = wanted.firstIndex(where: { $0.square == old.square && $0.piece.color == old.piece.color
+                && $0.piece.kind == old.piece.kind }) {
+                kept.append(old)
+                wanted.remove(at: match)
+            } else {
+                loose.append(old)
             }
         }
-        
-        capturedPieces = (whiteCaptured, blackCaptured)
+        for target in wanted {
+            // Same piece elsewhere (castling rook, an undone move), else a pawn that was crowned here.
+            let match = loose.firstIndex { $0.piece.color == target.piece.color && $0.piece.kind == target.piece.kind }
+                ?? loose.firstIndex { $0.square == target.square && $0.piece.color == target.piece.color }
+            if let match {
+                kept.append(BoardPiece(id: loose[match].id, piece: target.piece, square: target.square))
+                loose.remove(at: match)
+            } else {
+                kept.append(BoardPiece(id: nextID, piece: target.piece, square: target.square))
+                nextID += 1
+            }
+        }
+        pieces = kept.sorted { $0.id < $1.id }
     }
 }
