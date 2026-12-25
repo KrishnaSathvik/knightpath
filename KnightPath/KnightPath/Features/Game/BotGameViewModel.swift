@@ -28,6 +28,8 @@ final class BotGameViewModel {
 
     private(set) var isThinking = false
     private(set) var speech: String?
+    /// The bot's last word on the game, for the report.
+    private(set) var closingLine = "Good game."
     private(set) var coach: CoachNote?
     private(set) var reviews: [MoveReview] = []
     /// White's winning chance, 0 to 100, for the evaluation bar.
@@ -52,7 +54,9 @@ final class BotGameViewModel {
         hints = HintSystem(limit: mode == .path ? 3 : nil, used: saved?.hintsUsed ?? 0)
         clock = GameClock(limit: nil, used: saved?.secondsUsed ?? [])
         if let saved {
+            game.isSilent = true
             saved.moves.forEach { game.play(uci: $0) }
+            game.isSilent = false
             reviews = saved.reviews
         }
         game.playableSides = [self.playerColor]
@@ -66,8 +70,9 @@ final class BotGameViewModel {
 
     /// Call when the screen appears.
     func start() {
-        guard !hasStarted else { return }
+        guard !hasStarted, finished == nil else { return }
         hasStarted = true
+        if let result = game.result { return ended(result) }
         if game.gameState.history.isEmpty { say(.start) }
         clock.start(game.currentPlayer)
         nextTurn()
@@ -188,8 +193,12 @@ final class BotGameViewModel {
         clock.pause()
         SavedGame.clear()
         if result.winner == playerColor { SoundService.shared.victory() }
-        say(result.winner == playerColor ? .lose : result.winner == nil ? .capture : .win)
-        if result.winner == nil { show(speech: "A draw. Same time tomorrow?") }
+        if result.winner == nil {
+            closingLine = "A draw. Same time tomorrow?"
+        } else {
+            closingLine = bot.line(for: result.winner == playerColor ? .lose : .win) ?? closingLine
+        }
+        show(speech: closingLine)
         let pending = turn
         Task { [weak self] in
             // Let the last move be judged before the report opens.

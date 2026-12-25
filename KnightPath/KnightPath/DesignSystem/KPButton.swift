@@ -1,116 +1,116 @@
 import SwiftUI
 
-struct KPButton: View {
-    enum Style {
-        case primary
-        case secondary
+/// The chunky button from the mockups. The face sits on a darker edge and drops onto it when pressed.
+struct KPButtonStyle: ButtonStyle {
+    enum Look {
+        case primary, secondary, danger
     }
-    
-    let title: String
-    let style: Style
-    let action: () -> Void
-    let isEnabled: Bool
-    
-    @State private var isPressed = false
-    
-    init(
-        _ title: String,
-        style: Style = .primary,
-        isEnabled: Bool = true,
-        action: @escaping () -> Void
-    ) {
-        self.title = title
-        self.style = style
-        self.action = action
-        self.isEnabled = isEnabled
-    }
-    
-    var body: some View {
-        Button {
-            guard isEnabled else { return }
-            performAction()
-        } label: {
-            ZStack {
-                RoundedRectangle(cornerRadius: KPRadius.lg)
-                    .fill(bottomColor)
-                    .frame(height: 56)
-                
-                RoundedRectangle(cornerRadius: KPRadius.lg)
-                    .fill(topColor)
-                    .frame(height: 56)
-                    .offset(y: isPressed ? 0 : -4)
-                
-                Text(title)
-                    .font(KPFont.displaySmall())
-                    .foregroundColor(textColor)
-                    .offset(y: isPressed ? 0 : -4)
+
+    var look: Look = .primary
+    var height: CGFloat = 54
+    var fillsWidth = true
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let depth: CGFloat = look == .primary ? 6 : 3
+        let drop: CGFloat = configuration.isPressed ? depth - 1 : 0
+        let shape = RoundedRectangle(cornerRadius: KPRadius.button, style: .continuous)
+        configuration.label
+            .kpText(.button, ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, KPSpacing.md)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: height)
+            .background { face(shape) }
+            .offset(y: drop)
+            .padding(.bottom, depth)
+            .background { shape.fill(edge) }
+            .contentShape(Rectangle())
+            .animation(.spring(response: 0.18, dampingFraction: 0.7), value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, pressed in
+                if pressed { HapticsService.shared.tick() }
             }
-            .frame(height: 60)
-            .opacity(isEnabled ? 1.0 : 0.6)
-        }
-        .buttonStyle(PlainButtonStyle())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    if !isPressed && isEnabled {
-                        isPressed = true
-                        lightHaptic()
-                    }
+    }
+
+    @ViewBuilder
+    private func face(_ shape: RoundedRectangle) -> some View {
+        switch look {
+        case .primary where isEnabled:
+            shape.fill(KPColor.primaryFill)
+                .overlay(alignment: .top) {
+                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .clear], startPoint: .top, endPoint: .center),
+                                       lineWidth: 1.5)
                 }
-                .onEnded { _ in
-                    isPressed = false
-                }
-        )
-        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isPressed)
-    }
-    
-    private var topColor: Color {
-        switch style {
         case .primary:
-            return isEnabled ? KPColor.Brand.primary : KPColor.Brand.primary.opacity(0.5)
-        case .secondary:
-            return KPColor.Background.base
+            shape.fill(KPColor.Background.lavender).overlay { shape.strokeBorder(.white, lineWidth: 1.5) }
+        case .secondary, .danger:
+            shape.fill(.white).overlay { shape.strokeBorder(edge, lineWidth: 1.5) }
         }
     }
-    
-    private var bottomColor: Color {
-        KPColor.Brand.dark
-    }
-    
-    private var textColor: Color {
-        switch style {
-        case .primary:
-            return .white
-        case .secondary:
-            return KPColor.Brand.primary
+
+    private var ink: Color {
+        switch look {
+        case .primary: return isEnabled ? .white : KPColor.Brand.mist
+        case .secondary: return isEnabled ? KPColor.Brand.dark : KPColor.Brand.mist
+        case .danger: return KPColor.dangerText
         }
     }
-    
-    private func performAction() {
-        lightHaptic()
-        action()
-    }
-    
-    private func lightHaptic() {
-        let generator = UIImpactFeedbackGenerator(style: .light)
-        generator.impactOccurred()
+
+    private var edge: Color {
+        switch look {
+        case .primary: return isEnabled ? KPColor.Brand.dark : Color(hex: 0xDCD0F5)
+        case .secondary: return Color(hex: 0xD6CBF3)
+        case .danger: return Color(hex: 0xF3C6C6)
+        }
     }
 }
 
-#Preview("Button States") {
-    VStack(spacing: KPSpacing.lg) {
-        KPButton("Primary Button", style: .primary) {
-            print("Primary tapped")
-        }
-        
-        KPButton("Secondary Button", style: .secondary) {
-            print("Secondary tapped")
-        }
-        
-        KPButton("Disabled Button", isEnabled: false) {
-            print("Should not print")
-        }
+extension ButtonStyle where Self == KPButtonStyle {
+    static var kpPrimary: KPButtonStyle { KPButtonStyle() }
+    static var kpSecondary: KPButtonStyle { KPButtonStyle(look: .secondary, height: 46) }
+    static var kpDanger: KPButtonStyle { KPButtonStyle(look: .danger, height: 46) }
+}
+
+/// Shrinks a touch while pressed. For cards and path stops.
+struct KPPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.2, dampingFraction: 0.65), value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, pressed in
+                if pressed { HapticsService.shared.tick() }
+            }
     }
-    .padding()
-    .background(KPColor.Background.soft)
+}
+
+/// White round button: back, close, and the tools under the board.
+struct KPCircleIcon: View {
+    let systemName: String
+    var size: CGFloat = 44
+    var tint = KPColor.Brand.primary
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.system(size: size * 0.4, weight: .bold))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background {
+                Circle().fill(KPColor.softFill)
+                    .overlay { Circle().strokeBorder(KPColor.Card.border, lineWidth: 1) }
+                    .shadow(color: KPColor.Brand.deep.opacity(0.12), radius: 5, y: 3)
+            }
+    }
+}
+
+struct KPIconButton: View {
+    let systemName: String
+    let label: String
+    var size: CGFloat = 44
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { KPCircleIcon(systemName: systemName, size: size) }
+            .buttonStyle(KPPressStyle())
+            .accessibilityLabel(label)
+    }
 }

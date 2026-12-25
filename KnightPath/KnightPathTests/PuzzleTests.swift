@@ -1,6 +1,10 @@
 import KnightEngine
 import XCTest
+#if canImport(KnightPathLogic)
 @testable import KnightPathLogic
+#else
+@testable import KnightPath
+#endif
 
 final class PuzzleTests: XCTestCase {
     /// Read straight from the app's resources folder, so tests check the file that ships.

@@ -1,6 +1,10 @@
 import KnightEngine
 import XCTest
+#if canImport(KnightPathLogic)
 @testable import KnightPathLogic
+#else
+@testable import KnightPath
+#endif
 
 final class BotTests: XCTestCase {
     func testOpeningBookIsLegal() throws {

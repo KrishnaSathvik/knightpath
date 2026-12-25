@@ -2,16 +2,7 @@
   "images": [
     {
       "filename": "bot-sofia-defeated.png",
-      "idiom": "universal",
-      "scale": "1x"
-    },
-    {
-      "idiom": "universal",
-      "scale": "2x"
-    },
-    {
-      "idiom": "universal",
-      "scale": "3x"
+      "idiom": "universal"
     }
   ],
   "info": {

@@ -1,52 +1,35 @@
 import SwiftUI
 import UIKit
 
-/// Renders a named image asset when present; otherwise a clearly marked SF Symbol placeholder.
+/// Draws a picture from the asset catalog, or a plain symbol while the picture doesn't exist yet.
+/// Swap art by replacing the file behind the name; no code changes.
 struct AssetPlaceholder: View {
-    let assetName: String
-    let systemIcon: String
-    let size: CGFloat
-    
-    init(_ assetName: String, systemIcon: String, size: CGFloat = 48) {
-        self.assetName = assetName
-        self.systemIcon = systemIcon
-        self.size = size
-    }
-    
-    var body: some View {
-        if UIImage(named: assetName) != nil {
-            Image(assetName)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-                .accessibilityHidden(true)
-        } else {
-            ZStack {
-                RoundedRectangle(cornerRadius: max(6, size * 0.15))
-                    .fill(KPColor.Brand.primary.opacity(0.12))
-                    .frame(width: size, height: size)
-                
-                Image(systemName: systemIcon)
-                    .font(.system(size: size * 0.45))
-                    .foregroundColor(KPColor.Brand.primary)
-            }
-            .overlay(alignment: .bottom) {
-                if size >= 48 {
-                    Text(assetName)
-                        .font(.system(size: 8, design: .rounded))
-                        .foregroundColor(KPColor.Text.secondary)
-                        .lineLimit(1)
-                        .padding(.bottom, 2)
-                }
-            }
-            .accessibilityLabel(assetName)
-        }
-    }
-}
+    private let name: String
+    private let systemIcon: String
+    private let width: CGFloat?
+    private let height: CGFloat?
 
-#Preview {
-    HStack {
-        AssetPlaceholder("piece-w-knight", systemIcon: "star.fill", size: 64)
-        AssetPlaceholder("missing-asset", systemIcon: "questionmark", size: 64)
+    init(_ name: String, systemIcon: String, size: CGFloat) {
+        self.init(name, systemIcon: systemIcon, width: size, height: size)
+    }
+
+    init(_ name: String, systemIcon: String, width: CGFloat? = nil, height: CGFloat? = nil) {
+        self.name = name
+        self.systemIcon = systemIcon
+        self.width = width
+        self.height = height
+    }
+
+    var body: some View {
+        picture
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(width: width, height: height)
+            .accessibilityHidden(true)
+    }
+
+    private var picture: Image {
+        UIImage(named: name) == nil ? Image(systemName: systemIcon) : Image(name)
     }
 }

@@ -1,328 +1,263 @@
 import SwiftUI
 
+/// Victory, defeat or draw: stars, pay, the move to be proud of and the one to learn from.
 struct PostGameView: View {
+    let match: BotGameViewModel
     let result: GameResult
-    let playerColor: PieceColor
-    let botName: String?
-    let accuracy: Double
-    let stars: Int
-    let xpEarned: Int
-    let coinsEarned: Int
-    let hintsUsed: Int
-    var bestMoveLabel: String? = nil
-    var worstMoveLabel: String? = nil
-    var reviewMoves: [MoveReviewItem] = []
-    var bestPlyIndex: Int? = nil
-    var worstPlyIndex: Int? = nil
-    
-    let onDismiss: () -> Void
+    /// Nil in practice, which doesn't pay.
+    let payout: PlayerProgress.Payout?
     let onRematch: () -> Void
-    
-    @State private var showStars = false
-    @State private var showXP = false
-    @State private var showCoins = false
-    @State private var currentXP = 0
-    @State private var currentCoins = 0
-    @State private var showReview = false
-    @State private var reviewHighlight: Int? = nil
-    
+
+    @Environment(PlayerStore.self) private var player
+    @Environment(AppRouter.self) private var router
+    @State private var showsReview = false
+
+    private var won: Bool { result.winner == match.playerColor }
+    private var isDraw: Bool { result.winner == nil }
+
     var body: some View {
         ZStack {
-            Color.black.opacity(0.8)
-                .ignoresSafeArea()
-            
-            KPCard(background: .white) {
-                VStack(spacing: KPSpacing.xl) {
-                    resultBanner
-                    
-                    if showStars && stars > 0 {
-                        starsView
-                            .transition(.scale.combined(with: .opacity))
+            KPBackdrop()
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: KPSpacing.sm) {
+                        KPHeader()
+                        VStack(spacing: -16) {
+                            BigWord(word: won ? "VICTORY" : isDraw ? "DRAW" : "DEFEAT", isGold: won).zIndex(0)
+                            opponent.zIndex(1)
+                        }
+                        if won { StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 70) }
+                        payRow
+                        extras
+                        highlights
                     }
-                    
-                    if showXP {
-                        rewardRow(
-                            icon: "star.circle.fill",
-                            color: KPColor.Brand.primary,
-                            label: "XP",
-                            value: currentXP
-                        )
-                        .transition(.move(edge: .leading).combined(with: .opacity))
+                    .padding(.top, 2)
+                    .padding(.bottom, KPSpacing.sm)
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+                buttons
+            }
+            if won { ConfettiView().ignoresSafeArea() }
+        }
+        .fullScreenCover(isPresented: $showsReview) { GameReviewView(match: match) }
+    }
+
+    private var practiceStars: Int { RewardCalculator.stars(accuracy: match.accuracy, hintsUsed: match.hints.used) }
+
+    private var opponent: some View {
+        HStack(alignment: .center, spacing: 10) {
+            AssetPlaceholder("bot-\(match.bot.id)-\(won ? "defeated" : isDraw ? "neutral" : "taunt")", systemIcon: "person.fill",
+                             width: 190, height: 128)
+            KPBubble(text: match.closingLine, role: .label).padding(.top, 20)
+        }
+        .padding(.horizontal, KPSpacing.md)
+    }
+
+    // MARK: - Pay
+
+    private var payRow: some View {
+        HStack(spacing: 0) {
+            if let payout {
+                pay(payout.rewards.xp, "XP", KPColor.Brand.dark) { XPBadge(size: 42) }
+                divider
+                pay(payout.rewards.coins, "coins", KPColor.Accent.goldText) { CoinView(size: 36) }
+                divider
+            }
+            AccuracyRing(value: match.accuracy).frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, KPSpacing.md)
+    }
+
+    private var divider: some View { Rectangle().fill(KPColor.Card.border).frame(width: 1, height: 38) }
+
+    private func pay(_ amount: Int, _ unit: String, _ color: Color, @ViewBuilder icon: () -> some View) -> some View {
+        HStack(spacing: 7) {
+            icon()
+            VStack(spacing: -3) {
+                CountUpText(value: amount).kpText(.heading, color)
+                Text(unit).kpText(.caption, color).fontWeight(.bold)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(amount) \(unit) earned")
+    }
+
+    @ViewBuilder
+    private var extras: some View {
+        if let payout { PayoutExtras(payout: payout).padding(.horizontal, KPSpacing.md) }
+        if !won {
+            Text(isDraw ? drawText : "Every game teaches something. Have a look below.")
+                .kpText(.label, KPColor.Text.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, KPSpacing.lg)
+        }
+    }
+
+    private var drawText: String {
+        if case .draw(let reason) = result { return reason.explanation + "." }
+        return ""
+    }
+
+    // MARK: - Highlights
+
+    @ViewBuilder
+    private var highlights: some View {
+        let best = GameHighlights.best(match.reviews), worst = GameHighlights.biggestMistake(match.reviews)
+        if best != nil || worst != nil {
+            HStack(alignment: .top, spacing: 10) {
+                if let best {
+                    HighlightCard(title: "Best Move: \(best.notation)", text: best.wasCheckmate ? "Checkmate!" : "The strongest move there was",
+                                  review: best, isGood: true, isFlipped: match.playerColor == .black)
+                }
+                if let worst {
+                    HighlightCard(title: "Biggest Mistake: move \(worst.moveNumber)", text: "\(worst.bestNotation) was stronger",
+                                  review: worst, isGood: false, isFlipped: match.playerColor == .black)
+                }
+            }
+            .padding(.horizontal, KPSpacing.md)
+            .onTapGesture { showsReview = true }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Opens the full review")
+        }
+    }
+
+    // MARK: - Buttons
+
+    private var buttons: some View {
+        HStack(alignment: .bottom, spacing: 4) {
+            VStack(spacing: KPSpacing.xs) {
+                Button(primaryTitle, action: primary).buttonStyle(.kpPrimary)
+                HStack(spacing: KPSpacing.xs) {
+                    if won, match.mode == .path {
+                        small("Rematch", "arrow.triangle.2.circlepath", onRematch)
+                    } else {
+                        small("Review", "magnifyingglass") { showsReview = true }
                     }
-                    
-                    if showCoins {
-                        rewardRow(
-                            icon: "bitcoinsign.circle.fill",
-                            color: KPColor.Accent.gold,
-                            label: "Coins",
-                            value: currentCoins
-                        )
-                        .transition(.move(edge: .leading).combined(with: .opacity))
+                    small("Home", "house.fill") {
+                        router.route = nil
+                        router.open(.home)
                     }
-                    
-                    accuracySection
-                    moveHighlights
-                    actionButtons
-                }
-                .padding(KPSpacing.xl)
-            }
-            .padding(KPSpacing.xl)
-        }
-        .onAppear {
-            animateRewards()
-        }
-        .sheet(isPresented: $showReview) {
-            GameReviewView(
-                moves: reviewMoves,
-                highlightPly: reviewHighlight,
-                onClose: { showReview = false }
-            )
-        }
-    }
-    
-    private var moveHighlights: some View {
-        VStack(spacing: KPSpacing.sm) {
-            if let bestMoveLabel {
-                Button {
-                    reviewHighlight = bestPlyIndex
-                    showReview = true
-                } label: {
-                    highlightRow(title: "Best move", value: bestMoveLabel, color: KPColor.success)
-                }
-                .buttonStyle(.plain)
-            }
-            
-            if let worstMoveLabel {
-                Button {
-                    reviewHighlight = worstPlyIndex
-                    showReview = true
-                } label: {
-                    highlightRow(title: "Worst blunder", value: worstMoveLabel, color: KPColor.danger)
-                }
-                .buttonStyle(.plain)
-            }
-            
-            if !reviewMoves.isEmpty && bestMoveLabel == nil && worstMoveLabel == nil {
-                Button {
-                    reviewHighlight = nil
-                    showReview = true
-                } label: {
-                    Text("Review game")
-                        .font(KPFont.body())
-                        .foregroundColor(KPColor.Brand.primary)
-                        .frame(minHeight: 44)
                 }
             }
+            if won {
+                AssetPlaceholder("hero-celebrate", systemIcon: "figure.wave", height: 118).padding(.trailing, -10)
+            }
         }
+        .padding(.horizontal, KPSpacing.md)
+        .padding(.vertical, KPSpacing.xs)
+        .background(.white)
     }
-    
-    private func highlightRow(title: String, value: String, color: Color) -> some View {
-        HStack {
-            Text(title)
-                .font(KPFont.body())
-                .foregroundColor(KPColor.Text.secondary)
-            Spacer()
-            Text(value)
-                .font(KPFont.bodyLarge())
-                .fontWeight(.semibold)
-                .foregroundColor(color)
-            Image(systemName: "chevron.right")
-                .foregroundColor(KPColor.Text.secondary)
-        }
-        .padding(KPSpacing.sm)
-        .frame(minHeight: 44)
-        .background(
-            RoundedRectangle(cornerRadius: KPRadius.sm)
-                .fill(KPColor.Background.soft)
-        )
+
+    private var nextIsBot: Bool { player.currentNode?.botID != nil }
+
+    private var primaryTitle: String {
+        guard won, match.mode == .path else { return "Rematch" }
+        return nextIsBot ? "Next Opponent" : "Continue Path"
     }
-    
-    private var resultBanner: some View {
-        VStack(spacing: KPSpacing.sm) {
-            Text(resultTitle)
-                .font(KPFont.displayLarge())
-                .foregroundColor(resultColor)
-            
-            if let botName = botName {
-                Text("vs \(botName)")
-                    .font(KPFont.body())
-                    .foregroundColor(KPColor.Text.secondary)
-            }
-        }
+
+    private func primary() {
+        if won, match.mode == .path { router.continuePath(to: player.currentNode) } else { onRematch() }
     }
-    
-    private var starsView: some View {
-        HStack(spacing: KPSpacing.sm) {
-            ForEach(0..<3, id: \.self) { index in
-                Image(systemName: index < stars ? "star.fill" : "star")
-                    .font(.system(size: 32))
-                    .foregroundColor(index < stars ? KPColor.Accent.gold : KPColor.Card.border)
+
+    private func small(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: icon).font(.system(size: 15, weight: .bold))
+                Text(title).font(.system(size: 16, weight: .bold, design: .rounded))
             }
         }
-    }
-    
-    private func rewardRow(icon: String, color: Color, label: String, value: Int) -> some View {
-        HStack {
-            Image(systemName: icon)
-                .font(.system(size: 24))
-                .foregroundColor(color)
-            
-            Text(label)
-                .font(KPFont.bodyLarge())
-                .foregroundColor(KPColor.Text.primary)
-            
-            Spacer()
-            
-            Text("+\(value)")
-                .font(KPFont.displayMedium())
-                .fontWeight(.bold)
-                .foregroundColor(color)
-                .contentTransition(.numericText())
-        }
-    }
-    
-    private var accuracySection: some View {
-        VStack(spacing: KPSpacing.sm) {
-            Text("Accuracy")
-                .font(KPFont.bodyLarge())
-                .foregroundColor(KPColor.Text.secondary)
-            
-            ZStack {
-                Circle()
-                    .stroke(KPColor.Card.border, lineWidth: 8)
-                    .frame(width: 100, height: 100)
-                
-                Circle()
-                    .trim(from: 0, to: accuracy)
-                    .stroke(accuracyColor, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                    .frame(width: 100, height: 100)
-                    .rotationEffect(.degrees(-90))
-                
-                Text("\(Int(accuracy * 100))%")
-                    .font(KPFont.displayMedium())
-                    .fontWeight(.bold)
-                    .foregroundColor(KPColor.Text.primary)
-            }
-            
-            if hintsUsed > 0 {
-                Text("Hints used: \(hintsUsed)")
-                    .font(KPFont.caption())
-                    .foregroundColor(KPColor.Text.secondary)
-            }
-        }
-    }
-    
-    private var actionButtons: some View {
-        VStack(spacing: KPSpacing.md) {
-            if botName != nil {
-                KPButton("Rematch", style: .primary) {
-                    onRematch()
-                }
-            }
-            
-            KPButton(botName != nil ? "Continue" : "Close", style: .secondary) {
-                onDismiss()
-            }
-        }
-    }
-    
-    private var resultTitle: String {
-        switch result {
-        case .checkmate(let winner):
-            return winner == playerColor ? "Victory!" : "Defeat"
-        case .stalemate:
-            return "Stalemate"
-        case .draw:
-            return "Draw"
-        case .resignation(let winner):
-            return winner == playerColor ? "Victory!" : "Defeat"
-        }
-    }
-    
-    private var resultColor: Color {
-        switch result {
-        case .checkmate(let winner), .resignation(let winner):
-            return winner == playerColor ? KPColor.success : KPColor.danger
-        default:
-            return KPColor.Text.primary
-        }
-    }
-    
-    private var accuracyColor: Color {
-        if accuracy >= 0.85 {
-            return KPColor.success
-        } else if accuracy >= 0.70 {
-            return KPColor.Accent.gold
-        } else {
-            return KPColor.danger
-        }
-    }
-    
-    private func animateRewards() {
-        Task {
-            HapticsService.shared.checkmate()
-            
-            try? await Task.sleep(for: .seconds(0.5))
-            
-            if stars > 0 {
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
-                    showStars = true
-                }
-                
-                for i in 0..<stars {
-                    try? await Task.sleep(for: .seconds(0.3))
-                    HapticsService.shared.rigid()
-                }
-            }
-            
-            try? await Task.sleep(for: .seconds(0.3))
-            
-            withAnimation {
-                showXP = true
-            }
-            
-            if xpEarned > 0 {
-                let steps = 20
-                let increment = xpEarned / steps
-                for _ in 0..<steps {
-                    try? await Task.sleep(for: .seconds(0.02))
-                    currentXP = min(currentXP + increment, xpEarned)
-                    HapticsService.shared.tick()
-                }
-                currentXP = xpEarned
-            }
-            
-            try? await Task.sleep(for: .seconds(0.2))
-            
-            withAnimation {
-                showCoins = true
-            }
-            
-            if coinsEarned > 0 {
-                let steps = 20
-                let increment = coinsEarned / steps
-                for _ in 0..<steps {
-                    try? await Task.sleep(for: .seconds(0.02))
-                    currentCoins = min(currentCoins + increment, coinsEarned)
-                    HapticsService.shared.tick()
-                }
-                currentCoins = coinsEarned
-            }
-        }
+        .buttonStyle(.kpSecondary)
     }
 }
 
-#Preview {
-    PostGameView(
-        result: .checkmate(winner: .white),
-        playerColor: .white,
-        botName: "Rookie Ryan",
-        accuracy: 0.87,
-        stars: 3,
-        xpEarned: 175,
-        coinsEarned: 85,
-        hintsUsed: 0,
-        onDismiss: {},
-        onRematch: {}
-    )
+/// Level-ups, badges and streak news, one line each.
+struct PayoutExtras: View {
+    let payout: PlayerProgress.Payout
+
+    var body: some View {
+        VStack(spacing: 6) {
+            if let level = payout.newLevel {
+                line("Level \(level)! You're now \(article(LevelCurve.title(for: level))).") { XPBadge(size: 26) }
+            }
+            if payout.isPerfectDay { line("Perfect Day! All five on the first try.") { AssetPlaceholder("icon-trophy", systemIcon: "trophy.fill", size: 26) } }
+            if let bonus = payout.streakBonus { line("Streak milestone: +\(bonus) coins") { FlameView(size: 26) } }
+            ForEach(payout.newBadges, id: \.self) { badge in
+                line("New badge: \(badge.title)") { AssetPlaceholder("badge-\(badge.rawValue)", systemIcon: "rosette", size: 28) }
+            }
+        }
+    }
+
+    private func article(_ title: String) -> String { ("AEIOU".contains(title.prefix(1)) ? "an " : "a ") + title }
+
+    private func line(_ text: String, @ViewBuilder icon: () -> some View) -> some View {
+        HStack(spacing: 10) {
+            icon()
+            Text(text).kpText(.label)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .kpCard(KPColor.Background.gold, border: KPColor.Card.goldBorder, radius: 12, lineWidth: 1)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct AccuracyRing: View {
+    let value: Double
+    var size: CGFloat = 56
+    @State private var shown = 0.0
+
+    var body: some View {
+        let color = value >= 0.7 ? KPColor.success : value >= 0.5 ? KPColor.Accent.gold : KPColor.danger
+        let ink = value >= 0.7 ? KPColor.successText : value >= 0.5 ? KPColor.Accent.goldText : KPColor.dangerText
+        ZStack {
+            Circle().stroke(KPColor.Card.border, lineWidth: 5)
+            Circle().trim(from: 0, to: shown).stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
+            VStack(spacing: -2) {
+                Text("\(Int((value * 100).rounded()))%").font(.system(size: size * 0.29, weight: .heavy, design: .rounded))
+                Text("Accuracy").font(.system(size: size * 0.16, weight: .bold, design: .rounded))
+            }
+            .foregroundStyle(ink)
+        }
+        .frame(width: size, height: size)
+        .onAppear { withAnimation(.easeOut(duration: 1).delay(0.4)) { shown = value } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Accuracy \(Int((value * 100).rounded())) percent")
+    }
+}
+
+private struct HighlightCard: View {
+    let title: String
+    let text: String
+    let review: MoveReview
+    let isGood: Bool
+    let isFlipped: Bool
+    @Environment(PlayerStore.self) private var player
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .top, spacing: 7) {
+                Image(systemName: isGood ? "star.fill" : "xmark")
+                    .font(.system(size: 12, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(isGood ? KPColor.success : KPColor.danger))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).kpText(.caption, isGood ? KPColor.successText : KPColor.dangerText).fontWeight(.bold)
+                    Text(text).kpText(.tiny).fontWeight(.medium)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            MiniBoard(fen: review.fenBefore, arrow: review.uci, arrowColor: isGood ? KPColor.success : KPColor.danger,
+                      theme: player.progress.boardTheme, isFlipped: isFlipped)
+                .frame(maxWidth: 170)
+        }
+        .padding(9)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .kpCard(KPColor.softFill, radius: 13)
+    }
 }

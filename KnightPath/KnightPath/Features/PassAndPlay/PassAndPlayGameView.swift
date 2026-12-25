@@ -1,290 +1,166 @@
 import SwiftUI
-import SwiftData
 
+/// Two people, one phone.
 struct PassAndPlayGameView: View {
-    let player1Name: String
-    let player2Name: String
-    let flipBoard: Bool
-    let timerSeconds: Int?
-    
-    @Environment(\.modelContext) private var modelContext
-    @Query private var profiles: [PlayerProfile]
-    @Environment(\.dismiss) private var dismiss
-    
-    @State private var viewModel = GameViewModel()
-    @State private var showPassInterstitial = false
-    @State private var rotationAngle: Double = 0
-    @State private var whiteRemaining: Int = 0
-    @State private var blackRemaining: Int = 0
-    @State private var ticker: Timer?
-    @State private var rewardsGranted = false
-    
-    var body: some View {
-        ZStack {
-            KPColor.Background.base.ignoresSafeArea()
-            
-            VStack(spacing: KPSpacing.lg) {
-                playerHUD(
-                    name: player2Name,
-                    color: .black,
-                    seconds: blackRemaining,
-                    mirrored: !flipBoard
-                )
-                
-                BoardView(viewModel: viewModel)
-                    .padding(.horizontal, KPSpacing.md)
-                    .rotationEffect(.degrees(flipBoard ? rotationAngle : 0))
-                    .animation(.easeInOut(duration: 0.4), value: rotationAngle)
-                
-                playerHUD(
-                    name: player1Name,
-                    color: .white,
-                    seconds: whiteRemaining,
-                    mirrored: false
-                )
-                
-                actionButtons
-            }
-            .padding(.vertical, KPSpacing.lg)
-            .opacity(showPassInterstitial ? 0 : 1)
-            
-            if showPassInterstitial {
-                passInterstitial
-            }
-            
-            if case .over(let result) = viewModel.phase {
-                gameOverOverlay(result: result)
-            }
-        }
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { dismiss() } label: {
-                    HStack(spacing: KPSpacing.xs) {
-                        Image(systemName: "chevron.left")
-                        Text("Back")
-                    }
-                    .foregroundColor(KPColor.Brand.primary)
-                }
-            }
-        }
-        .onAppear { startClocksIfNeeded() }
-        .onDisappear { ticker?.invalidate() }
-        .onChange(of: viewModel.gameState.moveHistory.count) { oldCount, newCount in
-            guard newCount > oldCount, case .playing = viewModel.phase else { return }
-            if flipBoard {
-                showPassInterstitial = true
-            }
-        }
-        .onChange(of: viewModel.phase) { _, phase in
-            if case .over = phase {
-                ticker?.invalidate()
-                grantParticipationRewards()
-            }
-        }
-    }
-    
-    private func playerHUD(name: String, color: PieceColor, seconds: Int, mirrored: Bool) -> some View {
-        let isCurrent = viewModel.gameState.currentPlayer == color
-        
-        return HStack {
-            VStack(alignment: .leading, spacing: KPSpacing.xxs) {
-                Text(name)
-                    .font(KPFont.bodyLarge())
-                    .fontWeight(isCurrent ? .bold : .regular)
-                    .foregroundColor(KPColor.Text.primary)
-                
-                Text(color == .white ? "White" : "Black")
-                    .font(KPFont.captionLarge())
-                    .foregroundColor(isCurrent ? KPColor.Brand.primary : KPColor.Text.secondary)
-            }
-            
-            Spacer()
-            
-            if timerSeconds != nil {
-                Text(formatClock(seconds))
-                    .font(KPFont.displaySmall())
-                    .monospacedDigit()
-                    .foregroundColor(seconds <= 30 ? KPColor.danger : KPColor.Text.primary)
-                    .padding(.horizontal, KPSpacing.sm)
-                    .padding(.vertical, KPSpacing.xxs)
-                    .background(
-                        RoundedRectangle(cornerRadius: KPRadius.sm)
-                            .fill(isCurrent ? KPColor.Brand.primary.opacity(0.15) : KPColor.Background.soft)
-                    )
-                    .accessibilityLabel("\(name) clock \(formatClock(seconds))")
-            }
-        }
-        .padding(.horizontal, KPSpacing.lg)
-        .opacity(isCurrent ? 1.0 : 0.6)
-        .rotationEffect(.degrees(mirrored ? 180 : 0))
-    }
-    
-    private var actionButtons: some View {
-        HStack(spacing: KPSpacing.md) {
-            Button {
-                viewModel.reset()
-                rewardsGranted = false
-                startClocksIfNeeded()
-                rotationAngle = 0
-            } label: {
-                Image(systemName: "arrow.counterclockwise")
-                    .font(.system(size: 20))
-                    .foregroundColor(KPColor.Text.primary)
-                    .frame(width: 44, height: 44)
-                    .background(
-                        Circle()
-                            .fill(KPColor.Background.base)
-                            .shadow(color: KPColor.Card.border, radius: 2)
-                    )
-            }
-            .accessibilityLabel("Reset game")
-            
-            Spacer()
-        }
-        .padding(.horizontal, KPSpacing.lg)
-    }
-    
-    private var passInterstitial: some View {
-        ZStack {
-            KPColor.Brand.primary.opacity(0.95)
-                .ignoresSafeArea()
-            
-            VStack(spacing: KPSpacing.xl) {
-                Image(systemName: "arrow.turn.down.right")
-                    .font(.system(size: 60))
-                    .foregroundColor(.white)
-                
-                Text("Pass to \(viewModel.gameState.currentPlayer == .white ? player1Name : player2Name)")
-                    .font(KPFont.displayLarge())
-                    .foregroundColor(.white)
-                    .multilineTextAlignment(.center)
-                
-                Text("Tap when ready")
-                    .font(KPFont.body())
-                    .foregroundColor(.white.opacity(0.8))
-            }
-            .padding()
-        }
-        .onTapGesture {
-            withAnimation {
-                rotationAngle += 180
-                showPassInterstitial = false
-            }
-        }
-        .accessibilityLabel("Pass the device. Tap when ready.")
-        .accessibilityAddTraits(.isButton)
-    }
-    
-    private func gameOverOverlay(result: GameResult) -> some View {
-        ZStack {
-            Color.black.opacity(0.7).ignoresSafeArea()
-            
-            KPCard(background: .white) {
-                VStack(spacing: KPSpacing.lg) {
-                    Text(resultTitle(result))
-                        .font(KPFont.displayLarge())
-                        .foregroundColor(KPColor.Text.primary)
-                    
-                    Text("Both players earned +15 XP and +5 coins")
-                        .font(KPFont.body())
-                        .foregroundColor(KPColor.Text.secondary)
-                        .multilineTextAlignment(.center)
-                    
-                    KPButton("New Game", style: .primary) {
-                        viewModel.reset()
-                        rewardsGranted = false
-                        rotationAngle = 0
-                        startClocksIfNeeded()
-                    }
-                    
-                    KPButton("Back to Menu", style: .secondary) {
-                        dismiss()
-                    }
-                }
-                .padding(KPSpacing.xl)
-            }
-            .padding(KPSpacing.xl)
-        }
-    }
-    
-    private func startClocksIfNeeded() {
-        ticker?.invalidate()
-        guard let timerSeconds else {
-            whiteRemaining = 0
-            blackRemaining = 0
-            return
-        }
-        whiteRemaining = timerSeconds
-        blackRemaining = timerSeconds
-        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-            tickClock()
-        }
-    }
-    
-    private func tickClock() {
-        guard case .playing = viewModel.phase, timerSeconds != nil else { return }
-        
-        if viewModel.gameState.currentPlayer == .white {
-            whiteRemaining = max(0, whiteRemaining - 1)
-            if whiteRemaining == 0 {
-                ticker?.invalidate()
-                viewModel.resign()
-            }
-        } else {
-            blackRemaining = max(0, blackRemaining - 1)
-            if blackRemaining == 0 {
-                ticker?.invalidate()
-                viewModel.resign()
-            }
-        }
-        
-        if whiteRemaining <= 10 || blackRemaining <= 10 {
-            HapticsService.shared.tick()
-        }
-    }
-    
-    private func grantParticipationRewards() {
-        guard !rewardsGranted else { return }
-        rewardsGranted = true
-        
-        let rewards = RewardCalculator.calculateRewards(
-            gameType: .passAndPlay,
-            result: .draw,
-            accuracy: 0,
-            hintsUsed: 0,
-            playerColor: .white
-        )
-        
-        // Participation for both players — single local profile gets 2× in couch play
-        if let profile = profiles.first {
-            profile.addXP(rewards.xp * 2)
-            profile.addCoins(rewards.coins * 2)
-            try? modelContext.save()
-        }
-    }
-    
-    private func formatClock(_ seconds: Int) -> String {
-        let m = seconds / 60
-        let s = seconds % 60
-        return String(format: "%d:%02d", m, s)
-    }
-    
-    private func resultTitle(_ result: GameResult) -> String {
-        switch result {
-        case .checkmate(let winner), .resignation(let winner):
-            return "\(winner == .white ? player1Name : player2Name) Wins!"
-        case .stalemate:
-            return "Stalemate"
-        case .draw:
-            return "Draw"
-        }
-    }
-}
+    let setup: PassAndPlaySetup
+    @State private var game = GameViewModel()
+    @State private var clock: GameClock
+    @State private var isFlipped = false
+    @State private var showsMoves = false
+    @State private var showsMenu = false
+    @State private var result: GameResult?
+    @State private var payout: PlayerProgress.Payout?
+    @Environment(PlayerStore.self) private var player
+    @Environment(AppRouter.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-#Preview {
-    NavigationStack {
-        PassAndPlayGameView(player1Name: "Alice", player2Name: "Bob", flipBoard: true, timerSeconds: 300)
+    init(setup: PassAndPlaySetup) {
+        self.setup = setup
+        _clock = State(initialValue: GameClock(limit: setup.minutes.map { TimeInterval($0 * 60) }))
     }
-    .modelContainer(for: PlayerProfile.self, inMemory: true)
+
+    var body: some View {
+        let top: PieceColor = isFlipped ? .white : .black
+        ZStack {
+            KPBackdrop()
+            VStack(spacing: KPSpacing.sm) {
+                playerRow(top)
+                Spacer(minLength: 0)
+                BoardView(game: game, isFlipped: isFlipped, theme: player.progress.boardTheme)
+                    .overlay { PromotionPicker(game: game) }
+                    .padding(.leading, 6)
+                    .padding(.trailing, 10)
+                    .frame(maxWidth: 620)
+                Spacer(minLength: 0)
+                playerRow(top.opposite)
+                HStack(alignment: .top, spacing: 0) {
+                    GameToolButton(icon: "arrow.uturn.backward", label: "Undo") { undo() }
+                    GameToolButton(icon: "arrow.triangle.2.circlepath", label: "Flip Board") { turnBoard(to: !isFlipped) }
+                    GameToolButton(icon: "list.bullet", label: "Move List") { showsMoves = true }
+                    GameToolButton(icon: "line.3.horizontal", label: "Menu") { showsMenu = true }
+                }
+                .padding(.horizontal, KPSpacing.xs)
+            }
+            .padding(.vertical, KPSpacing.xs)
+            if let result { resultCard(result) }
+        }
+        .onAppear(perform: connect)
+        .onDisappear { clock.pause() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, result == nil { clock.start(game.currentPlayer) } else if phase != .active { clock.pause() }
+        }
+        .sheet(isPresented: $showsMoves) { MoveListSheet(history: game.gameState.history) }
+        .confirmationDialog("\(name(game.currentPlayer)) to move", isPresented: $showsMenu, titleVisibility: .visible) {
+            Button("Agree to a draw") { game.apply(.agreeDraw) }
+            Button("\(name(game.currentPlayer)) resigns", role: .destructive) { game.apply(.resign(game.currentPlayer)) }
+            Button("Leave match", role: .destructive) { router.route = nil }
+            Button("Keep playing", role: .cancel) {}
+        }
+    }
+
+    private func name(_ side: PieceColor) -> String { side == .white ? setup.white : setup.black }
+
+    private func playerRow(_ side: PieceColor) -> some View {
+        let isTurn = game.currentPlayer == side && result == nil
+        return HStack(spacing: KPSpacing.sm) {
+            Circle()
+                .fill(side == .white ? AnyShapeStyle(KPColor.primaryFill) : AnyShapeStyle(KPColor.goldFill))
+                .frame(width: 50, height: 50)
+                .overlay { PieceImage(side: side, kind: .king).padding(4) }
+                .overlay { Circle().strokeBorder(isTurn ? KPColor.Brand.primary : .white, lineWidth: 3).padding(-4) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name(side)).kpText(.body).fontWeight(.bold).lineLimit(1)
+                CapturedRow(kinds: game.captures(by: side), side: side.opposite, lead: game.materialLead * (side == .white ? 1 : -1))
+            }
+            Spacer(minLength: 0)
+            if setup.minutes != nil { ClockPill(clock: clock, side: side) }
+        }
+        .padding(.horizontal, KPSpacing.md)
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: - Play
+
+    private func connect() {
+        game.onMove = { move in
+            clock.start(move.color.opposite)
+            guard setup.flipsEachTurn else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(420))
+                if result == nil { turnBoard(to: game.currentPlayer == .black) }
+            }
+        }
+        game.onEnd = { ending in
+            clock.pause()
+            payout = player.update { $0.finishPassAndPlay() }
+            Task {
+                try? await Task.sleep(for: .milliseconds(700))
+                SoundService.shared.victory()
+                withAnimation(.spring) { result = ending }
+            }
+        }
+        clock.onFlag = { game.apply(.flagFell($0)) }
+        clock.start(game.currentPlayer)
+    }
+
+    private func turnBoard(to flipped: Bool) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { isFlipped = flipped }
+    }
+
+    private func undo() {
+        guard game.canUndo, result == nil else { return }
+        game.apply(.undo)
+        clock.start(game.currentPlayer)
+        if setup.flipsEachTurn { turnBoard(to: game.currentPlayer == .black) }
+    }
+
+    private func again() {
+        withAnimation { result = nil }
+        payout = nil
+        game.apply(.reset())
+        clock.reset()
+        clock.start(.white)
+        turnBoard(to: false)
+    }
+
+    // MARK: - Result
+
+    private func resultCard(_ result: GameResult) -> some View {
+        ZStack {
+            Color(hex: 0x1B1440).opacity(0.55).ignoresSafeArea()
+            VStack(spacing: KPSpacing.sm) {
+                AssetPlaceholder("icon-trophy", systemIcon: "trophy.fill", height: 96)
+                Text(result.winner.map { "\(name($0)) wins!" } ?? "It's a draw").kpText(.title).multilineTextAlignment(.center)
+                Text(reason(result)).kpText(.label, KPColor.Text.secondary).multilineTextAlignment(.center)
+                if let payout {
+                    HStack(spacing: KPSpacing.lg) {
+                        HStack(spacing: 6) { XPBadge(size: 30); Text("+\(payout.rewards.xp)").kpText(.heading, KPColor.Brand.dark) }
+                        HStack(spacing: 6) { CoinView(size: 28); Text("+\(payout.rewards.coins)").kpText(.heading, KPColor.Accent.goldText) }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(payout.rewards.xp) XP and \(payout.rewards.coins) coins earned")
+                    PayoutExtras(payout: payout)
+                }
+                Button("Play again", action: again).buttonStyle(.kpPrimary)
+                Button("Done") { router.route = nil }.buttonStyle(.kpSecondary)
+            }
+            .padding(KPSpacing.lg)
+            .kpCard(KPColor.softFill, radius: KPRadius.sheet)
+            .padding(KPSpacing.lg)
+            .frame(maxWidth: 380)
+            if result.winner != nil { ConfettiView().ignoresSafeArea() }
+        }
+        .transition(.opacity)
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private func reason(_ result: GameResult) -> String {
+        switch result {
+        case .checkmate: return "Checkmate in \((game.gameState.history.count + 1) / 2) moves"
+        case .resignation(let winner): return "\(name(winner.opposite)) resigned"
+        case .timeout(let winner): return "\(name(winner.opposite)) ran out of time"
+        case .draw(let reason): return reason.explanation
+        }
+    }
 }

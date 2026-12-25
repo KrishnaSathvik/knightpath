@@ -1,120 +1,233 @@
 import SwiftUI
 
+struct PassAndPlaySetup: Equatable {
+    var white = "Player One"
+    var black = "Player Two"
+    /// Minutes per side; nil means no clock.
+    var minutes: Int? = 10
+    var flipsEachTurn = true
+}
+
 struct PassAndPlaySetupView: View {
-    @State private var player1Name = "White"
-    @State private var player2Name = "Black"
-    @State private var selectedTimerIndex = 0
-    @State private var flipBoard = true
-    @State private var showGame = false
-    
-    private let timerOptions = ["None", "5 min", "10 min"]
-    
-    private var timerSeconds: Int? {
-        switch selectedTimerIndex {
-        case 1: return 5 * 60
-        case 2: return 10 * 60
-        default: return nil
-        }
-    }
-    
+    @Environment(AppRouter.self) private var router
+    @State private var setup = PassAndPlaySetup()
+    @FocusState private var editing: PieceColor?
+
     var body: some View {
         ScrollView {
-            VStack(spacing: KPSpacing.xl) {
-                VStack(alignment: .leading, spacing: KPSpacing.md) {
-                    Text("Player Names")
-                        .font(KPFont.bodyLarge())
-                        .fontWeight(.semibold)
-                        .foregroundColor(KPColor.Text.primary)
-                    
-                    KPCard(background: .white) {
-                        VStack(spacing: KPSpacing.sm) {
-                            HStack {
-                                Circle()
-                                    .fill(Color.white)
-                                    .frame(width: 24, height: 24)
-                                    .overlay(Circle().stroke(Color.black, lineWidth: 2))
-                                
-                                TextField("White", text: $player1Name)
-                                    .font(KPFont.body())
-                                    .textFieldStyle(.plain)
-                            }
-                            .frame(minHeight: 44)
-                            
-                            Divider()
-                            
-                            HStack {
-                                Circle()
-                                    .fill(Color.black)
-                                    .frame(width: 24, height: 24)
-                                
-                                TextField("Black", text: $player2Name)
-                                    .font(KPFont.body())
-                                    .textFieldStyle(.plain)
-                            }
-                            .frame(minHeight: 44)
-                        }
+            VStack(spacing: KPSpacing.sm) {
+                PageTitle(title: "Pass & Play", subtitle: "Challenge a friend on the same device.") { router.homePage = .main }
+                playerCard(.white, $setup.white)
+                versus
+                playerCard(.black, $setup.black)
+                timer
+                flip
+                pay
+                Button { editing = nil; router.route = .passAndPlay(cleaned) } label: {
+                    HStack(spacing: 22) {
+                        rays
+                        Text("Start Match")
+                        rays.scaleEffect(x: -1)
                     }
                 }
-                
-                VStack(alignment: .leading, spacing: KPSpacing.md) {
-                    Text("Timer")
-                        .font(KPFont.bodyLarge())
-                        .fontWeight(.semibold)
-                        .foregroundColor(KPColor.Text.primary)
-                    
-                    KPChip(options: timerOptions, selectedIndex: $selectedTimerIndex)
-                }
-                
-                VStack(alignment: .leading, spacing: KPSpacing.md) {
-                    Text("Board Flip")
-                        .font(KPFont.bodyLarge())
-                        .fontWeight(.semibold)
-                        .foregroundColor(KPColor.Text.primary)
-                    
-                    KPCard(background: .white) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: KPSpacing.xxs) {
-                                Text("Flip board after each move")
-                                    .font(KPFont.body())
-                                    .foregroundColor(KPColor.Text.primary)
-                                
-                                Text(flipBoard ? "Privacy interstitial between turns" : "Top HUD mirrors upside down")
-                                    .font(KPFont.captionLarge())
-                                    .foregroundColor(KPColor.Text.secondary)
-                            }
-                            
-                            Spacer()
-                            
-                            Toggle("", isOn: $flipBoard)
-                                .labelsHidden()
-                                .tint(KPColor.Brand.primary)
-                                .frame(minWidth: 44, minHeight: 44)
-                        }
-                    }
-                }
-                
-                KPButton("Start Game", style: .primary) {
-                    showGame = true
-                }
-                .padding(.top, KPSpacing.lg)
+                .buttonStyle(.kpPrimary)
+                goodLuck
             }
-            .padding()
+            .padding(.horizontal, KPSpacing.md)
+            .padding(.top, KPSpacing.xs)
         }
-        .background(KPColor.Background.soft)
-        .navigationTitle("Pass & Play")
-        .navigationDestination(isPresented: $showGame) {
-            PassAndPlayGameView(
-                player1Name: player1Name.isEmpty ? "White" : player1Name,
-                player2Name: player2Name.isEmpty ? "Black" : player2Name,
-                flipBoard: flipBoard,
-                timerSeconds: timerSeconds
-            )
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var cleaned: PassAndPlaySetup {
+        var copy = setup
+        copy.white = copy.white.trimmingCharacters(in: .whitespaces)
+        copy.black = copy.black.trimmingCharacters(in: .whitespaces)
+        if copy.white.isEmpty { copy.white = "Player One" }
+        if copy.black.isEmpty { copy.black = "Player Two" }
+        return copy
+    }
+
+    private func playerCard(_ side: PieceColor, _ name: Binding<String>) -> some View {
+        let isWhite = side == .white
+        let ink = isWhite ? KPColor.Brand.primary : KPColor.Accent.goldText
+        return HStack(spacing: KPSpacing.md) {
+            Circle()
+                .fill(isWhite ? AnyShapeStyle(KPColor.primaryFill) : AnyShapeStyle(KPColor.goldFill))
+                .frame(width: 84, height: 84)
+                .padding(4)
+                .overlay { Circle().strokeBorder((isWhite ? KPColor.Brand.mist : KPColor.Card.goldBorder), lineWidth: 2) }
+                .overlay(alignment: .bottom) { PieceImage(side: side, kind: .king).frame(width: 100, height: 112).offset(y: 6) }
+                .overlay(alignment: .topLeading) { SparkleView(size: 18, color: isWhite ? KPColor.Brand.mist : KPColor.Card.goldBorder).offset(x: -8, y: -2) }
+                .padding(.top, 18)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(isWhite ? "PLAYER 1" : "PLAYER 2").kpText(.caption, ink)
+                TextField("Name", text: name)
+                    .kpText(.title)
+                    .focused($editing, equals: side)
+                    .submitLabel(.done)
+                    .autocorrectionDisabled()
+                    .onChange(of: name.wrappedValue) { _, new in if new.count > 16 { name.wrappedValue = String(new.prefix(16)) } }
+                    .accessibilityLabel(isWhite ? "Player 1 name" : "Player 2 name")
+                HStack(spacing: 6) {
+                    Image(systemName: "crown.fill").font(.system(size: 12, weight: .bold))
+                    Text(isWhite ? "Plays White" : "Plays Black").kpText(.caption, ink).fontWeight(.bold)
+                }
+                .foregroundStyle(ink)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(isWhite ? KPColor.Background.lavender : Color(hex: 0xFFEEC4))
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, KPSpacing.md)
+        .padding(.vertical, KPSpacing.xs)
+        .kpCard(isWhite ? Color(hex: 0xF6F1FF) : Color(hex: 0xFFF9EA), border: isWhite ? KPColor.Brand.mist : KPColor.Card.goldBorder)
+        .overlay(alignment: .topTrailing) {
+            Button { editing = side } label: { KPCircleIcon(systemName: "pencil", size: 34, tint: ink) }
+                .buttonStyle(KPPressStyle())
+                .frame(width: 44, height: 44)
+                .padding(8)
+                .accessibilityLabel("Edit name")
+        }
+    }
+
+    private var versus: some View {
+        HStack(spacing: 10) {
+            wing
+            Text("VS").kpText(.heading, KPColor.Brand.primary)
+            wing.scaleEffect(x: -1)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var wing: some View {
+        HStack(spacing: 4) {
+            LinearGradient(colors: [.clear, KPColor.Brand.mist], startPoint: .leading, endPoint: .trailing).frame(width: 64, height: 2)
+            Rectangle().fill(KPColor.Brand.mist).frame(width: 7, height: 7).rotationEffect(.degrees(45))
+        }
+    }
+
+    private var timer: some View {
+        VStack(alignment: .leading, spacing: KPSpacing.xs) {
+            HStack(spacing: 7) {
+                Image(systemName: "stopwatch").font(.system(size: 18, weight: .bold)).foregroundStyle(KPColor.Brand.primary)
+                Text("Timer").kpText(.body).fontWeight(.bold)
+            }
+            KPSegments(options: [(nil, "None"), (5, "5 min"), (10, "10 min")], selection: $setup.minutes)
+        }
+    }
+
+    private var flip: some View {
+        Toggle(isOn: $setup.flipsEachTurn) {
+            HStack(spacing: KPSpacing.sm) {
+                Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 21, weight: .semibold)).foregroundStyle(KPColor.Brand.primary)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Flip board each turn").kpText(.label)
+                    Text("Each player sees their own side").kpText(.caption, KPColor.Text.secondary)
+                }
+            }
+        }
+        .tint(KPColor.Brand.primary)
+        .padding(KPSpacing.sm)
+        .kpCard()
+    }
+
+    private var pay: some View {
+        HStack(spacing: 0) {
+            share("+\(RewardCalculator.passAndPlay.xp) XP", "each", KPColor.Brand.dark) { XPBadge(size: 40) }
+            Rectangle().fill(KPColor.Card.border).frame(width: 1, height: 34)
+            share("+\(RewardCalculator.passAndPlay.coins)", "coins each", KPColor.Accent.goldText) { CoinView(size: 38) }
+        }
+        .padding(.vertical, KPSpacing.sm)
+        .kpCard(KPColor.softFill)
+    }
+
+    private func share(_ amount: String, _ unit: String, _ color: Color, @ViewBuilder icon: () -> some View) -> some View {
+        HStack(spacing: 10) {
+            icon()
+            VStack(alignment: .leading, spacing: -1) {
+                Text(amount).kpText(.body, color).fontWeight(.heavy)
+                Text(unit).kpText(.caption, KPColor.Text.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var rays: some View {
+        VStack(spacing: 4) {
+            Capsule().frame(width: 13, height: 3).rotationEffect(.degrees(28))
+            Capsule().frame(width: 13, height: 3)
+            Capsule().frame(width: 13, height: 3).rotationEffect(.degrees(-28))
+        }
+        .foregroundStyle(KPColor.Accent.goldLight)
+        .accessibilityHidden(true)
+    }
+
+    private var goodLuck: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            AssetPlaceholder("pathy-wave", systemIcon: "figure.wave", height: 88)
+            KPBubble(text: "Friendly match,\nbig fun!", role: .caption).multilineTextAlignment(.center).padding(.bottom, 26).padding(.leading, 6)
+            Spacer(minLength: 4)
+            AssetPlaceholder("scene-sofa", systemIcon: "sofa.fill", width: 122)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Back button, big title and one line under it.
+struct PageTitle: View {
+    let title: String
+    var subtitle: String?
+    let onBack: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                SparkleView(size: 15)
+                Text(title).kpText(.title).lineLimit(1).minimumScaleFactor(0.7)
+                SparkleView(size: 15, delay: 0.5)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .padding(.horizontal, 48)
+            .overlay(alignment: .leading) { KPIconButton(systemName: "chevron.left", label: "Back", action: onBack) }
+            .accessibilityAddTraits(.isHeader)
+            if let subtitle { Text(subtitle).kpText(.caption, KPColor.Text.secondary) }
         }
     }
 }
 
-#Preview {
-    NavigationStack {
-        PassAndPlaySetupView()
+/// Side-by-side choices; the chosen one turns purple.
+struct KPSegments<Value: Hashable>: View {
+    let options: [(value: Value, label: String)]
+    @Binding var selection: Value
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(options.indices, id: \.self) { index in
+                let isOn = options[index].value == selection
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { selection = options[index].value }
+                    HapticsService.shared.tick()
+                } label: {
+                    Text(options[index].label)
+                        .kpText(.label, isOn ? .white : KPColor.Text.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(isOn ? AnyShapeStyle(KPColor.primaryFill) : AnyShapeStyle(Color.white))
+                                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(isOn ? .clear : KPColor.Card.border, lineWidth: 1.5) }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
     }
 }

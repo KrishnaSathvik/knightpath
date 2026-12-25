@@ -1,350 +1,278 @@
-import SwiftUI
 import ChessKit
+import SwiftUI
 
+/// The playing board: tap or drag to move, with coordinates along the left and bottom edges.
 struct BoardView: View {
-    @Bindable var viewModel: GameViewModel
-    
-    @State private var draggedPiece: (square: Square, piece: Piece)?
-    @State private var dragOffset: CGSize = .zero
-    
-    private let ranks = Array((1...8).reversed())
-    private let files = ["a", "b", "c", "d", "e", "f", "g", "h"]
-    
+    let game: GameViewModel
+    var isFlipped = false
+    var theme = BoardTheme.meadow
+    var hint: HintSystem.Hint?
+    /// One square to ring, for puzzle hints.
+    var ringed: String?
+
+    @State private var drag: Drag?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Drag: Equatable {
+        let id: Int
+        let from: Square
+        var location: CGPoint
+        var hasMoved = false
+        let wasSelected: Bool
+    }
+
+    /// Room for the coordinates.
+    private static let gutter: CGFloat = 15
+
     var body: some View {
-        GeometryReader { geometry in
-            let squareSize = min(geometry.size.width, geometry.size.height) / 8
-            let boardSize = squareSize * 8
-            
-            ZStack {
-                VStack(spacing: 0) {
-                    ForEach(ranks, id: \.self) { rank in
-                        HStack(spacing: 0) {
-                            ForEach(files, id: \.self) { file in
-                                let square = Square("\(file)\(rank)")
-                                SquareView(
-                                    square: square,
-                                    piece: viewModel.gameState.piece(at: square),
-                                    isSelected: viewModel.selectedSquare == square,
-                                    isLegalMove: viewModel.legalMoves.contains(square),
-                                    isLastMove: isLastMoveSquare(square),
-                                    isCheck: isCheckSquare(square),
-                                    squareSize: squareSize
-                                )
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(squareAccessibilityLabel(square: square))
-                                .accessibilityHint(squareAccessibilityHint(square: square))
-                                .accessibilityAddTraits(viewModel.legalMoves.contains(square) ? .isButton : [])
-                                .onTapGesture {
-                                    viewModel.selectSquare(square)
-                                }
-                                .gesture(
-                                    DragGesture(minimumDistance: 0)
-                                        .onChanged { value in
-                                            handleDragChanged(square: square, value: value)
-                                        }
-                                        .onEnded { value in
-                                            handleDragEnded(
-                                                value: value,
-                                                squareSize: squareSize,
-                                                boardOrigin: CGPoint(
-                                                    x: (geometry.size.width - boardSize) / 2,
-                                                    y: (geometry.size.height - boardSize) / 2
-                                                )
-                                            )
-                                        }
-                                )
-                            }
-                        }
-                    }
-                }
-                .frame(width: boardSize, height: boardSize)
-                
-                coordinateLabels(squareSize: squareSize, boardSize: boardSize)
-                
-                if let dragged = draggedPiece {
-                    PieceView(piece: dragged.piece, size: squareSize * 0.9)
-                        .offset(dragOffset)
-                        .scaleEffect(1.2)
-                        .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
-                        .allowsHitTesting(false)
-                }
+        GeometryReader { proxy in
+            let cell = (proxy.size.width - Self.gutter) / 8
+            ZStack(alignment: .topLeading) {
+                coordinates(cell)
+                board(cell)
+                    .frame(width: cell * 8, height: cell * 8)
+                    .offset(x: Self.gutter)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
-        .background(KPColor.Background.base)
     }
-    
-    private func coordinateLabels(squareSize: CGFloat, boardSize: CGFloat) -> some View {
-        ZStack {
-            VStack {
-                ForEach(ranks, id: \.self) { rank in
-                    Text("\(rank)")
-                        .font(KPFont.captionSmall())
-                        .foregroundColor(KPColor.Text.secondary)
-                        .frame(height: squareSize)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 4)
-            
-            HStack {
-                ForEach(files, id: \.self) { file in
-                    Text(file)
-                        .font(KPFont.captionSmall())
-                        .foregroundColor(KPColor.Text.secondary)
-                        .frame(width: squareSize)
-                }
-            }
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .padding(.bottom, 4)
-        }
-    }
-    
-    private func isLastMoveSquare(_ square: Square) -> Bool {
-        guard let lastMove = viewModel.lastMove else { return false }
-        return square == lastMove.from || square == lastMove.to
-    }
-    
-    private func isCheckSquare(_ square: Square) -> Bool {
-        guard viewModel.gameState.isCheck else { return false }
-        guard let piece = viewModel.gameState.piece(at: square) else { return false }
-        return piece.kind == .king && piece.color == (viewModel.gameState.currentPlayer == .white ? .white : .black)
-    }
-    
-    private func handleDragChanged(square: Square, value: DragGesture.Value) {
-        guard let piece = viewModel.gameState.piece(at: square),
-              piece.color == (viewModel.gameState.currentPlayer == .white ? .white : .black) else {
-            return
-        }
-        
-        if draggedPiece == nil {
-            draggedPiece = (square, piece)
-            viewModel.selectSquare(square)
-        }
-        
-        dragOffset = value.translation
-    }
-    
-    private func handleDragEnded(value: DragGesture.Value, squareSize: CGFloat, boardOrigin: CGPoint) {
-        guard let dragged = draggedPiece else { return }
-        
-        let dragLocation = CGPoint(
-            x: boardOrigin.x + value.location.x,
-            y: boardOrigin.y + value.location.y
-        )
-        
-        let file = Int(dragLocation.x / squareSize)
-        let rank = 8 - Int(dragLocation.y / squareSize)
-        
-        if file >= 0 && file < 8 && rank >= 1 && rank <= 8 {
-            let fileStr = files[file]
-            let targetSquare = Square("\(fileStr)\(rank)")
-            viewModel.attemptMove(from: dragged.square, to: targetSquare)
-        }
-        
-        draggedPiece = nil
-        dragOffset = .zero
-    }
-    
-    private func squareAccessibilityLabel(square: Square) -> String {
-        if let piece = viewModel.gameState.piece(at: square) {
-            let colorStr = piece.color == .white ? "White" : "Black"
-            let kindStr: String
-            switch piece.kind {
-            case .king: kindStr = "king"
-            case .queen: kindStr = "queen"
-            case .rook: kindStr = "rook"
-            case .bishop: kindStr = "bishop"
-            case .knight: kindStr = "knight"
-            case .pawn: kindStr = "pawn"
-            }
-            return "\(colorStr) \(kindStr) on \(square.notation)"
-        }
-        return "\(square.notation), empty square"
-    }
-    
-    private func squareAccessibilityHint(square: Square) -> String {
-        if viewModel.selectedSquare == square {
-            return "Selected. Tap a legal move to complete."
-        }
-        if viewModel.legalMoves.contains(square) {
-            return "Legal move. Double tap to move here."
-        }
-        if let piece = viewModel.gameState.piece(at: square),
-           piece.color == (viewModel.gameState.currentPlayer == .white ? .white : .black) {
-            return "Double tap to select this piece."
-        }
-        return ""
-    }
-}
 
-struct SquareView: View {
-    let square: Square
-    let piece: Piece?
-    let isSelected: Bool
-    let isLegalMove: Bool
-    let isLastMove: Bool
-    let isCheck: Bool
-    let squareSize: CGFloat
-    
-    private var isDark: Bool {
-        let file = square.file.rawValue
-        let rank = square.rank.rawValue
-        return (file + rank) % 2 == 0
+    // MARK: - Board
+
+    private func board(_ cell: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            BoardSquares(columns: 8, rows: 8, firstIsLight: true, theme: theme)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .shadow(color: KPColor.Brand.deep.opacity(0.15), radius: 4, y: 2)
+            highlights(cell)
+            if let hint { hintArrow(hint, cell) }
+            ForEach(game.pieces) { item in piece(item, cell) }
+            touchTargets(cell)
+        }
+        .contentShape(Rectangle())
+        .gesture(touch(cell))
     }
-    
-    var body: some View {
-        ZStack {
+
+    @ViewBuilder
+    private func highlights(_ cell: CGFloat) -> some View {
+        if let last = game.lastMove {
+            ForEach([last.from, last.to], id: \.self) { square in
+                Rectangle().fill(KPColor.Board.lastMove.opacity(0.55))
+                    .frame(width: cell, height: cell)
+                    .position(center(square, cell))
+            }
+        }
+        if game.gameState.isCheck, let king = game.pieces.first(where: { $0.piece.kind == .king && $0.piece.side == game.currentPlayer }) {
             Rectangle()
-                .fill(squareColor)
-                .frame(width: squareSize, height: squareSize)
-            
-            if isLastMove {
-                Rectangle()
-                    .fill(Color.yellow.opacity(0.35))
-                    .frame(width: squareSize, height: squareSize)
+                .fill(RadialGradient(colors: [KPColor.danger, KPColor.danger.opacity(0)], center: .center, startRadius: 0, endRadius: cell * 0.7))
+                .frame(width: cell, height: cell)
+                .position(center(king.square, cell))
+        }
+        if let selected = game.selectedSquare {
+            Ellipse()
+                .fill(KPColor.primaryFill)
+                .overlay { Ellipse().strokeBorder(.white, lineWidth: 2) }
+                .shadow(color: KPColor.Brand.primary.opacity(0.7), radius: 6)
+                .frame(width: cell * 0.98, height: cell * 0.42)
+                .position(x: center(selected, cell).x, y: center(selected, cell).y + cell * 0.32)
+        }
+        ForEach(game.legalMoves, id: \.self) { target in
+            if game.gameState.piece(at: target) == nil {
+                Circle().fill(KPColor.primaryFill)
+                    .frame(width: cell * 0.2, height: cell * 0.2)
+                    .position(center(target, cell))
+            } else {
+                ring(KPColor.Accent.gold, at: target, cell)
             }
-            
-            if isCheck {
-                Rectangle()
-                    .fill(KPColor.danger.opacity(0.4))
-                    .frame(width: squareSize, height: squareSize)
-                    .overlay(
-                        Circle()
-                            .stroke(KPColor.danger, lineWidth: 3)
-                            .scaleEffect(0.9)
-                            .opacity(0.8)
-                    )
+        }
+        if let over = hovered(cell) { ring(KPColor.Accent.gold, at: over, cell) }
+        if let ringed = ringed.flatMap({ Square.fromUCI($0) }) { ring(KPColor.Brand.primary, at: ringed, cell) }
+    }
+
+    private func ring(_ color: Color, at square: Square, _ cell: CGFloat) -> some View {
+        Circle()
+            .strokeBorder(color, lineWidth: 3)
+            .frame(width: cell * 0.94, height: cell * 0.94)
+            .position(center(square, cell))
+    }
+
+    private func hintArrow(_ hint: HintSystem.Hint, _ cell: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            if let from = Square.fromUCI(hint.from), let to = Square.fromUCI(hint.to) {
+                ArrowShape(from: center(from, cell), to: center(to, cell), width: cell * 0.16)
+                    .fill(KPColor.Accent.gold.opacity(0.9))
+                ring(KPColor.Accent.gold, at: to, cell)
             }
-            
-            if let piece = piece {
-                PieceView(piece: piece, size: squareSize * 0.9)
-                    .scaleEffect(isSelected ? 1.08 : 1.0)
-                    .shadow(color: isSelected ? KPColor.Brand.primary.opacity(0.6) : .clear, radius: 12)
+        }
+        .transition(.opacity)
+    }
+
+    private func piece(_ item: BoardPiece, _ cell: CGFloat) -> some View {
+        let isDragged = drag?.id == item.id && drag?.hasMoved == true
+        let isLifted = isDragged || game.selectedSquare == item.square
+        let home = center(item.square, cell)
+        return PieceImage(piece: item.piece)
+            .frame(width: cell * 0.9, height: cell * 0.9)
+            .scaleEffect(isDragged ? 1.35 : isLifted ? 1.12 : 1, anchor: .bottom)
+            .shadow(color: .black.opacity(isLifted ? 0.35 : 0.2), radius: isLifted ? 5 : 1, y: isLifted ? 5 : 1)
+            .position(isDragged ? CGPoint(x: drag?.location.x ?? home.x, y: (drag?.location.y ?? home.y) - cell * 0.5) : home)
+            .zIndex(isLifted ? 2 : 0)
+            .animation(isDragged || reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.8), value: item.square)
+            .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.7), value: isLifted)
+            .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+            .accessibilityHidden(true)
+    }
+
+    // MARK: - Touch
+
+    private func touch(_ cell: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                if drag == nil {
+                    guard let start = square(at: value.startLocation, cell), game.canPickUp(start),
+                          let item = game.pieces.first(where: { $0.square == start }) else { return }
+                    let wasSelected = game.selectedSquare == start
+                    if !wasSelected {
+                        game.select(start)
+                        HapticsService.shared.tick()
+                    }
+                    drag = Drag(id: item.id, from: start, location: value.location, wasSelected: wasSelected)
+                }
+                drag?.location = value.location
+                if hypot(value.translation.width, value.translation.height) > 8 { drag?.hasMoved = true }
             }
-            
-            if isLegalMove {
-                if piece != nil {
-                    Circle()
-                        .stroke(KPColor.Accent.gold, lineWidth: 3)
-                        .frame(width: squareSize * 0.8, height: squareSize * 0.8)
-                } else {
-                    Circle()
-                        .fill(KPColor.Brand.primary.opacity(0.7))
-                        .frame(width: squareSize * 0.3, height: squareSize * 0.3)
+            .onEnded { value in
+                let held = drag
+                drag = nil
+                let target = square(at: value.location, cell)
+                guard let held else {
+                    if let target, target == square(at: value.startLocation, cell) { game.tap(target) }
+                    return
+                }
+                if held.hasMoved {
+                    if let target, game.legalMoves.contains(target) {
+                        game.apply(.play(from: held.from, to: target))
+                    } else if target != held.from {
+                        game.deselect()
+                    }
+                } else if held.wasSelected {
+                    game.deselect()
                 }
             }
-        }
-        .accessibilityLabel(accessibilityLabel)
     }
-    
-    private var squareColor: Color {
-        isDark ? KPColor.Board.dark : KPColor.Board.light
+
+    private func hovered(_ cell: CGFloat) -> Square? {
+        guard let drag, drag.hasMoved, let square = square(at: drag.location, cell), game.legalMoves.contains(square) else { return nil }
+        return square
     }
-    
-    private var accessibilityLabel: String {
-        var label = square.notation
-        if let piece = piece {
-            let colorStr = piece.color == .white ? "White" : "Black"
-            let kindStr: String
-            switch piece.kind {
-            case .king: kindStr = "king"
-            case .queen: kindStr = "queen"
-            case .rook: kindStr = "rook"
-            case .bishop: kindStr = "bishop"
-            case .knight: kindStr = "knight"
-            case .pawn: kindStr = "pawn"
-            }
-            label = "\(colorStr) \(kindStr), \(square.notation)"
-        } else {
-            label = "\(square.notation), empty"
+
+    /// Invisible squares that VoiceOver can read and press.
+    private func touchTargets(_ cell: CGFloat) -> some View {
+        ForEach(Square.allCases, id: \.self) { square in
+            Color.clear
+                .frame(width: cell, height: cell)
+                .position(center(square, cell))
+                .accessibilityElement()
+                .accessibilityLabel(spoken(square))
+                .accessibilityAddTraits(game.selectedSquare == square ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { game.tap(square) }
         }
-        if isSelected {
-            label += ", selected"
+        .allowsHitTesting(false)
+    }
+
+    private func spoken(_ square: Square) -> String {
+        var words = square.notation
+        if let piece = game.gameState.piece(at: square) { words += ", \(piece.side.name) \(piece.kind.spokenName)" }
+        if game.legalMoves.contains(square) { words += ", can move here" }
+        return words
+    }
+
+    // MARK: - Geometry
+
+    private func center(_ square: Square, _ cell: CGFloat) -> CGPoint {
+        let column = isFlipped ? 7 - square.column : square.column
+        let row = isFlipped ? square.row : 7 - square.row
+        return CGPoint(x: (CGFloat(column) + 0.5) * cell, y: (CGFloat(row) + 0.5) * cell)
+    }
+
+    private func square(at point: CGPoint, _ cell: CGFloat) -> Square? {
+        guard point.x >= 0, point.y >= 0 else { return nil }
+        let column = Int(point.x / cell), row = Int(point.y / cell)
+        return Square.at(column: isFlipped ? 7 - column : column, row: isFlipped ? row : 7 - row)
+    }
+
+    private func coordinates(_ cell: CGFloat) -> some View {
+        ForEach(0..<8, id: \.self) { index in
+            let rank = isFlipped ? index + 1 : 8 - index
+            let file = Array("abcdefgh")[isFlipped ? 7 - index : index]
+            Text("\(rank)")
+                .position(x: Self.gutter / 2 - 2, y: (CGFloat(index) + 0.5) * cell)
+            Text(String(file))
+                .position(x: Self.gutter + (CGFloat(index) + 0.5) * cell, y: cell * 8 + Self.gutter / 2 + 2)
         }
-        if isLegalMove {
-            label += ", legal move"
-        }
-        return label
+        .font(.system(size: 11, weight: .medium, design: .rounded))
+        .foregroundStyle(KPColor.Text.primary)
+        .accessibilityHidden(true)
     }
 }
 
-struct PieceView: View {
-    let piece: Piece
-    let size: CGFloat
-    
+/// A checkerboard, any size.
+struct BoardSquares: View {
+    var columns = 8
+    var rows = 8
+    /// Whether the top-left square is light.
+    var firstIsLight = true
+    var theme = BoardTheme.meadow
+
     var body: some View {
-        AssetPlaceholder(
-            assetName,
-            systemIcon: systemIcon,
-            size: size
-        )
-    }
-    
-    private var assetName: String {
-        let colorPrefix = piece.color == .white ? "w" : "b"
-        let kindName = kindString(piece.kind)
-        return "piece-\(colorPrefix)-\(kindName)"
-    }
-    
-    private var systemIcon: String {
-        switch piece.kind {
-        case .king:
-            return "crown.fill"
-        case .queen:
-            return "crown"
-        case .rook:
-            return "building.columns.fill"
-        case .bishop:
-            return "triangle.fill"
-        case .knight:
-            return "star.fill"
-        case .pawn:
-            return "circle.fill"
+        Canvas { canvas, size in
+            let width = size.width / CGFloat(columns), height = size.height / CGFloat(rows)
+            canvas.fill(Path(CGRect(origin: .zero, size: size)), with: .color(theme.light))
+            for row in 0..<rows {
+                for column in 0..<columns where ((row + column) % 2 == 0) != firstIsLight {
+                    let box = CGRect(x: CGFloat(column) * width, y: CGFloat(row) * height, width: width, height: height)
+                    canvas.fill(Path(box), with: .color(theme.dark))
+                }
+            }
         }
-    }
-    
-    private func kindString(_ kind: Piece.Kind) -> String {
-        switch kind {
-        case .king: return "king"
-        case .queen: return "queen"
-        case .rook: return "rook"
-        case .bishop: return "bishop"
-        case .knight: return "knight"
-        case .pawn: return "pawn"
-        }
+        .accessibilityHidden(true)
     }
 }
 
-#Preview("Board with Game") {
-    struct BoardPreview: View {
-        @State private var viewModel = GameViewModel()
-        
-        var body: some View {
-            VStack {
-                Text("Current Player: \(viewModel.gameState.currentPlayer.rawValue.capitalized)")
-                    .font(KPFont.body())
-                    .foregroundColor(KPColor.Text.primary)
-                    .padding()
-                
-                BoardView(viewModel: viewModel)
-                    .padding()
-                
-                HStack {
-                    KPButton("Reset", style: .secondary) {
-                        viewModel.reset()
-                    }
-                    
-                    KPButton("Resign", style: .primary) {
-                        viewModel.resign()
-                    }
-                }
-                .padding()
-            }
-            .background(KPColor.Background.soft)
-        }
+struct PieceImage: View {
+    let side: PieceColor
+    let kind: Piece.Kind
+
+    init(piece: Piece) {
+        side = piece.side
+        kind = piece.kind
     }
-    
-    return BoardPreview()
+
+    init(side: PieceColor, kind: Piece.Kind) {
+        self.side = side
+        self.kind = kind
+    }
+
+    var body: some View {
+        AssetPlaceholder("piece-\(side == .white ? "w" : "b")-\(kind.spokenName)", systemIcon: "circle.fill")
+    }
+}
+
+struct ArrowShape: Shape {
+    let from: CGPoint
+    let to: CGPoint
+    let width: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let length = hypot(to.x - from.x, to.y - from.y)
+        guard length > 0 else { return Path() }
+        let head = min(width * 2.4, length * 0.6), body = length - head
+        var path = Path()
+        path.addLines([
+            CGPoint(x: 0, y: -width / 2), CGPoint(x: body, y: -width / 2), CGPoint(x: body, y: -width * 1.3), CGPoint(x: length, y: 0),
+            CGPoint(x: body, y: width * 1.3), CGPoint(x: body, y: width / 2), CGPoint(x: 0, y: width / 2)
+        ])
+        path.closeSubpath()
+        return path.applying(CGAffineTransform(translationX: from.x, y: from.y).rotated(by: atan2(to.y - from.y, to.x - from.x)))
+    }
 }

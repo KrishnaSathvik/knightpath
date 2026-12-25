@@ -1,0 +1,193 @@
+import SwiftUI
+
+/// Paper confetti falling across the screen.
+struct ConfettiView: View {
+    private struct Piece {
+        let x, delay, speed, sway, spin, size: Double
+        let color: Color
+    }
+
+    @State private var start = Date()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let pieces: [Piece]
+
+    init(count: Int = 70) {
+        var random = SeededGenerator(seed: 11)
+        let colors = [KPColor.Brand.primary, KPColor.Accent.gold, KPColor.success, Color(hex: 0x3EA6FF), Color(hex: 0xF056C8), KPColor.streak]
+        pieces = (0..<count).map { index in
+            Piece(x: .random(in: 0...1, using: &random), delay: .random(in: 0...2.6, using: &random),
+                  speed: .random(in: 0.2...0.38, using: &random), sway: .random(in: 8...26, using: &random),
+                  spin: .random(in: 1.5...5, using: &random), size: .random(in: 7...12, using: &random),
+                  color: colors[index % colors.count])
+        }
+    }
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { context in
+            Canvas { canvas, size in
+                let elapsed = context.date.timeIntervalSince(start)
+                for piece in pieces {
+                    // Reduce Motion: a still scatter along the edges.
+                    let time = reduceMotion ? piece.delay / piece.speed / 2.6 : elapsed - piece.delay
+                    let fall = time * piece.speed
+                    guard fall > 0, fall < 1.1 else { continue }
+                    var x = piece.x * size.width + sin(time * 2 + piece.spin) * piece.sway
+                    if reduceMotion { x = piece.x < 0.5 ? piece.x * 0.24 * size.width : (0.76 + (piece.x - 0.5) * 0.48) * size.width }
+                    var layer = canvas
+                    layer.translateBy(x: x, y: fall * size.height)
+                    layer.rotate(by: .radians(time * piece.spin))
+                    layer.scaleBy(x: 1, y: abs(cos(time * piece.spin)) * 0.8 + 0.2)
+                    let box = CGRect(x: -piece.size / 2, y: -piece.size / 3, width: piece.size, height: piece.size * 0.66)
+                    layer.fill(Path(roundedRect: box, cornerRadius: 1.5), with: .color(piece.color))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear { start = Date() }
+    }
+}
+
+/// The spray of gold behind a star as it lands.
+struct StarBurst: View {
+    let size: CGFloat
+    @State private var isOut = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [KPColor.Accent.goldLight.opacity(0.65), .clear], center: .center,
+                                     startRadius: 0, endRadius: size * 0.8))
+                .frame(width: size * 1.6, height: size * 1.6)
+            ForEach(0..<14, id: \.self) { index in
+                Capsule()
+                    .fill(index.isMultiple(of: 3) ? KPColor.Accent.gold : KPColor.Accent.goldLight)
+                    .frame(width: size * 0.045, height: index.isMultiple(of: 2) ? size * 0.2 : size * 0.12)
+                    .offset(y: isOut ? -size * (index.isMultiple(of: 2) ? 0.76 : 0.66) : -size * 0.3)
+                    .rotationEffect(.degrees(Double(index) * 360 / 14))
+            }
+        }
+        .opacity(isOut ? 1 : 0)
+        .onAppear {
+            if reduceMotion { isOut = true } else { withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { isOut = true } }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Three big stars that drop in one after another. The last earned one bursts.
+struct StarReveal: View {
+    let stars: Int
+    var size: CGFloat = 72
+    @State private var landed = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: size * 0.42) {
+            ForEach(0..<3, id: \.self) { index in
+                ZStack {
+                    StarView(filled: false, size: size)
+                    if index < landed {
+                        if index == stars - 1 { StarBurst(size: size) }
+                        StarView(filled: true, size: size)
+                            .transition(reduceMotion ? .opacity : .scale(scale: 2.4).combined(with: .opacity))
+                    }
+                }
+                .frame(width: size, height: size)
+            }
+        }
+        .task {
+            for count in stride(from: 1, through: stars, by: 1) {
+                try? await Task.sleep(for: .milliseconds(count == 1 ? 350 : 380))
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.55)) { landed = count }
+                HapticsService.shared.rigid()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(stars) of 3 stars")
+    }
+}
+
+/// Puffed gold letters on an arc, over a purple ribbon.
+struct BigWord: View {
+    let word: String
+    var isGold = true
+    @State private var isIn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let letters = Array(word)
+        let middle = Double(letters.count - 1) / 2
+        HStack(spacing: -1) {
+            ForEach(letters.indices, id: \.self) { index in
+                let away = Double(index) - middle
+                letter(String(letters[index]))
+                    .rotationEffect(.degrees(away * 2.6))
+                    .offset(y: away * away * 1.1)
+                    .scaleEffect(isIn ? 1 : 0.2)
+                    .opacity(isIn ? 1 : 0)
+                    .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.55).delay(Double(index) * 0.05), value: isIn)
+            }
+        }
+        .padding(.horizontal, 24)
+        .background {
+            HStack {
+                RibbonTail().fill(KPColor.Brand.deep).frame(width: 58, height: 40)
+                Spacer()
+                RibbonTail().fill(KPColor.Brand.deep).frame(width: 58, height: 40).scaleEffect(x: -1)
+            }
+            .padding(.horizontal, -18)
+            .offset(y: 24)
+        }
+        .background { RibbonShape(bow: 0.2).fill(KPColor.primaryFill).frame(height: 48).offset(y: 14) }
+        .onAppear { isIn = true }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(word.capitalized)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func letter(_ character: String) -> some View {
+        let text = Text(character).font(.system(size: 58, weight: .black, design: .rounded))
+        return ZStack {
+            ForEach(0..<5, id: \.self) { depth in
+                text.foregroundStyle(isGold ? Color(hex: 0xB4600A) : Color(hex: 0x6E6888)).offset(y: CGFloat(depth) + 1)
+            }
+            text.foregroundStyle(isGold
+                ? LinearGradient(colors: [Color(hex: 0xFFEE9A), Color(hex: 0xFFC52B), Color(hex: 0xF29A12)], startPoint: .top, endPoint: .bottom)
+                : LinearGradient(colors: [.white, Color(hex: 0xD8D2EA)], startPoint: .top, endPoint: .bottom))
+        }
+        .shadow(color: KPColor.Brand.deep.opacity(0.35), radius: 2, y: 3)
+    }
+}
+
+/// Side-to-side shake. Raise `count` to play it.
+struct ShakeEffect: GeometryEffect {
+    var count: CGFloat
+    var animatableData: CGFloat {
+        get { count }
+        set { count = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: sin(count * .pi * 6) * 7, y: 0))
+    }
+}
+
+/// Counts up from zero when it appears.
+struct CountUpText: View {
+    let value: Int
+    var prefix = "+"
+    @State private var shown = 0
+
+    var body: some View {
+        Text("\(prefix)\(shown)")
+            .monospacedDigit()
+            .contentTransition(.numericText(value: Double(shown)))
+            .task {
+                try? await Task.sleep(for: .milliseconds(500))
+                withAnimation(.easeOut(duration: 0.8)) { shown = value }
+            }
+            .accessibilityLabel("\(value)")
+    }
+}

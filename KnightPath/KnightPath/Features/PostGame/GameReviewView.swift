@@ -1,198 +1,93 @@
 import SwiftUI
-import ChessKit
 
-struct MoveReviewItem: Identifiable, Hashable {
-    let id = UUID()
-    let plyIndex: Int
-    let sanLabel: String
-    let classification: String
-    let centipawnLoss: Int
-    let fenBefore: String?
-}
-
+/// Steps through the player's moves with the engine's note on each.
 struct GameReviewView: View {
-    let startingFen: String
-    let moves: [MoveReviewItem]
-    let highlightPly: Int?
-    let onClose: () -> Void
-    
-    @State private var cursor: Int
-    
-    init(startingFen: String = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-         moves: [MoveReviewItem],
-         highlightPly: Int? = nil,
-         onClose: @escaping () -> Void) {
-        self.startingFen = startingFen
-        self.moves = moves
-        self.highlightPly = highlightPly
-        self.onClose = onClose
-        _cursor = State(initialValue: highlightPly ?? max(0, moves.count - 1))
-    }
-    
+    let match: BotGameViewModel
+    @State private var index = 0
+    @State private var showsBest = false
+    @Environment(PlayerStore.self) private var player
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        NavigationStack {
+        ZStack {
+            KPBackdrop()
             VStack(spacing: KPSpacing.md) {
-                if moves.isEmpty {
-                    Text("No move analysis available for this game.")
-                        .font(KPFont.body())
-                        .foregroundColor(KPColor.Text.secondary)
-                        .padding()
+                Text("Game Review")
+                    .kpText(.title)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .overlay(alignment: .leading) { KPIconButton(systemName: "xmark", label: "Close") { dismiss() } }
+                    .accessibilityAddTraits(.isHeader)
+                if match.reviews.indices.contains(index) {
+                    review(match.reviews[index])
                 } else {
-                    reviewBoard
-                    scrubber
-                    moveList
+                    Spacer()
+                    AssetPlaceholder("pathy-wave", systemIcon: "figure.wave", height: 150)
+                    Text("Too short to review. Play a few more moves next time.").kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
+                    Spacer()
                 }
             }
-            .padding()
-            .background(KPColor.Background.soft)
-            .navigationTitle("Game Review")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done", action: onClose)
-                        .foregroundColor(KPColor.Brand.primary)
-                }
-            }
+            .padding(.horizontal, KPSpacing.md)
+            .padding(.vertical, KPSpacing.xs)
         }
     }
-    
-    private var reviewBoard: some View {
-        let fen = fenAt(cursor: cursor)
-        return ReviewBoardSnapshot(fen: fen)
-            .padding(.horizontal, KPSpacing.sm)
-    }
-    
-    private var scrubber: some View {
-        VStack(spacing: KPSpacing.sm) {
-            HStack {
-                Button {
-                    cursor = max(0, cursor - 1)
-                    HapticsService.shared.tick()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .frame(width: 44, height: 44)
-                }
-                .disabled(cursor <= 0)
-                
-                Spacer()
-                
-                Text(moves.indices.contains(cursor) ? moves[cursor].sanLabel : "Start")
-                    .font(KPFont.bodyLarge())
-                    .fontWeight(.semibold)
-                    .foregroundColor(KPColor.Text.primary)
-                
-                Spacer()
-                
-                Button {
-                    cursor = min(moves.count - 1, cursor + 1)
-                    HapticsService.shared.tick()
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .frame(width: 44, height: 44)
-                }
-                .disabled(cursor >= moves.count - 1)
-            }
-            
-            if !moves.isEmpty {
-                Slider(
-                    value: Binding(
-                        get: { Double(cursor) },
-                        set: { cursor = Int($0.rounded()) }
-                    ),
-                    in: 0...Double(max(0, moves.count - 1)),
-                    step: 1
-                )
-                .tint(KPColor.Brand.primary)
-            }
-        }
-    }
-    
-    private var moveList: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: KPSpacing.xs) {
-                    ForEach(Array(moves.enumerated()), id: \.element.id) { index, item in
-                        Button {
-                            cursor = index
-                        } label: {
-                            HStack {
-                                Text("\(item.plyIndex).")
-                                    .font(KPFont.captionLarge())
-                                    .foregroundColor(KPColor.Text.secondary)
-                                    .frame(width: 28, alignment: .leading)
-                                
-                                Text(item.sanLabel)
-                                    .font(KPFont.body())
-                                    .foregroundColor(KPColor.Text.primary)
-                                
-                                Spacer()
-                                
-                                Text(item.classification)
-                                    .font(KPFont.captionSmall())
-                                    .foregroundColor(classificationColor(item.classification))
-                                
-                                if item.centipawnLoss > 0 {
-                                    Text("−\(item.centipawnLoss)")
-                                        .font(KPFont.captionSmall())
-                                        .foregroundColor(KPColor.Text.secondary)
-                                }
-                            }
-                            .padding(KPSpacing.sm)
-                            .background(
-                                RoundedRectangle(cornerRadius: KPRadius.sm)
-                                    .fill(index == cursor ? KPColor.Brand.primary.opacity(0.12) : Color.clear)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .id(index)
-                    }
-                }
-            }
-            .onChange(of: cursor) { _, newValue in
-                withAnimation {
-                    proxy.scrollTo(newValue, anchor: .center)
-                }
-            }
-        }
-    }
-    
-    private func fenAt(cursor: Int) -> String {
-        guard moves.indices.contains(cursor), let fen = moves[cursor].fenBefore else {
-            return startingFen
-        }
-        return fen
-    }
-    
-    private func classificationColor(_ value: String) -> Color {
-        switch value.lowercased() {
-        case "blunder": return KPColor.danger
-        case "mistake": return KPColor.streak
-        case "inaccuracy": return KPColor.Accent.gold
-        case "brilliant", "great", "good": return KPColor.success
-        default: return KPColor.Text.secondary
-        }
-    }
-}
 
-struct ReviewBoardSnapshot: View {
-    let fen: String
-    
-    var body: some View {
-        // Lightweight read-only board using a throwaway view model
-        BoardView(viewModel: GameViewModel(fen: fen))
-            .allowsHitTesting(false)
-            .aspectRatio(1, contentMode: .fit)
+    private func review(_ move: MoveReview) -> some View {
+        VStack(spacing: KPSpacing.md) {
+            chart
+            MiniBoard(fen: move.fenBefore, arrow: showsBest ? move.bestUCI : move.uci,
+                      arrowColor: showsBest ? KPColor.success : move.verdict.color, theme: player.progress.boardTheme,
+                      isFlipped: match.playerColor == .black)
+                .frame(maxWidth: 520)
+            HStack(spacing: KPSpacing.sm) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Move \(move.moveNumber): \(move.notation)").kpText(.heading)
+                    Text(move.verdict.label).kpText(.label, move.verdict.textColor)
+                }
+                Spacer()
+                if move.verdict != .best {
+                    Button(showsBest ? "Your move" : "Show \(move.bestNotation)") { showsBest.toggle() }
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(KPColor.Brand.dark)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .kpCard(KPColor.Background.lavender, radius: 12)
+                }
+            }
+            .padding(KPSpacing.md)
+            .kpCard()
+            Spacer(minLength: 0)
+            HStack(spacing: KPSpacing.sm) {
+                Button { step(-1) } label: { Image(systemName: "chevron.left") }
+                    .buttonStyle(.kpSecondary).disabled(index == 0).accessibilityLabel("Previous move")
+                Text("\(index + 1) of \(match.reviews.count)").kpText(.label, KPColor.Text.secondary).monospacedDigit().fixedSize()
+                Button { step(1) } label: { Image(systemName: "chevron.right") }
+                    .buttonStyle(.kpSecondary).disabled(index >= match.reviews.count - 1).accessibilityLabel("Next move")
+            }
+        }
     }
-}
 
-#Preview {
-    GameReviewView(
-        moves: [
-            MoveReviewItem(plyIndex: 1, sanLabel: "e2e4", classification: "good", centipawnLoss: 5, fenBefore: nil),
-            MoveReviewItem(plyIndex: 2, sanLabel: "e7e5", classification: "good", centipawnLoss: 8, fenBefore: nil),
-            MoveReviewItem(plyIndex: 3, sanLabel: "d2d4", classification: "inaccuracy", centipawnLoss: 60, fenBefore: nil)
-        ],
-        highlightPly: 2,
-        onClose: {}
-    )
+    /// Winning chance after each move. Tap a bar to jump to it.
+    private var chart: some View {
+        HStack(alignment: .bottom, spacing: 2) {
+            ForEach(match.reviews.indices, id: \.self) { spot in
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(match.reviews[spot].verdict.color.opacity(spot == index ? 1 : 0.45))
+                    .frame(maxWidth: 14)
+                    .frame(height: 6 + 44 * match.reviews[spot].chanceAfter / 100)
+                    .frame(height: 50, alignment: .bottom)
+                    .contentShape(Rectangle())
+                    .onTapGesture { index = spot; showsBest = false }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(10)
+        .kpCard(KPColor.softFill)
+        .accessibilityHidden(true)
+    }
+
+    private func step(_ by: Int) {
+        index = min(max(0, index + by), match.reviews.count - 1)
+        showsBest = false
+        HapticsService.shared.tick()
+    }
 }

@@ -1,358 +1,209 @@
 import SwiftUI
-import SwiftData
 
 struct DailyPuzzlesView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var profiles: [PlayerProfile]
-    
-    @State private var service = DailyPuzzleService()
-    @State private var activePuzzle: PuzzleDefinition?
-    
-    private var profile: PlayerProfile {
-        profiles.first ?? PlayerProfile()
-    }
-    
+    @Environment(PlayerStore.self) private var player
+    @Environment(AppRouter.self) private var router
+    @State private var asksForFreeze = false
+
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: KPSpacing.xl) {
-                    streakHeader
-                    freezeRow
-                    puzzlesList
-                }
-                .padding()
-                .padding(.bottom, 80)
-            }
-            .background(KPColor.Background.soft)
-            .navigationTitle("Daily Puzzles")
-            .navigationDestination(item: $activePuzzle) { puzzle in
-                PuzzlePlayerScreen(puzzle: puzzle, service: service)
-            }
-            .overlay {
-                if service.showPerfectDay {
-                    perfectDayOverlay
-                }
-            }
-            .onAppear {
-                service.refreshDailySetIfNeeded(playerRating: 1200)
-            }
-        }
-    }
-    
-    private var streakHeader: some View {
-        KPCard(background: .white) {
-            HStack(spacing: KPSpacing.lg) {
-                VStack(alignment: .leading, spacing: KPSpacing.xs) {
-                    HStack(spacing: KPSpacing.xs) {
-                        Image(systemName: "flame.fill")
-                            .foregroundColor(KPColor.streak)
-                        Text("\(service.currentStreak) Day Streak")
-                            .font(KPFont.displaySmall())
-                            .fontWeight(.bold)
-                            .foregroundColor(KPColor.Text.primary)
+        let puzzles = player.dailyPuzzles
+        let next = puzzles.firstIndex { !player.daily.solved.contains($0.id) }
+        ScrollView {
+            VStack(spacing: KPSpacing.sm) {
+                heading
+                VStack(spacing: 10) {
+                    week
+                    ForEach(Array(puzzles.enumerated()), id: \.element.id) { index, puzzle in
+                        row(index, puzzle, next: next)
                     }
-                    
-                    Text("\(service.completedCount)/5 completed today")
-                        .font(KPFont.body())
-                        .foregroundColor(KPColor.Text.secondary)
-                    
-                    Text("\(PuzzleCatalog.allPuzzles().count) puzzles in bank")
-                        .font(KPFont.captionLarge())
-                        .foregroundColor(KPColor.Text.secondary)
+                    if puzzles.isEmpty {
+                        Text("Today's puzzles couldn't be loaded.").kpText(.body, KPColor.Text.secondary).padding(KPSpacing.lg)
+                    }
+                    perfectDay
                 }
-                
-                Spacer()
-                
-                CircularProgressView(progress: Double(service.completedCount) / 5.0)
             }
+            .padding(.horizontal, KPSpacing.md)
+            .padding(.vertical, KPSpacing.xs)
+        }
+        .scrollIndicators(.hidden)
+        .onAppear { player.refreshDay() }
+        .alert("Streak Freeze", isPresented: $asksForFreeze) {
+            if player.coins >= RewardCalculator.streakFreezePrice {
+                Button("Buy for \(RewardCalculator.streakFreezePrice) coins") { player.update { _ = $0.buyFreeze() } }
+            }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("Saves your streak on a day you miss. It costs \(RewardCalculator.streakFreezePrice) coins, and you have \(player.coins).")
         }
     }
-    
-    private var freezeRow: some View {
-        KPCard(background: .white) {
-            HStack {
-                VStack(alignment: .leading, spacing: KPSpacing.xxs) {
-                    Text("Streak Freeze")
-                        .font(KPFont.bodyLarge())
-                        .fontWeight(.semibold)
-                        .foregroundColor(KPColor.Text.primary)
-                    Text("Owned: \(service.streakFreezes) · Cost 50 coins")
-                        .font(KPFont.captionLarge())
-                        .foregroundColor(KPColor.Text.secondary)
+
+    private var heading: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Daily Puzzles").kpText(.hero).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 7) {
+                    FlameView(size: 34, isLit: player.streak > 0)
+                    Text("\(player.streak)").kpText(.title, KPColor.streakText)
+                    Text(player.streak == 0 ? "day streak. Start today!" : "day streak").kpText(.label, KPColor.streakText)
                 }
-                
-                Spacer()
-                
-                Button {
-                    _ = service.buyStreakFreeze(profile: profile, context: modelContext)
-                    HapticsService.shared.tick()
-                } label: {
-                    Text("Buy")
-                        .font(KPFont.bodySmall())
-                        .fontWeight(.bold)
-                        .foregroundColor(.white)
-                        .padding(.horizontal, KPSpacing.md)
-                        .frame(minHeight: 44)
-                        .background(Capsule().fill(KPColor.Brand.primary))
+                .accessibilityElement(children: .combine)
+            }
+            .padding(.bottom, KPSpacing.sm)
+            Spacer(minLength: 0)
+            AssetPlaceholder("hero-scepter", systemIcon: "person.fill", height: 100)
+        }
+        .padding(.bottom, -KPSpacing.sm)
+    }
+
+    // MARK: - Week
+
+    private var week: some View {
+        let today = player.daily.day
+        // The fixed date the count starts from, Jan 1, 1970, was a Thursday.
+        let monday = today - (today + 3) % 7
+        let names = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+        return HStack(spacing: 0) {
+            ForEach(0..<7, id: \.self) { index in
+                let day = monday + index, isDone = player.daily.finishedDays.contains(day)
+                VStack(spacing: 5) {
+                    Text(names[index]).kpText(.tiny, day == today ? KPColor.Brand.primary : KPColor.Brand.deep)
+                    if isDone {
+                        CheckBadge(size: 21)
+                    } else {
+                        Circle().strokeBorder(day == today ? KPColor.Brand.primary : KPColor.Brand.mist, lineWidth: day == today ? 2.5 : 1.5)
+                            .frame(width: 21, height: 21)
+                    }
                 }
-                .disabled(profile.coins < 50)
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(names[index].capitalized), \(isDone ? "done" : day == today ? "today" : "not done")")
             }
         }
+        .padding(.vertical, 9)
+        .kpCard(KPColor.Background.soft)
     }
-    
-    private var puzzlesList: some View {
-        VStack(spacing: KPSpacing.md) {
-            ForEach(Array(service.todaysPuzzles.enumerated()), id: \.element.id) { index, puzzle in
-                puzzleCard(index: index + 1, puzzle: puzzle)
+
+    // MARK: - Rows
+
+    @ViewBuilder
+    private func row(_ index: Int, _ puzzle: PuzzleDefinition, next: Int?) -> some View {
+        if player.daily.solved.contains(puzzle.id) {
+            base(index, puzzle) { numberedStar(index + 1) } trailing: {
+                HStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        CoinView(size: 20)
+                        Text("+\(RewardCalculator.puzzle.coins)").kpText(.label, KPColor.Accent.goldText)
+                    }
+                    HStack(spacing: 5) {
+                        CheckBadge(size: 17)
+                        Text(player.daily.missed.contains(puzzle.id) ? "Solved" : "First try").kpText(.caption, KPColor.successText).fontWeight(.bold)
+                    }
+                    .padding(.horizontal, 9)
+                    .frame(minHeight: 30)
+                    .background(Capsule().fill(Color(hex: 0xEFF9E6)))
+                }
             }
+            .kpCard()
+        } else if index == next {
+            active(index, puzzle)
+        } else {
+            base(index, puzzle) { numberedPiece(index + 1, isOpen: false) } trailing: {
+                HStack(spacing: 7) {
+                    LockBadge(size: 28)
+                    Text("Solve puzzle \(index)\nto unlock").kpText(.tiny, KPColor.Text.secondary)
+                }
+            }
+            .opacity(0.75)
+            .kpCard(KPColor.Background.soft)
         }
     }
-    
-    private func puzzleCard(index: Int, puzzle: PuzzleDefinition) -> some View {
-        let isCompleted = service.completedIDs.contains(puzzle.id)
-        
-        return Button {
-            activePuzzle = puzzle
-        } label: {
-            KPCard(background: .white) {
-                HStack {
-                    ZStack {
-                        Circle()
-                            .fill(isCompleted ? KPColor.success.opacity(0.2) : KPColor.Brand.primary.opacity(0.2))
-                            .frame(width: 50, height: 50)
-                        
-                        if isCompleted {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 24, weight: .bold))
-                                .foregroundColor(KPColor.success)
-                        } else {
-                            Text("\(index)")
-                                .font(KPFont.displaySmall())
-                                .fontWeight(.bold)
-                                .foregroundColor(KPColor.Brand.primary)
+
+    private func base(_ index: Int, _ puzzle: PuzzleDefinition, @ViewBuilder icon: () -> some View,
+                      @ViewBuilder trailing: () -> some View) -> some View {
+        HStack(spacing: KPSpacing.sm) {
+            icon()
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Puzzle \(index + 1)").kpText(.body).fontWeight(.bold)
+                Text(puzzle.theme.task).kpText(.caption, KPColor.Text.secondary)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            Spacer(minLength: 0)
+            trailing()
+        }
+        .padding(.horizontal, KPSpacing.sm)
+        .frame(minHeight: 57)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func active(_ index: Int, _ puzzle: PuzzleDefinition) -> some View {
+        HStack(spacing: KPSpacing.sm) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: KPSpacing.xs) {
+                    numberedPiece(index + 1, isOpen: true)
+                    Text("Puzzle \(index + 1)").kpText(.body).fontWeight(.bold)
+                }
+                Text(puzzle.theme.task).kpText(.caption, KPColor.Text.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            MiniBoard(fen: puzzle.fen, theme: player.progress.boardTheme, isFlipped: !puzzle.playerIsWhite, window: (6, 5),
+                      focus: puzzle.solution.prefix(1).flatMap { [String($0.prefix(2)), String($0.dropFirst(2).prefix(2))] })
+                .frame(width: 98)
+            Button("Solve") { router.route = .dailyPuzzle(id: puzzle.id) }
+                .buttonStyle(KPButtonStyle(height: 44, fillsWidth: false))
+                .accessibilityLabel("Solve puzzle \(index + 1)")
+        }
+        .padding(KPSpacing.sm)
+        .frame(minHeight: 94)
+        .kpCard(border: KPColor.Brand.primary, lineWidth: 2.5)
+        .shadow(color: KPColor.Brand.primary.opacity(0.35), radius: 8)
+    }
+
+    private func numberedStar(_ number: Int) -> some View {
+        StarView(filled: true, size: 38)
+            .overlay { Text("\(number)").font(.system(size: 15, weight: .heavy, design: .rounded)).foregroundStyle(Color(hex: 0x6B3E00)).offset(y: 2) }
+    }
+
+    private func numberedPiece(_ number: Int, isOpen: Bool) -> some View {
+        PuzzleShape()
+            .fill(isOpen ? AnyShapeStyle(KPColor.primaryFill) : AnyShapeStyle(KPColor.Brand.mist))
+            .frame(width: 36, height: 36)
+            .overlay { Text("\(number)").font(.system(size: 16, weight: .heavy, design: .rounded)).foregroundStyle(.white).offset(x: 1, y: 4) }
+    }
+
+    // MARK: - Perfect Day
+
+    private var perfectDay: some View {
+        let isDone = player.daily.perfectDayClaimed
+        return HStack(spacing: KPSpacing.sm) {
+            AssetPlaceholder("icon-trophy", systemIcon: "trophy.fill", height: 58)
+                .overlay { SparkleField(spots: [(-0.08, 0.5, 9), (1.08, 0.2, 8), (1.1, 0.7, 9)]) }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(isDone ? "Perfect Day!" : "Perfect Day").kpText(.heading)
+                (Text(isDone ? "All five first try: " : "Solve all 5 first try: ")
+                    + Text("+\(RewardCalculator.perfectDay.coins) coins").foregroundStyle(KPColor.streakText).fontWeight(.bold))
+                    .kpText(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Button { asksForFreeze = true } label: {
+                VStack(spacing: 0) {
+                    AssetPlaceholder("icon-freeze", systemIcon: "snowflake", size: 40)
+                        .overlay(alignment: .bottomTrailing) {
+                            Text("\(player.daily.freezes)").kpText(.tiny, .white).frame(width: 18, height: 18)
+                                .background(Circle().fill(KPColor.Brand.dark)).offset(x: 7, y: 2)
                         }
-                    }
-                    
-                    VStack(alignment: .leading, spacing: KPSpacing.xxs) {
-                        Text("Puzzle \(index)")
-                            .font(KPFont.bodyLarge())
-                            .fontWeight(.semibold)
-                            .foregroundColor(KPColor.Text.primary)
-                        
-                        Text(isCompleted ? "Completed · \(puzzle.themes.joined(separator: ", "))" : "\(puzzle.themes.joined(separator: ", ")) · \(puzzle.rating)")
-                            .font(KPFont.body())
-                            .foregroundColor(KPColor.Text.secondary)
-                            .lineLimit(1)
-                    }
-                    
-                    Spacer()
-                    
-                    Image(systemName: "chevron.right")
-                        .foregroundColor(KPColor.Text.secondary)
+                    Text("Streak Freeze").kpText(.tiny).lineLimit(1).fixedSize()
                 }
-                .frame(minHeight: 44)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .kpCard(radius: 13, lineWidth: 0)
             }
+            .buttonStyle(KPPressStyle())
+            .accessibilityLabel("Streak Freeze, \(player.daily.freezes) saved. Buy one")
         }
-        .buttonStyle(.plain)
+        .padding(KPSpacing.sm)
+        .kpCard(LinearGradient(colors: [Color(hex: 0xFFEFBF), KPColor.Background.gold], startPoint: .leading, endPoint: .trailing),
+                border: KPColor.Card.goldBorder)
     }
-    
-    private var perfectDayOverlay: some View {
-        ZStack {
-            Color.black.opacity(0.75).ignoresSafeArea()
-            
-            KPCard(background: .white) {
-                VStack(spacing: KPSpacing.lg) {
-                    Image(systemName: "star.circle.fill")
-                        .font(.system(size: 64))
-                        .foregroundColor(KPColor.Accent.gold)
-                    
-                    Text("Perfect Day!")
-                        .font(KPFont.displayLarge())
-                        .foregroundColor(KPColor.Text.primary)
-                    
-                    Text("5/5 first-try. Bonus +50 XP and +50 coins.")
-                        .font(KPFont.body())
-                        .foregroundColor(KPColor.Text.secondary)
-                        .multilineTextAlignment(.center)
-                    
-                    KPButton("Claim Bonus", style: .primary) {
-                        service.consumePerfectDayBonus(into: profile, context: modelContext)
-                        HapticsService.shared.checkmate()
-                    }
-                    
-                    KPButton("Later", style: .secondary) {
-                        service.dismissPerfectDay()
-                    }
-                }
-                .padding(KPSpacing.lg)
-            }
-            .padding(KPSpacing.xl)
-        }
-    }
-}
-
-private struct PuzzlePlayerScreen: View {
-    let puzzle: PuzzleDefinition
-    @Bindable var service: DailyPuzzleService
-    @Environment(\.modelContext) private var modelContext
-    @Query private var profiles: [PlayerProfile]
-    @Environment(\.dismiss) private var dismiss
-    
-    var body: some View {
-        PuzzlePlayerContainer(puzzle: puzzle) { firstTry in
-            service.markSolved(puzzleID: puzzle.id, firstTry: firstTry)
-            if let profile = profiles.first {
-                let rewards = RewardCalculator.calculateRewards(
-                    gameType: .puzzle,
-                    result: .draw,
-                    accuracy: 1.0,
-                    hintsUsed: 0,
-                    playerColor: .white
-                )
-                profile.addXP(rewards.xp)
-                profile.addCoins(rewards.coins)
-                try? modelContext.save()
-            }
-            dismiss()
-        } onWrongAttempt: {
-            service.markWrongAttempt(puzzleID: puzzle.id)
-        } onExit: {
-            dismiss()
-        }
-    }
-}
-
-/// Puzzle player that observes board moves via move-history changes.
-private struct PuzzlePlayerContainer: View {
-    let puzzle: PuzzleDefinition
-    let onSolved: (_ firstTry: Bool) -> Void
-    let onWrongAttempt: () -> Void
-    let onExit: () -> Void
-    
-    @State private var viewModel: PuzzlePlayerViewModel
-    @State private var shakeOffset: CGFloat = 0
-    
-    init(
-        puzzle: PuzzleDefinition,
-        onSolved: @escaping (_ firstTry: Bool) -> Void,
-        onWrongAttempt: @escaping () -> Void,
-        onExit: @escaping () -> Void
-    ) {
-        self.puzzle = puzzle
-        self.onSolved = onSolved
-        self.onWrongAttempt = onWrongAttempt
-        self.onExit = onExit
-        _viewModel = State(initialValue: PuzzlePlayerViewModel(puzzle: puzzle))
-    }
-    
-    var body: some View {
-        ZStack {
-            KPColor.Background.soft.ignoresSafeArea()
-            
-            VStack(spacing: KPSpacing.lg) {
-                HStack {
-                    VStack(alignment: .leading, spacing: KPSpacing.xxs) {
-                        Text(puzzle.themes.first?.capitalized ?? "Puzzle")
-                            .font(KPFont.displaySmall())
-                            .foregroundColor(KPColor.Text.primary)
-                        Text("Rating \(puzzle.rating)")
-                            .font(KPFont.captionLarge())
-                            .foregroundColor(KPColor.Text.secondary)
-                    }
-                    Spacer()
-                    Text(viewModel.sideToMoveLabel)
-                        .font(KPFont.bodySmall())
-                        .fontWeight(.semibold)
-                        .foregroundColor(KPColor.Brand.primary)
-                }
-                .padding(.horizontal, KPSpacing.lg)
-                
-                BoardView(viewModel: viewModel.gameViewModel)
-                    .padding(.horizontal, KPSpacing.md)
-                    .offset(x: shakeOffset)
-                    .onChange(of: viewModel.gameViewModel.gameState.moveHistory.count) { oldCount, newCount in
-                        if newCount > oldCount {
-                            let beforeFirstTry = viewModel.solvedOnFirstTry
-                            viewModel.handleBoardInteraction()
-                            if !viewModel.solvedOnFirstTry && beforeFirstTry {
-                                onWrongAttempt()
-                            }
-                        }
-                    }
-                
-                KPCard(background: .white) {
-                    HStack {
-                        Image(systemName: viewModel.statusIcon)
-                            .foregroundColor(viewModel.statusColor)
-                        Text(viewModel.statusMessage)
-                            .font(KPFont.body())
-                            .foregroundColor(KPColor.Text.primary)
-                        Spacer()
-                    }
-                }
-                .padding(.horizontal, KPSpacing.lg)
-                
-                if viewModel.isSolved {
-                    KPButton("Continue", style: .primary) {
-                        onSolved(viewModel.solvedOnFirstTry)
-                    }
-                    .padding(.horizontal, KPSpacing.lg)
-                }
-            }
-            .padding(.vertical, KPSpacing.lg)
-        }
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(action: onExit) {
-                    HStack(spacing: KPSpacing.xs) {
-                        Image(systemName: "chevron.left")
-                        Text("Back")
-                    }
-                    .foregroundColor(KPColor.Brand.primary)
-                }
-            }
-        }
-        .onChange(of: viewModel.shouldShake) { _, shouldShake in
-            guard shouldShake else { return }
-            HapticsService.shared.rigid()
-            withAnimation(.default) { shakeOffset = 10 }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                withAnimation(.default) { shakeOffset = -10 }
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-                withAnimation(.default) { shakeOffset = 0 }
-            }
-            viewModel.clearShake()
-        }
-    }
-}
-
-struct CircularProgressView: View {
-    let progress: Double
-    
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(KPColor.Card.border, lineWidth: 6)
-                .frame(width: 60, height: 60)
-            
-            Circle()
-                .trim(from: 0, to: progress)
-                .stroke(KPColor.success, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                .frame(width: 60, height: 60)
-                .rotationEffect(.degrees(-90))
-            
-            Text("\(Int(progress * 5))/5")
-                .font(KPFont.bodySmall())
-                .fontWeight(.bold)
-                .foregroundColor(KPColor.Text.primary)
-        }
-        .accessibilityLabel("\(Int(progress * 5)) of 5 puzzles complete")
-    }
-}
-
-#Preview {
-    DailyPuzzlesView()
-        .modelContainer(for: PlayerProfile.self, inMemory: true)
 }

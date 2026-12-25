@@ -1,426 +1,323 @@
 import SwiftUI
-import SwiftData
-
-private enum PathSession: Identifiable {
-    case bot(BotDefinition)
-    case puzzles(nodeId: String, title: String, themes: [String], count: Int)
-    case drill(DrillDefinition, nodeId: String)
-    
-    var id: String {
-        switch self {
-        case .bot(let bot): return "bot-\(bot.id)"
-        case .puzzles(let nodeId, _, _, _): return "puzzles-\(nodeId)"
-        case .drill(_, let nodeId): return "drill-\(nodeId)"
-        }
-    }
-}
 
 struct PathMapView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var profiles: [PlayerProfile]
-    
-    @State private var store = PathProgressStore()
-    @State private var selectedNode: PathNode?
-    @State private var activeSession: PathSession?
-    
-    private var profile: PlayerProfile? { profiles.first }
-    
+    @Environment(PlayerStore.self) private var player
+
     var body: some View {
-        NavigationStack {
-            ZStack {
-                KPColor.Background.soft.ignoresSafeArea()
-                AssetPlaceholder("bg-chess-pattern", systemIcon: "square.grid.3x3", size: 280)
-                    .opacity(0.1)
-                    .allowsHitTesting(false)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                
-                ScrollView {
-                    VStack(spacing: KPSpacing.xxxl) {
-                        pathyCoachBanner
-                        
-                        ForEach(Array(store.chapters.enumerated()), id: \.offset) { chapterIndex, chapter in
-                            VStack(spacing: KPSpacing.xl) {
-                                chapterHeader(chapterIndex + 1)
-                                
-                                ForEach(chapter) { node in
-                                    nodeView(node)
-                                        .onTapGesture {
-                                            switch node.state {
-                                            case .available, .completed, .inProgress:
-                                                selectedNode = node
-                                            case .locked:
-                                                break
-                                            }
-                                        }
-                                        .accessibilityElement(children: .combine)
-                                        .accessibilityLabel("\(node.title), \(accessibilityState(node.state))")
-                                        .accessibilityAddTraits(node.state.isInteractable ? .isButton : [])
-                                }
-                            }
-                        }
+        let states = player.nodeStates
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(spacing: KPSpacing.md) {
+                    KPHeader()
+                    ForEach(PathData.chapters) { chapter in
+                        ChapterMap(chapter: chapter, states: states, currentID: player.currentNode?.id).id(chapter.id)
                     }
-                    .padding()
-                    .padding(.bottom, 80)
                 }
+                .padding(.top, 2)
+                .padding(.bottom, KPSpacing.md)
             }
-            .background(KPColor.Background.soft)
-            .navigationTitle("Your Path")
-            .sheet(item: $selectedNode) { node in
-                nodeDetailSheet(node)
-            }
-            .fullScreenCover(item: $activeSession) { session in
-                sessionView(session)
-            }
+            .scrollIndicators(.hidden)
             .onAppear {
-                store.applyProgress()
+                guard let id = player.currentNode.flatMap({ PathData.chapter(ofNode: $0.id)?.id }), id > 1 else { return }
+                scroll.scrollTo(id, anchor: .top)
             }
         }
     }
-    
-    private var pathyCoachBanner: some View {
-        HStack(spacing: KPSpacing.md) {
-            AssetPlaceholder("pathy-point", systemIcon: "figure.wave", size: 56)
-            Text("Pathy: beat the glowing node to keep climbing.")
-                .font(KPFont.bodySmall())
-                .foregroundColor(KPColor.Text.primary)
-            Spacer(minLength: 0)
-        }
-        .padding(KPSpacing.md)
-        .background(
-            RoundedRectangle(cornerRadius: KPRadius.lg)
-                .fill(KPColor.Background.base)
-        )
-    }
-    
-    private func chapterHeader(_ chapter: Int) -> some View {
-        HStack {
-            Text("Chapter \(chapter)")
-                .font(KPFont.displayMedium())
-                .foregroundColor(KPColor.Brand.primary)
-            Spacer()
-        }
-    }
-    
-    private func nodeView(_ node: PathNode) -> some View {
-        HStack(spacing: KPSpacing.md) {
-            nodeIcon(node)
-            
-            VStack(alignment: .leading, spacing: KPSpacing.xxs) {
-                Text(node.title)
-                    .font(KPFont.bodyLarge())
-                    .fontWeight(.semibold)
-                    .foregroundColor(nodeTextColor(node.state))
-                
-                nodeStateLabel(node.state)
-            }
-            
-            Spacer()
-            
-            if case .completed(let stars) = node.state {
-                HStack(spacing: 2) {
-                    ForEach(0..<stars, id: \.self) { _ in
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 12))
-                            .foregroundColor(KPColor.Accent.gold)
+}
+
+/// One chapter: its ribbon, the winding trail, every stop and the trophy at the end.
+private struct ChapterMap: View {
+    let chapter: Chapter
+    let states: [String: NodeState]
+    let currentID: String?
+    @Environment(AppRouter.self) private var router
+    @State private var nudged: String?
+    @State private var nudges: CGFloat = 0
+
+    /// Stop centers: across as a fraction, down in points. The trophy always takes the last place.
+    private static let spots: [(x: CGFloat, y: CGFloat)] = [(0.25, 54), (0.64, 60), (0.79, 190), (0.42, 268), (0.2, 400), (0.62, 478)]
+    /// Where the hero stands while pointing at each stop, and which way they face.
+    private static let heroSpots: [(x: CGFloat, y: CGFloat, faces: CGFloat)] = [
+        (0.46, 168, 1), (0.38, 158, -1), (0.47, 160, -1), (0.74, 320, 1), (0.5, 380, 1), (0.88, 520, 1)
+    ]
+    private static let trophyY: CGFloat = 636
+    private static let height: CGFloat = 730
+
+    private var stops: [PathNode] { chapter.nodes.filter { $0.type != .trophy } }
+
+    var body: some View {
+        VStack(spacing: KPSpacing.sm) {
+            RibbonBanner(title: "Chapter \(chapter.id): \(chapter.name)")
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                ZStack(alignment: .topLeading) {
+                    scenery(width)
+                    trail(width)
+                    ForEach(Array(stops.enumerated()), id: \.element.id) { index, node in
+                        PathStop(node: node, state: states[node.id] ?? .locked) { press(node) }
+                            .modifier(ShakeEffect(count: nudged == node.id ? nudges : 0))
+                            .position(x: Self.spots[index].x * width, y: Self.spots[index].y + 12)
+                    }
+                    if let index = stops.firstIndex(where: { $0.id == currentID }) { hero(index, width) }
+                    if let trophy = chapter.nodes.last {
+                        ChapterTrophy(chapter: chapter.id, state: states[trophy.id] ?? .locked) { press(trophy) }
+                            .modifier(ShakeEffect(count: nudged == trophy.id ? nudges : 0))
+                            .position(x: width / 2, y: Self.trophyY)
                     }
                 }
-            } else if case .locked = node.state {
-                Image(systemName: "lock.fill")
-                    .foregroundColor(KPColor.Text.secondary)
             }
-        }
-        .padding(KPSpacing.md)
-        .frame(minHeight: 44)
-        .background(
-            RoundedRectangle(cornerRadius: KPRadius.lg)
-                .fill(nodeFillColor(node.state))
-                .overlay(
-                    RoundedRectangle(cornerRadius: KPRadius.lg)
-                        .stroke(nodeBorderColor(node.state), lineWidth: 2)
-                )
-        )
-        .opacity(nodeOpacity(node.state))
-    }
-    
-    private func nodeIcon(_ node: PathNode) -> some View {
-        ZStack {
-            Circle()
-                .fill(nodeIconBackground(node.state))
-                .frame(width: 44, height: 44)
-            
-            switch node.type {
-            case .bot(let botId):
-                AssetPlaceholder("bot-\(botId)-neutral", systemIcon: "person.circle", size: 36)
-            case .puzzle:
-                AssetPlaceholder("icon-puzzles", systemIcon: "puzzlepiece.fill", size: 28)
-            case .drill:
-                AssetPlaceholder("node-drill", systemIcon: "stopwatch.fill", size: 28)
-            case .trophy:
-                AssetPlaceholder("node-trophy", systemIcon: "trophy.fill", size: 28)
-            }
+            .frame(height: Self.height)
         }
     }
-    
-    private func nodeStateLabel(_ state: NodeState) -> some View {
-        let (text, color): (String, Color) = {
-            switch state {
-            case .locked: return ("Locked", KPColor.Text.secondary)
-            case .available: return ("Available", KPColor.Brand.primary)
-            case .inProgress: return ("In Progress", KPColor.Accent.gold)
-            case .completed: return ("Completed", KPColor.success)
-            }
-        }()
-        
-        return Text(text)
-            .font(KPFont.captionLarge())
-            .foregroundColor(color)
+
+    private func press(_ node: PathNode) {
+        if states[node.id]?.isOpen == true {
+            router.open(node)
+        } else {
+            nudged = node.id
+            HapticsService.shared.rigid()
+            withAnimation(.linear(duration: 0.35)) { nudges += 1 }
+        }
     }
-    
-    private func nodeDetailSheet(_ node: PathNode) -> some View {
-        VStack(spacing: KPSpacing.xl) {
-            Text(node.title)
-                .font(KPFont.displayLarge())
-                .foregroundColor(KPColor.Text.primary)
-            
-            switch node.type {
-            case .bot(let botId):
-                if let bot = BotRoster.bot(withId: botId) {
-                    botDetailView(bot)
+
+    private func hero(_ index: Int, _ width: CGFloat) -> some View {
+        let spot = Self.heroSpots[index]
+        return HeroPointer()
+            .scaleEffect(x: spot.faces)
+            .position(x: spot.x * width, y: spot.y)
+            .allowsHitTesting(false)
+    }
+
+    private func trail(_ width: CGFloat) -> some View {
+        var points = stops.indices.map { CGPoint(x: Self.spots[$0].x * width, y: Self.spots[$0].y) }
+        points.append(CGPoint(x: width / 2, y: Self.trophyY - 30))
+        let reached = stops.lastIndex { states[$0.id]?.isOpen == true } ?? (states[chapter.nodes[0].id]?.isOpen == true ? 0 : -1)
+        let isDone = chapter.nodes.last.flatMap { states[$0.id]?.isOpen } ?? false
+        return ZStack {
+            TrailShape(points: points)
+                .stroke(KPColor.Brand.mist.opacity(0.8), style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: [8, 11]))
+            if reached >= 0 {
+                TrailShape(points: Array(points.prefix(isDone ? points.count : reached + 1)))
+                    .stroke(KPColor.Brand.light, style: StrokeStyle(lineWidth: 5.5, lineCap: .round, dash: [8, 11]))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func scenery(_ width: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            castle(82).position(x: width * 0.9, y: 66)
+            castle(60).position(x: width * 0.1, y: 190)
+            castle(74).position(x: width * 0.1, y: 545)
+            castle(66).position(x: width * 0.92, y: 372)
+            ghost("queen", 92).position(x: width * 0.07, y: 78)
+            ghost("king", 100).position(x: width * 0.94, y: 262)
+            ghost("pawn", 92).position(x: width * 0.08, y: 300)
+            ghost("rook", 80).position(x: width * 0.9, y: 650)
+            ghost("knight", 74).position(x: width * 0.09, y: 672)
+            cloud.position(x: width * 0.44, y: 8)
+            cloud.position(x: width * 0.6, y: 146)
+            cloud.position(x: width * 0.86, y: 470)
+            cloud.position(x: width * 0.33, y: 560)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func castle(_ size: CGFloat) -> some View {
+        AssetPlaceholder("scene-castle", systemIcon: "building.columns", size: size).saturation(0.6).opacity(0.24)
+    }
+
+    private func ghost(_ kind: String, _ size: CGFloat) -> some View {
+        AssetPlaceholder("piece-w-\(kind)", systemIcon: "crown", size: size).colorMultiply(KPColor.Brand.mist).opacity(0.26)
+    }
+
+    private var cloud: some View {
+        Image(systemName: "cloud.fill").font(.system(size: 34)).foregroundStyle(KPColor.Background.lavender.opacity(0.8))
+    }
+}
+
+/// Smooth line through the stops.
+private struct TrailShape: Shape {
+    let points: [CGPoint]
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        for index in points.indices.dropLast() {
+            let a = points[max(0, index - 1)], b = points[index], c = points[index + 1], d = points[min(points.count - 1, index + 2)]
+            path.addCurve(to: c, control1: CGPoint(x: b.x + (c.x - a.x) / 5, y: b.y + (c.y - a.y) / 5),
+                          control2: CGPoint(x: c.x - (d.x - b.x) / 5, y: c.y - (d.y - b.y) / 5))
+        }
+        return path
+    }
+}
+
+private struct HeroPointer: View {
+    @State private var isUp = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        AssetPlaceholder("hero-point", systemIcon: "figure.wave", height: 104)
+            .background(alignment: .bottom) { Ellipse().fill(KPColor.Brand.deep.opacity(0.12)).frame(width: 70, height: 12).offset(y: 5) }
+            .offset(y: isUp ? -4 : 2)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { isUp = true }
+            }
+    }
+}
+
+/// A stop on the trail: opponent, puzzle set or drill.
+private struct PathStop: View {
+    let node: PathNode
+    let state: NodeState
+    let action: () -> Void
+
+    private var isLocked: Bool { !state.isOpen }
+    private var isCurrent: Bool { state == .current }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                marker
+                    .overlay(alignment: .bottomTrailing) { badge.offset(x: 3, y: 2) }
+                    .background { if isCurrent { CurrentGlow(size: 104) } }
+                if isLocked {
+                    Text("???").kpText(.label, KPColor.Text.secondary)
+                } else {
+                    StarRow(stars: state.stars, size: 17, isArched: true)
                 }
-            case .puzzle(let theme, let count):
-                Text("\(count) \(theme) puzzles")
-                    .font(KPFont.body())
-                    .foregroundColor(KPColor.Text.secondary)
-            case .drill(let id):
-                Text("Complete the \(id) drill")
-                    .font(KPFont.body())
-                    .foregroundColor(KPColor.Text.secondary)
-            case .trophy:
-                Text("Chapter trophy — finish every node in this chapter")
-                    .font(KPFont.body())
-                    .foregroundColor(KPColor.Text.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            
-            if case .locked = node.state {
-                Text("Beat the previous node to unlock")
-                    .font(KPFont.captionLarge())
-                    .foregroundColor(KPColor.Text.secondary)
-            } else {
-                KPButton(challengeTitle(for: node), style: .primary) {
-                    startNode(node)
-                }
-            }
-            
-            KPButton("Back", style: .secondary) {
-                selectedNode = nil
             }
         }
-        .padding(KPSpacing.xl)
-        .presentationDetents([.medium, .large])
+        .buttonStyle(KPPressStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isLocked ? "Locked stop" : node.title)
+        .accessibilityValue(isLocked ? "" : isCurrent ? "Up next" : "\(state.stars) of 3 stars")
+        .accessibilityHint(isLocked ? "Finish the stop before it to open this one" : "")
+        .accessibilityAddTraits(.isButton)
     }
-    
-    private func challengeTitle(for node: PathNode) -> String {
-        switch node.type {
-        case .bot: return "Challenge"
-        case .puzzle: return "Solve Puzzles"
-        case .drill: return "Start Drill"
-        case .trophy: return "Claim Trophy"
-        }
-    }
-    
-    private func startNode(_ node: PathNode) {
-        selectedNode = nil
-        switch node.type {
-        case .bot(let botId):
-            if let bot = BotRoster.bot(withId: botId) {
-                activeSession = .bot(bot)
-            }
-        case .puzzle(let theme, let count):
-            activeSession = .puzzles(
-                nodeId: node.id,
-                title: node.title,
-                themes: PathPuzzleThemes.themes(for: theme),
-                count: count
-            )
-        case .drill(let id):
-            if let drill = DrillCatalog.drill(id: id) {
-                activeSession = .drill(drill, nodeId: node.id)
-            }
-        case .trophy(let chapter):
-            activeSession = .puzzles(
-                nodeId: node.id,
-                title: "Chapter \(chapter) Trophy",
-                themes: PathPuzzleThemes.chapterGauntletThemes(chapter: chapter),
-                count: 3
-            )
-        }
-    }
-    
+
     @ViewBuilder
-    private func sessionView(_ session: PathSession) -> some View {
-        switch session {
-        case .bot(let bot):
-            NavigationStack {
-                BotGameView(bot: bot)
+    private var marker: some View {
+        switch node.type {
+        case .bot(let id):
+            if let bot = BotRoster.bot(withId: id) {
+                BotPortrait(bot: bot, size: isCurrent ? 82 : 64, isRound: true)
+                    .overlay { if isCurrent { Circle().strokeBorder(KPColor.Brand.primary, lineWidth: 3) } }
+                    .saturation(isLocked ? 0 : 1)
+                    .opacity(isLocked ? 0.65 : 1)
             }
-        case .puzzles(let nodeId, let title, let themes, let count):
-            PathPuzzleSessionView(
-                nodeId: nodeId,
-                title: title,
-                themes: themes,
-                count: count
-            ) { stars in
-                completePathNode(id: nodeId, stars: stars, isTrophy: nodeId.contains("trophy"))
-                activeSession = nil
+        case .puzzles, .trophy:
+            tile(RoundedRectangle(cornerRadius: 14, style: .continuous)) {
+                PuzzleShape().fill(.white).frame(width: 30, height: 30)
             }
-        case .drill(let drill, let nodeId):
-            DrillGameView(drill: drill) { stars in
-                completePathNode(id: nodeId, stars: max(stars, stars > 0 ? stars : 0), isTrophy: false)
-                activeSession = nil
-            }
+        case .drill:
+            tile(HexagonShape()) { Image(systemName: "stopwatch").font(.system(size: 28, weight: .bold)).foregroundStyle(.white) }
         }
     }
-    
-    private func completePathNode(id: String, stars: Int, isTrophy: Bool) {
-        guard stars > 0 else { return }
-        if isTrophy, let profile {
-            let chapter: Int = {
-                if id.hasPrefix("c3") { return 3 }
-                if id.hasPrefix("c2") { return 2 }
-                return 1
-            }()
-            let rewards = RewardCalculator.calculateRewards(
-                gameType: .trophy,
-                result: .checkmate(winner: .white),
-                accuracy: 1.0,
-                hintsUsed: 0,
-                playerColor: .white
-            )
-            profile.addXP(rewards.xp)
-            profile.addCoins(rewards.coins)
-            let badge = Badge(id: "ch\(chapter)", name: "Chapter \(chapter) Complete")
-            if !profile.badges.contains(where: { $0.id == badge.id }) {
-                profile.badges.append(badge)
+
+    private func tile(_ shape: some InsettableShape, @ViewBuilder icon: () -> some View) -> some View {
+        shape.fill(.white)
+            .overlay { shape.strokeBorder(KPColor.Card.border, lineWidth: 1) }
+            .overlay {
+                shape.inset(by: 5)
+                    .fill(isLocked ? LinearGradient(colors: [KPColor.Brand.mist, Color(hex: 0xA9A0CC)], startPoint: .top, endPoint: .bottom)
+                          : KPColor.primaryFill)
             }
-            try? modelContext.save()
-        }
-        store.completeNode(id: id, stars: stars, profile: profile, context: modelContext)
+            .overlay { icon() }
+            .frame(width: 62, height: 64)
+            .shadow(color: KPColor.Brand.deep.opacity(0.18), radius: 4, y: 3)
     }
-    
-    private func botDetailView(_ bot: BotDefinition) -> some View {
-        VStack(spacing: KPSpacing.md) {
-            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.circle", size: 100)
-            
-            Text(bot.persona)
-                .font(KPFont.body())
-                .foregroundColor(KPColor.Text.secondary)
-                .multilineTextAlignment(.center)
-            
-            HStack {
-                Text("Difficulty:")
-                    .font(KPFont.bodySmall())
-                    .foregroundColor(KPColor.Text.secondary)
-                
-                HStack(spacing: KPSpacing.xxs) {
-                    ForEach(0..<bot.difficultyTier, id: \.self) { _ in
-                        Circle()
-                            .fill(KPColor.Brand.primary)
-                            .frame(width: 8, height: 8)
-                    }
+
+    @ViewBuilder
+    private var badge: some View {
+        switch state {
+        case .locked: LockBadge(size: 24).overlay { Circle().strokeBorder(.white, lineWidth: 2) }
+        case .done: CheckBadge(size: 24, color: KPColor.Brand.primary).overlay { Circle().strokeBorder(.white, lineWidth: 2) }
+        case .current: EmptyView()
+        }
+    }
+}
+
+/// Soft purple light that breathes around the stop you're on.
+private struct CurrentGlow: View {
+    let size: CGFloat
+    @State private var isWide = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Circle()
+            .fill(RadialGradient(colors: [KPColor.Brand.light.opacity(0.75), KPColor.Brand.light.opacity(0)], center: .center,
+                                 startRadius: size * 0.3, endRadius: size * 0.62))
+            .frame(width: size * 1.25, height: size * 1.25)
+            .scaleEffect(isWide ? 1.1 : 0.95)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { isWide = true }
+            }
+    }
+}
+
+private struct ChapterTrophy: View {
+    let chapter: Int
+    let state: NodeState
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .bottom) {
+                podium
+                VStack(spacing: -10) {
+                    AssetPlaceholder("icon-trophy-shield", systemIcon: "trophy.fill", height: 92)
+                        .saturation(state.isOpen ? 1 : 0.15)
+                        .opacity(state.isOpen ? 1 : 0.75)
+                    Color.clear.frame(height: 62)
                 }
+                Text(label)
+                    .kpText(.caption, .white)
+                    .fontWeight(.bold)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 5)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(KPColor.primaryFill))
+                    .padding(.bottom, 8)
             }
-            
-            Text("Weakness: \(bot.weaknessHint)")
-                .font(KPFont.captionLarge())
-                .foregroundColor(KPColor.Text.secondary)
-                .padding(KPSpacing.sm)
-                .background(
-                    RoundedRectangle(cornerRadius: KPRadius.sm)
-                        .fill(KPColor.Background.soft)
-                )
+            .overlay { if state.isOpen { SparkleField(spots: [(0.16, 0.12, 14), (0.84, 0.1, 13), (0.24, 0.42, 9), (0.78, 0.44, 15)]) } }
         }
+        .buttonStyle(KPPressStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(state.isOpen ? "Chapter \(chapter) trophy" : "Chapter \(chapter) trophy, locked")
+        .accessibilityAddTraits(.isButton)
     }
-    
-    private func accessibilityState(_ state: NodeState) -> String {
-        switch state {
-        case .locked: return "locked"
-        case .available: return "available"
-        case .inProgress: return "in progress"
-        case .completed(let stars): return "completed with \(stars) stars"
-        }
-    }
-    
-    private func nodeFillColor(_ state: NodeState) -> Color {
-        switch state {
-        case .locked: return KPColor.Card.border.opacity(0.2)
-        case .available, .inProgress: return KPColor.Background.base
-        case .completed: return KPColor.success.opacity(0.1)
-        }
-    }
-    
-    private func nodeBorderColor(_ state: NodeState) -> Color {
-        switch state {
-        case .locked: return KPColor.Card.border
-        case .available: return KPColor.Brand.primary
-        case .inProgress: return KPColor.Accent.gold
-        case .completed: return KPColor.success
-        }
-    }
-    
-    private func nodeTextColor(_ state: NodeState) -> Color {
-        switch state {
-        case .locked: return KPColor.Text.secondary
-        default: return KPColor.Text.primary
-        }
-    }
-    
-    private func nodeIconBackground(_ state: NodeState) -> Color {
-        switch state {
-        case .locked: return KPColor.Card.border.opacity(0.3)
-        case .available: return KPColor.Brand.primary.opacity(0.2)
-        case .inProgress: return KPColor.Accent.gold.opacity(0.2)
-        case .completed: return KPColor.success.opacity(0.2)
-        }
-    }
-    
-    private func nodeIconColor(_ state: NodeState) -> Color {
-        switch state {
-        case .locked: return KPColor.Text.secondary
-        case .available: return KPColor.Brand.primary
-        case .inProgress: return KPColor.Accent.gold
-        case .completed: return KPColor.success
-        }
-    }
-    
-    private func nodeOpacity(_ state: NodeState) -> Double {
-        switch state {
-        case .locked: return 0.6
-        default: return 1.0
-        }
-    }
-}
 
-private extension NodeState {
-    var isInteractable: Bool {
-        switch self {
-        case .locked: return false
-        default: return true
+    private var label: String {
+        switch state {
+        case .done: return "Chapter \(chapter)\nComplete!"
+        case .current: return "Win the\ntrophy"
+        case .locked: return "Chapter \(chapter)\nTrophy"
         }
     }
-}
 
-extension BotDefinition: Hashable {
-    static func == (lhs: BotDefinition, rhs: BotDefinition) -> Bool {
-        lhs.id == rhs.id
+    private var podium: some View {
+        ZStack(alignment: .bottom) {
+            step(width: 184, height: 42, top: Color(hex: 0xF1EFF6), side: Color(hex: 0xD6D1E4))
+            step(width: 130, height: 34, top: KPColor.Accent.goldLight, side: KPColor.Accent.gold).padding(.bottom, 22)
+            step(width: 96, height: 26, top: Color(hex: 0xFFE68A), side: Color(hex: 0xE8960F)).padding(.bottom, 40)
+        }
+        .saturation(state.isOpen ? 1 : 0.3)
     }
-    
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-    }
-}
 
-#Preview {
-    PathMapView()
-        .modelContainer(for: PlayerProfile.self, inMemory: true)
+    /// A short cylinder.
+    private func step(width: CGFloat, height: CGFloat, top: Color, side: Color) -> some View {
+        let lid = width * 0.2
+        return ZStack(alignment: .top) {
+            VStack(spacing: -lid / 2) {
+                Rectangle().fill(side).frame(width: width, height: height - lid / 2).padding(.top, lid / 2)
+                Ellipse().fill(side).frame(width: width, height: lid)
+            }
+            Ellipse().fill(top).frame(width: width, height: lid)
+        }
+    }
 }

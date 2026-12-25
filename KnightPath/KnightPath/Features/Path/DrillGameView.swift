@@ -1,186 +1,127 @@
 import SwiftUI
-import ChessKit
 
+/// A drill from the path: a short brief, then the board against the clock or a move limit.
 struct DrillGameView: View {
-    let drill: DrillDefinition
-    let onFinished: (Int) -> Void
-    
-    @Environment(\.dismiss) private var dismiss
-    @State private var viewModel: GameViewModel
-    @State private var secondsRemaining: Int
-    @State private var playerPlies = 0
-    @State private var finished = false
-    @State private var resultStars = 0
-    @State private var statusText: String
-    
-    init(drill: DrillDefinition, onFinished: @escaping (Int) -> Void) {
-        self.drill = drill
-        self.onFinished = onFinished
-        _viewModel = State(initialValue: GameViewModel(fen: drill.fen))
-        _secondsRemaining = State(initialValue: drill.timeLimitSeconds ?? 0)
-        _statusText = State(initialValue: drill.objective)
+    let node: PathNode
+    @State private var session: DrillSession
+    @State private var hasStarted = false
+    @State private var payout: PlayerProgress.Payout?
+    @Environment(PlayerStore.self) private var player
+    @Environment(AppRouter.self) private var router
+
+    init(node: PathNode, drill: DrillDefinition) {
+        self.node = node
+        _session = State(initialValue: DrillSession(drill: drill))
     }
-    
+
     var body: some View {
-        NavigationStack {
-            VStack(spacing: KPSpacing.lg) {
-                header
-                
-                BoardView(viewModel: viewModel)
-                    .padding(.horizontal, KPSpacing.md)
-                    .onChange(of: viewModel.gameState.moveHistory.count) { oldCount, newCount in
-                        guard newCount > oldCount else { return }
-                        handlePly()
-                    }
-                
-                Text(statusText)
-                    .font(KPFont.body())
-                    .foregroundColor(KPColor.Text.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-                
-                if finished {
-                    KPButton("Collect \(resultStars)★", style: .primary) {
-                        onFinished(resultStars)
-                        dismiss()
-                    }
-                    .padding(.horizontal, KPSpacing.xl)
-                } else {
-                    HStack {
-                        KPButton("Resign", style: .secondary) {
-                            finish(stars: 0, message: "Drill abandoned")
-                        }
-                        KPButton("Hint", style: .secondary) {
-                            statusText = "Look for checks and forcing moves."
-                        }
-                    }
-                    .padding(.horizontal, KPSpacing.lg)
+        ZStack {
+            KPBackdrop()
+            if let payout {
+                SetDoneView(title: "Drill passed!", text: session.drill.title, stars: payout.rewards.stars, payout: payout) {
+                    router.continuePath(to: player.currentNode)
                 }
+            } else {
+                table
+                if !hasStarted { brief } else if case .failed(let why) = session.outcome { failed(why) }
             }
-            .padding(.vertical, KPSpacing.md)
-            .navigationTitle(drill.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
-                }
+        }
+        .onDisappear { session.stop() }
+        .onChange(of: session.outcome) { _, outcome in
+            guard case .passed(let stars) = outcome else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(800))
+                withAnimation(.spring) { payout = player.update { $0.finishNode(node, stars: stars) } }
             }
-            .onAppear { startTimerIfNeeded() }
         }
     }
-    
-    private var header: some View {
-        HStack {
-            AssetPlaceholder("pathy-teach", systemIcon: "stopwatch", size: 40)
-            VStack(alignment: .leading, spacing: KPSpacing.xxs) {
-                Text(drill.objective)
-                    .font(KPFont.bodySmall())
-                    .foregroundColor(KPColor.Text.primary)
-                if let limit = drill.moveLimit {
-                    Text("Moves left: \(max(0, limit - playerPlies))")
-                        .font(KPFont.captionLarge())
-                        .foregroundColor(KPColor.Text.secondary)
-                }
+
+    private var table: some View {
+        VStack(spacing: KPSpacing.md) {
+            Text(session.drill.title)
+                .kpText(.title)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .overlay(alignment: .leading) { KPIconButton(systemName: "xmark", label: "Close") { router.route = nil } }
+                .padding(.horizontal, KPSpacing.md)
+            Text(session.drill.objective).kpText(.label, KPColor.Text.secondary).multilineTextAlignment(.center).padding(.horizontal, KPSpacing.lg)
+            counter
+            Spacer(minLength: 0)
+            BoardView(game: session.game, theme: player.progress.boardTheme)
+                .overlay { PromotionPicker(game: session.game) }
+                .padding(.leading, 6)
+                .padding(.trailing, 10)
+                .frame(maxWidth: 620)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                AssetPlaceholder("pathy-teach", systemIcon: "figure.wave", height: 92)
+                KPBubble(text: session.drill.tip, role: .label)
+                Spacer(minLength: 0)
             }
-            Spacer()
-            if drill.timeLimitSeconds != nil {
-                Text("\(secondsRemaining)s")
-                    .font(KPFont.displaySmall())
-                    .foregroundColor(secondsRemaining <= 10 ? KPColor.danger : KPColor.Brand.primary)
-                    .accessibilityLabel("\(secondsRemaining) seconds remaining")
-            }
+            .padding(.horizontal, KPSpacing.md)
+            .accessibilityElement(children: .combine)
+        }
+        .padding(.vertical, KPSpacing.xs)
+    }
+
+    /// Time or moves left, as a hexagon that empties.
+    private var counter: some View {
+        let isTimed = session.drill.timeLimitSeconds != nil
+        let left = isTimed ? session.secondsLeft : session.movesLeft ?? 0
+        let total = session.drill.timeLimitSeconds ?? session.drill.moveLimit ?? 1
+        let isLow = Double(left) <= Double(total) * 0.2
+        return HStack(spacing: KPSpacing.sm) {
+            Image(systemName: isTimed ? "stopwatch" : "figure.walk")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 42, height: 46)
+                .background(HexagonShape().fill(isLow ? AnyShapeStyle(KPColor.danger) : AnyShapeStyle(KPColor.primaryFill)))
+            KPProgressBar(progress: Double(left) / Double(total), height: 13,
+                          fill: isLow ? AnyShapeStyle(KPColor.danger) : AnyShapeStyle(KPColor.primaryFill))
+            Text(isTimed ? "\(left)s" : "\(left)")
+                .kpText(.heading, isLow ? KPColor.dangerText : KPColor.Text.primary)
+                .monospacedDigit()
+                .frame(minWidth: 40, alignment: .trailing)
         }
         .padding(.horizontal, KPSpacing.lg)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isTimed ? "\(left) seconds left" : "\(left) moves left")
     }
-    
-    private func handlePly() {
-        guard !finished else { return }
-        
-        // Count only player plies (odd/even depending on side to move at start).
-        let playerColor: PieceColor = drill.playerIsWhite ? .white : .black
-        let previousMover = viewModel.gameState.currentPlayer.opposite
-        if previousMover == playerColor {
-            playerPlies += 1
-        }
-        
-        if case .over(let result) = viewModel.phase {
-            switch result {
-            case .checkmate(let winner) where winner == playerColor:
-                let stars = starsForSuccess()
-                finish(stars: stars, message: "Checkmate! \(stars)★")
-            case .checkmate:
-                finish(stars: 0, message: "You were checkmated")
-            case .stalemate, .draw:
-                finish(stars: 0, message: "Draw — try again for mate")
-            case .resignation:
-                finish(stars: 0, message: "Resigned")
+
+    private var brief: some View {
+        popup {
+            Image(systemName: "stopwatch").font(.system(size: 40, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 84, height: 92).background(HexagonShape().fill(KPColor.primaryFill))
+            Text(session.drill.title).kpText(.title)
+            Text(session.drill.objective).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
+            Button("Start") {
+                withAnimation(.spring) { hasStarted = true }
+                session.start()
             }
-            return
-        }
-        
-        if let limit = drill.moveLimit, playerPlies >= limit {
-            finish(stars: 0, message: "Out of moves")
-            return
-        }
-        
-        // Simple bot reply for endgame drills when it's not the player's turn.
-        if viewModel.gameState.currentPlayer != playerColor,
-           case .playing = viewModel.phase {
-            Task { await playWeakReply() }
+            .buttonStyle(.kpPrimary)
+            Button("Not yet") { router.route = nil }.buttonStyle(.kpSecondary)
         }
     }
-    
-    private func playWeakReply() async {
-        try? await Task.sleep(for: .milliseconds(400))
-        guard !finished, case .playing = viewModel.phase else { return }
-        if let move = viewModel.gameState.allLegalMoves().randomElement() {
-            await MainActor.run {
-                viewModel.apply(.play(from: move.from, to: move.to))
-            }
+
+    private func failed(_ why: String) -> some View {
+        popup {
+            AssetPlaceholder("pathy-wave", systemIcon: "figure.wave", height: 120)
+            Text("Not this time").kpText(.title)
+            Text(why).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
+            Button("Try again") { withAnimation(.spring) { session.retry() } }.buttonStyle(.kpPrimary)
+            Button("Leave") { router.route = nil }.buttonStyle(.kpSecondary)
         }
     }
-    
-    private func starsForSuccess() -> Int {
-        if let limit = drill.moveLimit {
-            let remaining = max(0, limit - playerPlies)
-            if remaining >= limit / 2 { return 3 }
-            if remaining >= 1 { return 2 }
-            return 1
+
+    private func popup(@ViewBuilder content: () -> some View) -> some View {
+        ZStack {
+            Color(hex: 0x1B1440).opacity(0.55).ignoresSafeArea()
+            VStack(spacing: KPSpacing.sm) { content() }
+                .padding(KPSpacing.lg)
+                .kpCard(KPColor.softFill, radius: KPRadius.sheet)
+                .frame(maxWidth: 330)
+                .padding(KPSpacing.lg)
         }
-        if let total = drill.timeLimitSeconds {
-            let ratio = Double(secondsRemaining) / Double(total)
-            if ratio >= 0.5 { return 3 }
-            if ratio >= 0.2 { return 2 }
-            return 1
-        }
-        return 2
-    }
-    
-    private func finish(stars: Int, message: String) {
-        finished = true
-        resultStars = stars
-        statusText = message
-        if stars > 0 {
-            HapticsService.shared.checkmate()
-            SoundService.shared.victory()
-        } else {
-            HapticsService.shared.rigid()
-        }
-    }
-    
-    private func startTimerIfNeeded() {
-        guard drill.timeLimitSeconds != nil else { return }
-        Task {
-            while !finished, secondsRemaining > 0 {
-                try? await Task.sleep(for: .seconds(1))
-                await MainActor.run {
-                    guard !finished else { return }
-                    secondsRemaining -= 1
-                    if secondsRemaining <= 0 {
-                        finish(stars: 0, message: "Time’s up")
-                    }
-                }
-            }
-        }
+        .transition(.opacity)
+        .accessibilityAddTraits(.isModal)
     }
 }

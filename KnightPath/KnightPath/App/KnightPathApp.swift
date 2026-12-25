@@ -1,57 +1,56 @@
 import SwiftUI
-import SwiftData
 
 @main
 struct KnightPathApp: App {
-    @State private var showSplash = true
-    @State private var showOnboarding = false
-    @State private var appServices = AppServices()
-    
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            PlayerProfile.self,
-            BotProgress.self,
-            GameRecord.self,
-            PuzzleProgress.self,
-            Badge.self
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+    @State private var player: PlayerStore
+    @State private var router: AppRouter
+    @State private var showsSplash: Bool
 
-        do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            // ModelContainer failure is unrecoverable at launch; surface clearly in crash logs.
-            preconditionFailure("Could not create ModelContainer: \(error)")
+    init() {
+        #if DEBUG
+        if let demo = DemoScreen.requested {
+            _player = State(initialValue: demo.player)
+            _router = State(initialValue: demo.router)
+            _showsSplash = State(initialValue: demo == .splash)
+            return
         }
-    }()
-    
+        #endif
+        _player = State(initialValue: PlayerStore.onDisk())
+        _router = State(initialValue: AppRouter())
+        _showsSplash = State(initialValue: true)
+    }
+
     var body: some Scene {
         WindowGroup {
-            ZStack {
-                MainTabView()
-                    .modelContainer(sharedModelContainer)
-                    .environment(\.appServices, appServices)
-                    .opacity(showSplash || showOnboarding ? 0 : 1)
-                
-                if showSplash {
-                    SplashView(isPresented: $showSplash)
-                        .transition(.opacity)
-                        .onDisappear {
-                            if shouldShowOnboarding() {
-                                showOnboarding = true
-                            }
-                        }
-                }
-                
-                if showOnboarding {
-                    OnboardingView(isPresented: $showOnboarding)
-                        .transition(.opacity)
-                }
-            }
+            RootView(showsSplash: $showsSplash)
+                .environment(player)
+                .environment(router)
+                .preferredColorScheme(.light)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .tint(KPColor.Brand.primary)
         }
     }
-    
-    private func shouldShowOnboarding() -> Bool {
-        !UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
+}
+
+struct RootView: View {
+    @Binding var showsSplash: Bool
+    @Environment(PlayerStore.self) private var player
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        ZStack {
+            if showsSplash {
+                SplashView { withAnimation(.easeInOut(duration: 0.4)) { showsSplash = false } }
+                    .transition(.opacity)
+            } else if !player.progress.hasOnboarded {
+                OnboardingView { withAnimation { player.update { $0.hasOnboarded = true } } }
+                    .transition(.opacity)
+            } else {
+                MainTabView().transition(.opacity)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { player.refreshDay() }
+        }
     }
 }

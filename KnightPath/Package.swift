@@ -15,7 +15,7 @@ let package = Package(
             name: "KnightPathLogic",
             dependencies: ["KnightEngine", .product(name: "ChessKit", package: "chesskit-swift")],
             path: "KnightPath",
-            exclude: ["Assets.xcassets", "Resources", "Info.plist", "PrivacyInfo.xcprivacy"],
+            exclude: ["Assets.xcassets", "Resources", "PrivacyInfo.xcprivacy"],
             sources: [
                 "App/Services/HapticsService.swift",
                 "App/Services/SoundService.swift",
@@ -31,7 +31,9 @@ let package = Package(
                 "Features/Path/PathNode.swift",
                 "Features/Puzzles/DailyPuzzles.swift",
                 "Features/Puzzles/PuzzleModels.swift",
-                "Features/Puzzles/PuzzleSession.swift"
+                "Features/Puzzles/PuzzleSession.swift",
+                "Persistence/BoardTheme.swift",
+                "Persistence/PlayerProgress.swift"
             ]
         ),
         .testTarget(name: "KnightPathLogicTests", dependencies: ["KnightPathLogic"], path: "KnightPathTests")

@@ -33,6 +33,8 @@ final class GameViewModel {
     var playableSides: Set<PieceColor> = [.white, .black]
     /// Blocks touches while a bot thinks or a reply plays out.
     var isLocked = false
+    /// No sounds or buzzes, for replaying a saved game.
+    @ObservationIgnored var isSilent = false
 
     @ObservationIgnored var onMove: ((PlayedMove) -> Void)?
     @ObservationIgnored var onEnd: ((GameResult) -> Void)?
@@ -152,17 +154,17 @@ final class GameViewModel {
         deselect()
         slide(move)
 
-        if move.captured != nil {
+        if !isSilent, move.captured != nil {
             HapticsService.shared.capture()
             SoundService.shared.capture()
-        } else {
+        } else if !isSilent {
             HapticsService.shared.move()
             SoundService.shared.move()
         }
         onMove?(move)
         if let result = gameState.result {
             finish(result)
-        } else if move.givesCheck {
+        } else if move.givesCheck, !isSilent {
             HapticsService.shared.check()
             SoundService.shared.check()
         }
@@ -173,7 +175,7 @@ final class GameViewModel {
         guard !phase.isOver else { return }
         phase = .over(result: result)
         deselect()
-        HapticsService.shared.checkmate()
+        if !isSilent { HapticsService.shared.checkmate() }
         onEnd?(result)
     }
 

@@ -1,5 +1,9 @@
 import XCTest
+#if canImport(KnightPathLogic)
 @testable import KnightPathLogic
+#else
+@testable import KnightPath
+#endif
 
 final class ProgressTests: XCTestCase {
     func testOnlyTheFirstStopIsOpenAtTheStart() {
@@ -109,5 +113,70 @@ final class ProgressTests: XCTestCase {
         XCTAssertEqual(BadgeRules.earned(.init()), [])
         let facts = BadgeRules.Facts(wins: 25, beaten: ["tara"], finishedNodes: ["c1-trophy"], puzzlesSolved: 50, longestStreak: 7)
         XCTAssertEqual(BadgeRules.earned(facts), [.firstVictory, .arenaWarrior, .tacticalMaster, .chapterOne, .puzzleSolver, .weekStreak])
+    }
+}
+
+final class PlayerProgressTests: XCTestCase {
+    private let ryan = BotRoster.rookieRyan
+
+    func testFirstWinPaysOpensTheNextStopAndEarnsABadge() {
+        var player = PlayerProgress()
+        let payout = player.finishBotGame(bot: ryan, won: true, accuracy: 0.9, hintsUsed: 0, today: 10)
+        XCTAssertEqual(payout.rewards, Rewards(xp: 225, coins: 110, stars: 3))
+        XCTAssertEqual(payout.newBadges, [.firstVictory])
+        XCTAssertEqual(payout.newLevel, 2)
+        XCTAssertEqual(player.coins, 210)
+        XCTAssertEqual(PathRules.currentNode(stars: player.nodeStars)?.id, "c1-puzzle1")
+    }
+
+    func testReplaysPayLessAndNeverLowerStars() {
+        var player = PlayerProgress()
+        _ = player.finishBotGame(bot: ryan, won: true, accuracy: 0.9, hintsUsed: 0, today: 10)
+        let again = player.finishBotGame(bot: ryan, won: true, accuracy: 0.5, hintsUsed: 3, today: 10)
+        XCTAssertEqual(again.rewards, Rewards(xp: 20, coins: 15, stars: 1))
+        XCTAssertEqual(player.nodeStars["c1-ryan"], 3)
+        XCTAssertTrue(again.newBadges.isEmpty)
+    }
+
+    func testStopsPayOnce() throws {
+        var player = PlayerProgress()
+        let drill = try XCTUnwrap(PathData.allNodes.first { $0.id == "c1-drill1" })
+        XCTAssertEqual(player.finishNode(drill, stars: 1).rewards, Rewards(xp: 30, coins: 20, stars: 1))
+        XCTAssertEqual(player.finishNode(drill, stars: 3).rewards, Rewards(stars: 3))
+        XCTAssertEqual(player.nodeStars[drill.id], 3)
+    }
+
+    func testDailySetPaysThePerfectDayOnce() {
+        var player = PlayerProgress()
+        let pool = (0..<8).map { PuzzleDefinition(id: "p\($0)", fen: "", solution: [], rating: 800, theme: .fork) }
+        player.daily.refresh(today: 100, pool: pool)
+        let ids = player.daily.puzzleIDs
+        for id in ids.dropLast() { XCTAssertEqual(player.solveDaily(id).rewards, RewardCalculator.puzzle) }
+        let last = player.solveDaily(ids[4])
+        XCTAssertTrue(last.isPerfectDay)
+        XCTAssertEqual(last.rewards.coins, 55)
+        XCTAssertEqual(player.solveDaily(ids[4]), PlayerProgress.Payout())
+        XCTAssertEqual(player.daily.streak, 1)
+    }
+
+    func testCoinsCannotGoNegative() {
+        var player = PlayerProgress()
+        player.coins = 60
+        XCTAssertTrue(player.buyFreeze())
+        XCTAssertFalse(player.buyFreeze())
+        XCTAssertFalse(player.buyHint())
+        XCTAssertEqual(player.coins, 10)
+        XCTAssertEqual(player.daily.freezes, 1)
+    }
+
+    func testSavesSurviveNewAndMissingFields() throws {
+        var player = PlayerProgress()
+        player.level = 4
+        player.badges = [.arenaWarrior]
+        player.boardTheme = .ocean
+        XCTAssertEqual(try JSONDecoder().decode(PlayerProgress.self, from: JSONEncoder().encode(player)), player)
+        let old = try JSONDecoder().decode(PlayerProgress.self, from: Data(#"{"level":4,"retired":true}"#.utf8))
+        XCTAssertEqual(old.level, 4)
+        XCTAssertEqual(old.coins, 100)
     }
 }

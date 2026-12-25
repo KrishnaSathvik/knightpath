@@ -1,114 +1,70 @@
 import SwiftUI
-import SwiftData
 
+/// Pick anyone you've met and play without stakes: free hints, take-backs and Pathy's notes.
 struct PracticeSetupView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var profiles: [PlayerProfile]
-    
-    @State private var selectedBotIndex = 0
-    @State private var selectedColorIndex = 0
-    @State private var showGame = false
-    
-    private var profile: PlayerProfile {
-        profiles.first ?? PlayerProfile()
-    }
-    
-    private var unlockedBots: [BotDefinition] {
-        let unlockedIds = Set(profile.botProgresses.filter(\.isUnlocked).map(\.botId))
-        let bots = BotRoster.all.filter { unlockedIds.contains($0.id) || $0.id == "ryan" }
-        return bots.isEmpty ? [BotRoster.rookieRyan] : bots
-    }
-    
-    private var selectedBot: BotDefinition {
-        let bots = unlockedBots
-        guard selectedBotIndex < bots.count else { return BotRoster.rookieRyan }
-        return bots[selectedBotIndex]
-    }
-    
-    private var playerColor: PieceColor {
-        selectedColorIndex == 0 ? .white : .black
-    }
-    
-    var body: some View {
-        ScrollView {
-            VStack(spacing: KPSpacing.xl) {
-                VStack(alignment: .leading, spacing: KPSpacing.md) {
-                    Text("Choose Opponent")
-                        .font(KPFont.bodyLarge())
-                        .fontWeight(.semibold)
-                        .foregroundColor(KPColor.Text.primary)
-                    
-                    ForEach(Array(unlockedBots.enumerated()), id: \.element.id) { index, bot in
-                        Button {
-                            selectedBotIndex = index
-                            HapticsService.shared.move()
-                        } label: {
-                            KPCard(background: selectedBotIndex == index ? .soft : .white) {
-                                HStack(spacing: KPSpacing.md) {
-                                    AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.circle", size: 48)
-                                    
-                                    VStack(alignment: .leading, spacing: KPSpacing.xxs) {
-                                        Text(bot.name)
-                                            .font(KPFont.bodyLarge())
-                                            .fontWeight(.semibold)
-                                            .foregroundColor(KPColor.Text.primary)
-                                        
-                                        Text(bot.persona)
-                                            .font(KPFont.captionLarge())
-                                            .foregroundColor(KPColor.Text.secondary)
-                                            .lineLimit(2)
-                                    }
-                                    
-                                    Spacer()
-                                    
-                                    if selectedBotIndex == index {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundColor(KPColor.Brand.primary)
-                                    }
-                                }
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                
-                VStack(alignment: .leading, spacing: KPSpacing.md) {
-                    Text("Your Color")
-                        .font(KPFont.bodyLarge())
-                        .fontWeight(.semibold)
-                        .foregroundColor(KPColor.Text.primary)
-                    
-                    KPChip(options: ["White", "Black"], selectedIndex: $selectedColorIndex)
-                }
-                
-                KPCard(background: .white) {
-                    VStack(alignment: .leading, spacing: KPSpacing.xs) {
-                        Label("Unlimited takebacks", systemImage: "arrow.uturn.backward")
-                        Label("Coach overlay on", systemImage: "bubble.left.fill")
-                        Label("Eval bar on", systemImage: "chart.bar.fill")
-                    }
-                    .font(KPFont.body())
-                    .foregroundColor(KPColor.Text.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                
-                KPButton("Start Practice", style: .primary) {
-                    showGame = true
-                }
-            }
-            .padding()
-        }
-        .background(KPColor.Background.soft)
-        .navigationTitle("Practice")
-        .navigationDestination(isPresented: $showGame) {
-            PracticeGameView(bot: selectedBot, playerColor: playerColor)
-        }
-    }
-}
+    private enum Side: Hashable { case white, black, random }
 
-#Preview {
-    NavigationStack {
-        PracticeSetupView()
+    @Environment(PlayerStore.self) private var player
+    @Environment(AppRouter.self) private var router
+    @State private var chosen: String?
+    @State private var side = Side.white
+
+    var body: some View {
+        let open = PathRules.practiceBots(stars: player.progress.nodeStars)
+        let pick = open.first { $0.id == chosen } ?? open.last ?? BotRoster.rookieRyan
+        ScrollView {
+            VStack(spacing: KPSpacing.md) {
+                PageTitle(title: "Practice", subtitle: "Free hints, take-backs and tips. No stakes.") { router.homePage = .main }
+                HStack(alignment: .bottom, spacing: 0) {
+                    AssetPlaceholder("pathy-teach", systemIcon: "figure.wave", height: 112)
+                    KPBubble(text: "Pick someone to spar with. I'll whisper tips.", role: .label).padding(.bottom, 40)
+                    Spacer(minLength: 0)
+                }
+                .accessibilityElement(children: .combine)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                    ForEach(BotRoster.all) { bot in tile(bot, isOpen: open.contains(bot), isOn: bot == pick) }
+                }
+                VStack(alignment: .leading, spacing: KPSpacing.xs) {
+                    Text("Your side").kpText(.body).fontWeight(.bold)
+                    KPSegments(options: [(Side.white, "White"), (.black, "Black"), (.random, "Surprise me")], selection: $side)
+                }
+                Button("Practice with \(pick.shortName)") { start(pick) }.buttonStyle(.kpPrimary)
+            }
+            .padding(.horizontal, KPSpacing.md)
+            .padding(.vertical, KPSpacing.xs)
+        }
+        .scrollIndicators(.hidden)
     }
-    .modelContainer(for: PlayerProfile.self, inMemory: true)
+
+    private func tile(_ bot: BotDefinition, isOpen: Bool, isOn: Bool) -> some View {
+        Button { chosen = bot.id } label: {
+            VStack(spacing: 5) {
+                BotPortrait(bot: bot, size: 74, isRound: true)
+                    .saturation(isOpen ? 1 : 0)
+                    .opacity(isOpen ? 1 : 0.5)
+                    .overlay(alignment: .bottomTrailing) { if !isOpen { LockBadge() } }
+                Text(isOpen ? bot.shortName : "???").kpText(.label, isOpen ? KPColor.Text.primary : KPColor.Text.secondary)
+                DifficultyPawns(tier: bot.tier, size: 11).opacity(isOpen ? 1 : 0.4)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .kpCard(isOn ? KPColor.Background.lavender : .white, border: isOn ? KPColor.Brand.primary : KPColor.Card.border, lineWidth: isOn ? 2.5 : 1.5)
+        }
+        .buttonStyle(KPPressStyle())
+        .disabled(!isOpen)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isOpen ? "\(bot.name), difficulty \(bot.tier) of 6" : "Locked opponent")
+        .accessibilityHint(isOpen ? "" : "Reach them on the path first")
+        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func start(_ bot: BotDefinition) {
+        let color: PieceColor
+        switch side {
+        case .white: color = .white
+        case .black: color = .black
+        case .random: color = Bool.random() ? .white : .black
+        }
+        router.route = .botGame(bot, mode: .practice, color: color, resuming: nil)
+    }
 }

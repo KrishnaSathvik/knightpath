@@ -1,83 +1,112 @@
 import SwiftUI
 
 struct MainTabView: View {
-    @State private var selectedTab = 0
-    
+    @Environment(AppRouter.self) private var router
+
     var body: some View {
-        ZStack(alignment: .bottom) {
+        @Bindable var router = router
+        ZStack {
+            KPBackdrop()
             Group {
-                switch selectedTab {
-                case 0:
-                    HomeView(onOpenPuzzles: { selectedTab = 2 })
-                case 1:
-                    PathMapView()
-                case 2:
-                    DailyPuzzlesView()
-                default:
-                    ProfileView()
+                switch router.tab {
+                case .home: HomeView()
+                case .path: PathMapView()
+                case .puzzles: DailyPuzzlesView()
+                case .profile: ProfileView()
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            
-            customTabBar
-        }
-        .ignoresSafeArea(.keyboard)
-    }
-    
-    private var customTabBar: some View {
-        HStack(spacing: 0) {
-            tabButton(index: 0, icon: "house.fill", label: "Home")
-            tabButton(index: 1, icon: "map.fill", label: "Path")
-            tabButton(index: 2, icon: "puzzlepiece.fill", label: "Puzzles")
-            tabButton(index: 3, icon: "person.fill", label: "Profile")
-        }
-        .padding(.horizontal, KPSpacing.md)
-        .padding(.vertical, KPSpacing.sm)
-        .background(
-            RoundedRectangle(cornerRadius: KPRadius.xxl)
-                .fill(KPColor.Background.base)
-                .shadow(color: .black.opacity(0.1), radius: 8, y: -2)
-        )
-        .padding(.horizontal, KPSpacing.md)
-        .padding(.bottom, KPSpacing.sm)
-        .accessibilityElement(children: .contain)
-    }
-    
-    private func tabButton(index: Int, icon: String, label: String) -> some View {
-        Button {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                selectedTab = index
-                HapticsService.shared.move()
+            .safeAreaInset(edge: .bottom, spacing: 0) { KPTabBar() }
+            if let bot = router.opponent {
+                OpponentCard(bot: bot).zIndex(1)
             }
-        } label: {
-            VStack(spacing: KPSpacing.xxs) {
-                ZStack {
-                    if selectedTab == index {
-                        Capsule()
-                            .fill(KPColor.Brand.primary.opacity(0.2))
-                            .frame(width: 60, height: 32)
-                    }
-                    
-                    Image(systemName: icon)
-                        .font(.system(size: 20))
-                        .foregroundColor(selectedTab == index ? KPColor.Brand.primary : KPColor.Text.secondary)
-                }
-                .frame(height: 32)
-                
-                Text(label)
-                    .font(KPFont.captionSmall())
-                    .foregroundColor(selectedTab == index ? KPColor.Brand.primary : KPColor.Text.secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: 44)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(selectedTab == index ? .isSelected : [])
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: router.opponent)
+        .fullScreenCover(item: $router.route) { route in
+            switch route {
+            case .botGame(let bot, let mode, let color, let saved):
+                BotGameView(bot: bot, mode: mode, color: color, resuming: saved)
+            case .passAndPlay(let setup): PassAndPlayGameView(setup: setup)
+            case .puzzleSet(let node): PuzzleSetView(node: node)
+            case .drill(let node, let drill): DrillGameView(node: node, drill: drill)
+            case .dailyPuzzle(let id): DailyPuzzlePlayer(firstID: id)
+            }
+        }
     }
 }
 
-#Preview {
-    MainTabView()
-        .modelContainer(for: PlayerProfile.self, inMemory: true)
+struct KPTabBar: View {
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(AppRouter.Tab.allCases, id: \.self) { tab in
+                Button {
+                    router.open(tab)
+                    HapticsService.shared.tick()
+                } label: { item(tab, isOn: router.tab == tab) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(router.tab == tab ? .isSelected : [])
+            }
+        }
+        .padding(6)
+        .background(alignment: .top) {
+            UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
+                .fill(.white)
+                .overlay {
+                    UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
+                        .strokeBorder(KPColor.Card.border, lineWidth: 1)
+                }
+                .shadow(color: KPColor.Brand.deep.opacity(0.07), radius: 8, y: -3)
+                .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    private func item(_ tab: AppRouter.Tab, isOn: Bool) -> some View {
+        let ink = isOn ? KPColor.Brand.dark : KPColor.Text.faded
+        return VStack(spacing: 3) {
+            icon(tab).frame(height: 27)
+            Text(tab.title).kpText(.tiny, isOn ? KPColor.Brand.dark : KPColor.Text.secondary).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(ink)
+        .frame(maxWidth: .infinity, minHeight: 54)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(isOn ? KPColor.Background.lavender : .clear)
+                .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(isOn ? KPColor.Card.border : .clear, lineWidth: 1) }
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private func icon(_ tab: AppRouter.Tab) -> some View {
+        switch tab {
+        case .home: Image(systemName: "house.fill").font(.system(size: 22))
+        case .path: PathTabIcon()
+        case .puzzles: PuzzleShape().frame(width: 25, height: 25)
+        case .profile:
+            VStack(spacing: -1) {
+                Image(systemName: "crown.fill").font(.system(size: 9))
+                Image(systemName: "face.smiling.inverse").font(.system(size: 18))
+            }
+        }
+    }
+}
+
+/// A flag planted beside a dashed trail.
+private struct PathTabIcon: View {
+    var body: some View {
+        ZStack(alignment: .top) {
+            Image(systemName: "flag.fill").font(.system(size: 17)).offset(x: 2)
+            Path { path in
+                path.move(to: CGPoint(x: 10, y: 17))
+                path.addCurve(to: CGPoint(x: 12, y: 25), control1: CGPoint(x: -4, y: 18), control2: CGPoint(x: -2, y: 26))
+                path.addCurve(to: CGPoint(x: 27, y: 17), control1: CGPoint(x: 28, y: 25), control2: CGPoint(x: 14, y: 17))
+                path.addCurve(to: CGPoint(x: 33, y: 24), control1: CGPoint(x: 37, y: 17), control2: CGPoint(x: 38, y: 24))
+            }
+            .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [3, 3.5]))
+            .frame(width: 36, height: 27)
+        }
+        .frame(width: 36, height: 27)
+    }
 }

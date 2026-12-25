@@ -1,256 +1,194 @@
 import SwiftUI
-import SwiftData
-
-enum HomeDestination: Hashable {
-    case passAndPlay
-    case practice
-    case bot(String)
-}
 
 struct HomeView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var profiles: [PlayerProfile]
-    
-    var onOpenPuzzles: (() -> Void)?
-    
-    @State private var pathProgress = PathProgressStore()
-    @State private var destination: HomeDestination?
-    @State private var interruptedGame: GameStateManager.SavedGameState?
-    
-    private var profile: PlayerProfile {
-        if let existing = profiles.first {
-            return existing
-        }
-        let created = PlayerProfile()
-        modelContext.insert(created)
-        if created.botProgresses.isEmpty {
-            let ryan = BotProgress(botId: "ryan")
-            created.botProgresses.append(ryan)
-        }
-        try? modelContext.save()
-        return created
-    }
-    
-    private var nextBot: BotDefinition {
-        pathProgress.nextAvailableBot ?? BotRoster.rookieRyan
-    }
-    
+    @Environment(PlayerStore.self) private var player
+    @Environment(AppRouter.self) private var router
+    @State private var saved = SavedGame.load()
+
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: KPSpacing.xl) {
-                    if let interruptedGame {
-                        InterruptedGameBanner(
-                            saved: interruptedGame,
-                            onResume: {
-                                if let botId = interruptedGame.botId {
-                                    destination = .bot(botId)
-                                }
-                                GameStateManager.clearSavedGame()
-                                self.interruptedGame = nil
-                            },
-                            onDiscard: {
-                                GameStateManager.clearSavedGame()
-                                self.interruptedGame = nil
-                            }
-                        )
-                    }
-                    
-                    heroCard
-                    modeGrid
-                }
-                .padding()
-                .padding(.bottom, 80)
-            }
-            .background(KPColor.Background.soft)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbarContent }
-            .navigationDestination(item: $destination) { dest in
-                switch dest {
-                case .passAndPlay:
-                    PassAndPlaySetupView()
-                case .practice:
-                    PracticeSetupView()
-                case .bot(let botId):
-                    if let bot = BotRoster.bot(withId: botId) {
-                        BotGameView(bot: bot)
-                    } else {
-                        Text("Bot unavailable")
-                    }
-                }
-            }
-            .onAppear {
-                pathProgress.applyProgress()
-                ensureProfile()
-                interruptedGame = GameStateManager.loadSavedGame()
-            }
+        switch router.homePage {
+        case .main: home
+        case .passAndPlay: PassAndPlaySetupView()
+        case .practice: PracticeSetupView()
         }
     }
-    
-    @ToolbarContentBuilder
-    private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            HStack(spacing: KPSpacing.sm) {
-                AssetPlaceholder("logo-knight-mark", systemIcon: "crown.fill", size: 32)
-                Text("KnightPath")
-                    .font(KPFont.displaySmall())
-                    .foregroundColor(KPColor.Text.primary)
-            }
-        }
-        
-        ToolbarItem(placement: .topBarTrailing) {
-            HStack(spacing: KPSpacing.sm) {
-                KPPill(icon: "bitcoinsign.circle.fill", text: "\(profile.coins)", color: KPColor.Accent.gold)
-                
-                if profile.currentStreak > 0 {
-                    KPPill(icon: "flame.fill", text: "\(profile.currentStreak)", color: KPColor.streak)
-                }
-            }
-        }
-        
-        ToolbarItem(placement: .topBarLeading) {
-            ZStack {
-                KPLevelRing(progress: profile.xpProgress, lineWidth: 4)
-                    .frame(width: 44, height: 44)
-                
-                Text("\(profile.level)")
-                    .font(KPFont.captionSmall())
-                    .fontWeight(.bold)
-                    .foregroundColor(KPColor.Text.primary)
-            }
-            .accessibilityLabel("Level \(profile.level)")
-        }
-    }
-    
-    private var heroCard: some View {
-        KPCard(background: .soft) {
-            VStack(spacing: KPSpacing.md) {
-                HStack {
-                    VStack(alignment: .leading, spacing: KPSpacing.xs) {
-                        Text("Continue Your Path")
-                            .font(KPFont.displayMedium())
-                            .foregroundColor(KPColor.Text.primary)
-                        
-                        Text("Next: \(nextBot.name)")
-                            .font(KPFont.body())
-                            .foregroundColor(KPColor.Text.secondary)
-                    }
-                    
-                    Spacer()
-                    
-                    AssetPlaceholder("bot-\(nextBot.id)-neutral", systemIcon: "person.circle", size: 60)
-                }
-                
-                KPButton("Challenge", style: .primary) {
-                    destination = .bot(nextBot.id)
-                }
-            }
-        }
-    }
-    
-    private var modeGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: KPSpacing.md) {
-            modeCard(
-                title: "Pass & Play",
-                asset: "icon-passplay",
-                systemIcon: "person.2.fill",
-                color: KPColor.Brand.primary,
-                isLocked: false
-            ) {
-                destination = .passAndPlay
-            }
-            
-            modeCard(
-                title: "Daily Puzzles",
-                asset: "icon-puzzles",
-                systemIcon: "puzzlepiece.fill",
-                color: KPColor.Accent.gold,
-                isLocked: false
-            ) {
-                onOpenPuzzles?()
-            }
-            
-            modeCard(
-                title: "Practice",
-                asset: "icon-practice",
-                systemIcon: "target",
-                color: KPColor.success,
-                isLocked: false
-            ) {
-                destination = .practice
-            }
-            
-            modeCard(
-                title: "Boss Battles",
-                asset: "icon-boss",
-                systemIcon: "crown.fill",
-                color: KPColor.danger,
-                isLocked: true
-            ) {}
-        }
-    }
-    
-    private func modeCard(
-        title: String,
-        asset: String,
-        systemIcon: String,
-        color: Color,
-        isLocked: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            KPCard(background: .white) {
+
+    private var home: some View {
+        ScrollView {
+            VStack(spacing: KPSpacing.sm) {
+                KPHeader()
                 VStack(spacing: KPSpacing.sm) {
-                    ZStack {
-                        Circle()
-                            .fill(color.opacity(0.2))
-                            .frame(width: 60, height: 60)
-                        
-                        AssetPlaceholder(asset, systemIcon: systemIcon, size: 40)
+                    if let saved, let bot = BotRoster.bot(withId: saved.botID) { resumeBanner(saved, bot) }
+                    hero
+                    HStack(spacing: KPSpacing.sm) {
+                        ModeCard(title: "Pass & Play", art: "icon-passplay", action: { router.homePage = .passAndPlay }) {
+                            Text("Play with a friend").kpText(.caption, KPColor.Text.secondary)
+                        }
+                        ModeCard(title: "Daily Puzzles", art: "icon-puzzles", action: { router.open(.puzzles) }) { dailyCount }
                     }
-                    
-                    Text(title)
-                        .font(KPFont.bodyLarge())
-                        .fontWeight(.semibold)
-                        .foregroundColor(KPColor.Text.primary)
-                        .multilineTextAlignment(.center)
-                    
-                    if isLocked {
-                        Text("Coming Soon")
-                            .font(KPFont.captionSmall())
-                            .foregroundColor(KPColor.Text.secondary)
+                    HStack(spacing: KPSpacing.sm) {
+                        ModeCard(title: "Practice", art: "icon-practice", action: { router.homePage = .practice }) {
+                            Text("Sharpen your skills").kpText(.caption, KPColor.Text.secondary)
+                        }
+                        ModeCard(title: "Boss Battles", art: "icon-boss", isLocked: true, action: {}) {
+                            Text("Coming soon").kpText(.caption, KPColor.Text.secondary)
+                        }
                     }
                 }
-                .frame(height: 140)
-                .opacity(isLocked ? 0.6 : 1.0)
+                .padding(.horizontal, KPSpacing.md)
             }
+            .padding(.top, 2)
+            .padding(.bottom, KPSpacing.sm)
         }
-        .buttonStyle(.plain)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .onChange(of: router.route == nil) { _, isClosed in
+            if isClosed { saved = SavedGame.load() }
+        }
+    }
+
+    private var dailyCount: some View {
+        let done = player.daily.solved.count, total = max(1, player.daily.puzzleIDs.count)
+        return HStack(spacing: 6) {
+            HStack(spacing: 4) {
+                CheckBadge(size: 14)
+                Text("\(done)/\(total)").kpText(.tiny).monospacedDigit()
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background { Capsule().fill(.white).overlay { Capsule().strokeBorder(KPColor.Card.border, lineWidth: 1) } }
+            KPProgressBar(progress: Double(done) / Double(total), height: 8, fill: AnyShapeStyle(KPColor.success))
+        }
+        .padding(.trailing, 34)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(done) of \(total) solved")
+    }
+
+    // MARK: - Hero
+
+    private var hero: some View {
+        let bot = player.nextBot
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 3) {
+                Image(systemName: "crown.fill").font(.system(size: 17, weight: .bold)).foregroundStyle(KPColor.Brand.primary)
+                Text("Continue Your Path").kpText(.heading, KPColor.Brand.deep)
+                Text("Face your next opponent\nand level up!").kpText(.caption, KPColor.Text.secondary)
+                HStack(spacing: 8) {
+                    line.frame(width: 22)
+                    Text("NEXT OPPONENT").kpText(.tiny, KPColor.Text.secondary).kerning(0.8).fixedSize()
+                    line.frame(width: 22)
+                }
+                .padding(.top, 10)
+                Text(bot.name).kpText(.title, KPColor.Brand.deep).lineLimit(1).minimumScaleFactor(0.7)
+                HStack(spacing: 8) {
+                    Text("Difficulty").kpText(.caption, KPColor.Text.secondary)
+                    DifficultyPawns(tier: bot.tier)
+                }
+            }
+            .frame(maxWidth: 205, alignment: .leading)
+            .padding(.bottom, KPSpacing.sm)
+            Button { router.challenge(bot) } label: {
+                HStack(spacing: 10) {
+                    CrossedSwords(size: 26)
+                    Text("Challenge")
+                }
+            }
+            .buttonStyle(.kpPrimary)
+            .accessibilityLabel("Challenge \(bot.name)")
+        }
+        .padding(KPSpacing.md)
+        .background(alignment: .bottomTrailing) { heroArt(bot).padding(.bottom, 74) }
+        .kpCard(LinearGradient(colors: [Color(hex: 0xF4EFFF), .white], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .padding(.top, KPSpacing.xs)
+    }
+
+    private var line: some View { Rectangle().fill(KPColor.Brand.mist).frame(height: 1) }
+
+    private func heroArt(_ bot: BotDefinition) -> some View {
+        ZStack(alignment: .bottom) {
+            RadialGradient(colors: [KPColor.Brand.light.opacity(0.28), .clear], center: .bottom, startRadius: 0, endRadius: 150)
+                .frame(width: 220, height: 190)
+            ghost("king", 170).offset(x: -78)
+            ghost("queen", 150).offset(x: 84)
+            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 190, height: 212)
+                .frame(width: 190, height: 212, alignment: .bottom)
+        }
+        .frame(width: 200)
+        .overlay { SparkleField(spots: [(0.02, 0.45, 12), (0.95, 0.12, 13)], color: KPColor.Brand.mist) }
+        .accessibilityHidden(true)
+    }
+
+    private func ghost(_ kind: String, _ height: CGFloat) -> some View {
+        AssetPlaceholder("piece-w-\(kind)", systemIcon: "crown", height: height).colorMultiply(KPColor.Brand.mist).opacity(0.3)
+    }
+
+    // MARK: - Unfinished game
+
+    private func resumeBanner(_ game: SavedGame, _ bot: BotDefinition) -> some View {
+        HStack(spacing: KPSpacing.sm) {
+            BotPortrait(bot: bot, size: 48, isRound: true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(bot.shortName) is waiting").kpText(.label)
+                Text("Move \(game.moves.count / 2 + 1)").kpText(.caption, KPColor.Text.secondary)
+            }
+            Spacer()
+            Button("Drop") {
+                SavedGame.clear()
+                withAnimation { saved = nil }
+            }
+            .font(.system(size: 15, weight: .semibold, design: .rounded))
+            .foregroundStyle(KPColor.Text.secondary)
+            .frame(minWidth: 48, minHeight: 44)
+            Button("Resume") { router.route = .botGame(bot, mode: .path, color: game.playerColor, resuming: game) }
+                .buttonStyle(KPButtonStyle(height: 38, fillsWidth: false))
+        }
+        .padding(KPSpacing.sm)
+        .kpCard(KPColor.Background.gold, border: KPColor.Card.goldBorder)
+        .padding(.top, KPSpacing.xs)
+    }
+}
+
+/// One of the four big cards on Home.
+struct ModeCard<Detail: View>: View {
+    let title: String
+    let art: String
+    var isLocked = false
+    let action: () -> Void
+    @ViewBuilder let detail: Detail
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 3) {
+                AssetPlaceholder(art, systemIcon: "square.grid.2x2.fill", height: 74)
+                    .frame(maxWidth: .infinity)
+                    .background(alignment: .bottom) { floor }
+                    .overlay {
+                        SparkleField(spots: [(0.12, 0.2, 8), (0.88, 0.45, 10), (0.78, 0.08, 7)],
+                                     color: isLocked ? KPColor.Accent.goldLight : KPColor.Brand.mist)
+                    }
+                Text(title)
+                    .kpText(.heading, isLocked ? KPColor.Text.secondary : KPColor.Text.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .padding(.top, 4)
+                detail.frame(minHeight: 22, alignment: .center)
+            }
+            .padding(12)
+            .overlay(alignment: .bottomTrailing) {
+                if !isLocked { KPCircleIcon(systemName: "chevron.right", size: 28).padding(10) }
+            }
+            .overlay(alignment: .topTrailing) {
+                if isLocked { LockBadge(size: 30).padding(8) }
+            }
+            .kpCard(KPColor.softFill)
+        }
+        .buttonStyle(KPPressStyle())
         .disabled(isLocked)
-        .accessibilityLabel(isLocked ? "\(title), coming soon" : title)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
-    
-    private func ensureProfile() {
-        if profiles.isEmpty {
-            let created = PlayerProfile()
-            modelContext.insert(created)
-            created.botProgresses.append(BotProgress(botId: "ryan"))
-            try? modelContext.save()
-        }
-    }
-}
 
-extension HomeDestination: Identifiable {
-    var id: String {
-        switch self {
-        case .passAndPlay: return "passAndPlay"
-        case .practice: return "practice"
-        case .bot(let id): return "bot-\(id)"
-        }
+    private var floor: some View {
+        Ellipse().fill(KPColor.Background.lavender).frame(height: 20).padding(.horizontal, 10).offset(y: 5)
     }
-}
-
-#Preview {
-    HomeView()
-        .modelContainer(for: PlayerProfile.self, inMemory: true)
 }

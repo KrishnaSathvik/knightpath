@@ -1,7 +1,11 @@
 import ChessKit
 import KnightEngine
 import XCTest
+#if canImport(KnightPathLogic)
 @testable import KnightPathLogic
+#else
+@testable import KnightPath
+#endif
 
 @MainActor
 final class GameTests: XCTestCase {

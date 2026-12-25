@@ -1,0 +1,220 @@
+import ChessKit
+import SwiftUI
+
+/// Portrait of a bot in a rounded tile or circle, wearing the right face for the moment.
+struct BotPortrait: View {
+    enum Mood: String { case neutral, taunt, defeated }
+
+    let bot: BotDefinition
+    var mood = Mood.neutral
+    var size: CGFloat = 64
+    var isRound = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: isRound ? size / 2 : size * 0.26, style: isRound ? .circular : .continuous)
+        shape.fill(LinearGradient(colors: [.white, Color(hex: 0xE4DEF5)], startPoint: .top, endPoint: .bottom))
+            .overlay(alignment: .bottom) {
+                AssetPlaceholder("bot-\(bot.id)-\(mood.rawValue)", systemIcon: "person.fill", width: size * 0.96, height: size * 0.96)
+                    .offset(y: size * 0.04)
+            }
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(.white, lineWidth: size * 0.045) }
+            .overlay { shape.strokeBorder(KPColor.Card.border, lineWidth: 1) }
+            .frame(width: size, height: size)
+            .shadow(color: KPColor.Brand.deep.opacity(0.15), radius: 4, y: 2)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Pieces a side has taken, with the lead in pawns.
+struct CapturedRow: View {
+    let kinds: [Piece.Kind]
+    /// Color of the taken pieces.
+    let side: PieceColor
+    let lead: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            HStack(spacing: -7) {
+                ForEach(kinds.indices, id: \.self) { index in
+                    PieceImage(side: side, kind: kinds[index]).frame(width: 20, height: 24)
+                }
+            }
+            if lead > 0 { Text("+\(lead)").kpText(.label) }
+        }
+        .frame(minHeight: 24)
+        .animation(.spring(response: 0.3), value: kinds.count)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(kinds.isEmpty ? "No pieces taken" : "\(kinds.count) pieces taken" + (lead > 0 ? ", ahead by \(lead)" : ""))
+    }
+}
+
+struct ClockPill: View {
+    let clock: GameClock
+    let side: PieceColor
+
+    var body: some View {
+        let isLow = clock.isLow(side), isRunning = clock.running == side
+        HStack(spacing: 6) {
+            Image(systemName: "clock").font(.system(size: 15, weight: .bold))
+            Text(clock.text(side)).kpText(.heading, isLow ? KPColor.dangerText : KPColor.Text.primary).monospacedDigit()
+        }
+        .foregroundStyle(isLow ? KPColor.dangerText : KPColor.Text.primary)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 42)
+        .kpCard(KPColor.softFill, border: isRunning ? KPColor.Brand.primary : KPColor.Card.border, radius: 14, lineWidth: isRunning ? 2 : 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Clock \(clock.text(side))")
+    }
+}
+
+/// The round tools under the board.
+struct GameToolButton: View {
+    let icon: String
+    let label: String
+    var badge: String?
+    var isBusy = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                KPCircleIcon(systemName: icon, size: 56)
+                    .opacity(isBusy ? 0.4 : 1)
+                    .overlay { if isBusy { ProgressView() } }
+                    .overlay(alignment: .topTrailing) {
+                        if let badge {
+                            Text(badge)
+                                .kpText(.caption, .white)
+                                .fontWeight(.bold)
+                                .frame(minWidth: 22, minHeight: 22)
+                                .background(Circle().fill(KPColor.primaryFill))
+                                .offset(x: 4, y: -2)
+                        }
+                    }
+                Text(label).kpText(.caption, KPColor.Text.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(KPPressStyle())
+        .accessibilityLabel(badge.map { "\(label), \($0) left" } ?? label)
+    }
+}
+
+/// White's share of the bar grows as White gets the better position.
+struct EvalBar: View {
+    let whiteChance: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color(hex: 0x3B3650))
+                Capsule().fill(.white).frame(width: max(8, proxy.size.width * whiteChance / 100))
+            }
+        }
+        .frame(height: 8)
+        .overlay { Capsule().strokeBorder(KPColor.Brand.mist, lineWidth: 1) }
+        .animation(.easeInOut(duration: 0.5), value: whiteChance)
+        .accessibilityElement()
+        .accessibilityLabel("White's winning chance, \(Int(whiteChance)) percent")
+    }
+}
+
+/// The four pieces a pawn can become, over a dimmed board.
+struct PromotionPicker: View {
+    let game: GameViewModel
+
+    var body: some View {
+        if game.phase.isPromotion {
+            ZStack {
+                Color.black.opacity(0.35)
+                    .onTapGesture { game.cancelPromotion() }
+                    .accessibilityHidden(true)
+                VStack(spacing: 10) {
+                    Text("Crown your pawn").kpText(.heading)
+                    HStack(spacing: 6) {
+                        ForEach([Piece.Kind.queen, .rook, .bishop, .knight], id: \.self) { kind in
+                            Button { game.choosePromotion(kind) } label: {
+                                PieceImage(side: game.currentPlayer, kind: kind)
+                                    .frame(width: 52, height: 56)
+                                    .kpCard(KPColor.Background.soft, radius: 12)
+                            }
+                            .buttonStyle(KPPressStyle())
+                            .accessibilityLabel(kind.spokenName)
+                        }
+                    }
+                }
+                .padding(KPSpacing.md)
+                .kpCard(radius: KPRadius.sheet)
+            }
+            .transition(.opacity)
+        }
+    }
+}
+
+/// Every move so far, two to a row.
+struct MoveListSheet: View {
+    let history: [PlayedMove]
+    var reviews: [MoveReview] = []
+
+    var body: some View {
+        VStack(spacing: KPSpacing.sm) {
+            Text("Moves").kpText(.heading).padding(.top, KPSpacing.lg)
+            if history.isEmpty {
+                Text("Your moves will show up here.").kpText(.body, KPColor.Text.secondary)
+                Spacer()
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 4) {
+                        ForEach(Array(stride(from: 0, to: history.count, by: 2)), id: \.self) { index in
+                            HStack {
+                                Text("\(index / 2 + 1).").kpText(.label, KPColor.Text.secondary).frame(width: 36, alignment: .leading)
+                                cell(history[index])
+                                if index + 1 < history.count { cell(history[index + 1]) } else { Spacer().frame(maxWidth: .infinity) }
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 36)
+                            .background(RoundedRectangle(cornerRadius: 10).fill((index / 2).isMultiple(of: 2) ? KPColor.Background.soft : .white))
+                        }
+                    }
+                }
+                .defaultScrollAnchor(.bottom)
+            }
+        }
+        .padding(.horizontal, KPSpacing.md)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func cell(_ move: PlayedMove) -> some View {
+        HStack(spacing: 6) {
+            Text(move.notation).kpText(.body).fontWeight(.semibold)
+            if let verdict = reviews.first(where: { $0.ply == move.ply })?.verdict, verdict != .good {
+                Circle().fill(verdict.color).frame(width: 8, height: 8).accessibilityLabel(verdict.label)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension MoveVerdict {
+    var color: Color {
+        switch self {
+        case .best: return KPColor.success
+        case .good: return KPColor.Brand.mist
+        case .inaccuracy: return KPColor.Accent.gold
+        case .mistake: return KPColor.streak
+        case .blunder: return KPColor.danger
+        }
+    }
+
+    var textColor: Color {
+        switch self {
+        case .best: return KPColor.successText
+        case .good: return KPColor.Text.secondary
+        case .inaccuracy: return KPColor.Accent.goldText
+        case .mistake: return KPColor.streakText
+        case .blunder: return KPColor.dangerText
+        }
+    }
+}
