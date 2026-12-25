@@ -9,8 +9,7 @@ struct StarView: View {
         ZStack {
             AssetPlaceholder("icon-star", systemIcon: "star.fill", size: size)
                 .saturation(filled ? 1 : 0)
-                .brightness(filled ? 0 : 0.2)
-                .opacity(filled ? 1 : 0.5)
+                .opacity(filled ? 1 : 0.42)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -226,6 +225,26 @@ struct RibbonBanner: View {
             .background { RibbonBand() }
             .padding(.bottom, 10)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A solid pencil.
+struct PencilIcon: View {
+    var size: CGFloat = 15
+
+    var body: some View {
+        Canvas { canvas, area in
+            let s = area.height / 24
+            var tip = Path()
+            tip.addLines([CGPoint(x: 8 * s, y: 17.4 * s), CGPoint(x: 16 * s, y: 17.4 * s), CGPoint(x: 12 * s, y: 24 * s)])
+            tip.closeSubpath()
+            canvas.fill(Path(roundedRect: CGRect(x: 8 * s, y: 0, width: 8 * s, height: 4 * s), cornerRadius: 1.6 * s), with: .foreground)
+            canvas.fill(Path(CGRect(x: 8 * s, y: 5.2 * s, width: 8 * s, height: 11 * s)), with: .foreground)
+            canvas.fill(tip, with: .foreground)
+        }
+        .frame(width: size, height: size)
+        .rotationEffect(.degrees(45))
+        .accessibilityHidden(true)
     }
 }
 

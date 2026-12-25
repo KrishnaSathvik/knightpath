@@ -8,20 +8,24 @@ struct AssetPlaceholder: View {
     private let systemIcon: String
     private let width: CGFloat?
     private let height: CGFloat?
+    private let isStencil: Bool
 
-    init(_ name: String, systemIcon: String, size: CGFloat) {
-        self.init(name, systemIcon: systemIcon, width: size, height: size)
+    /// `isStencil` keeps only the outline and fills it with the surrounding style.
+    init(_ name: String, systemIcon: String, size: CGFloat, isStencil: Bool = false) {
+        self.init(name, systemIcon: systemIcon, width: size, height: size, isStencil: isStencil)
     }
 
-    init(_ name: String, systemIcon: String, width: CGFloat? = nil, height: CGFloat? = nil) {
+    init(_ name: String, systemIcon: String, width: CGFloat? = nil, height: CGFloat? = nil, isStencil: Bool = false) {
         self.name = name
         self.systemIcon = systemIcon
         self.width = width
         self.height = height
+        self.isStencil = isStencil
     }
 
     var body: some View {
         picture
+            .renderingMode(isStencil ? .template : nil)
             .resizable()
             .interpolation(.high)
             .scaledToFit()

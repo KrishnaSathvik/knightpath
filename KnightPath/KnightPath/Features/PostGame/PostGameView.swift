@@ -26,7 +26,7 @@ struct PostGameView: View {
                             BigWord(word: won ? "VICTORY" : isDraw ? "DRAW" : "DEFEAT", isGold: won).zIndex(0)
                             opponent.zIndex(1)
                         }
-                        if won { StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 82).padding(.top, -4) }
+                        if won { StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 74).padding(.top, -4) }
                         payRow
                         extras
                         highlights
@@ -48,7 +48,7 @@ struct PostGameView: View {
     private var opponent: some View {
         HStack(alignment: .center, spacing: 10) {
             AssetPlaceholder("bot-\(match.bot.id)-\(won ? "defeated" : isDraw ? "neutral" : "taunt")", systemIcon: "person.fill",
-                             height: 136)
+                             height: 122)
                 .fixedSize()
             KPBubble(text: match.closingLine, role: .label).padding(.top, 20)
         }
@@ -247,6 +247,9 @@ private struct HighlightCard: View {
     @Environment(PlayerStore.self) private var player
 
     var body: some View {
+        // Enough rows to hold the move, and no more.
+        let ranks = [1, 3].compactMap { Array(review.uci).indices.contains($0) ? Array(review.uci)[$0].wholeNumberValue : nil }
+        let rows = min(8, max(5, abs((ranks.first ?? 1) - (ranks.last ?? 1)) + 2))
         let layout = isAlone ? AnyLayout(HStackLayout(alignment: .top, spacing: 14)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
         layout {
             HStack(alignment: .top, spacing: 7) {
@@ -264,7 +267,7 @@ private struct HighlightCard: View {
             }
             if !isAlone { Spacer(minLength: 0) }
             MiniBoard(fen: review.fenBefore, arrow: review.uci, arrowColor: isGood ? KPColor.success : KPColor.danger,
-                      theme: player.progress.boardTheme, isFlipped: isFlipped)
+                      theme: player.progress.boardTheme, isFlipped: isFlipped, window: (8, rows))
                 .frame(maxWidth: 176)
         }
         .padding(9)

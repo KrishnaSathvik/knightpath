@@ -45,7 +45,7 @@ struct DailyPuzzlesView: View {
     private var heading: some View {
         HStack(alignment: .bottom, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Daily Puzzles").kpText(.hero).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                Text("Daily Puzzles").kpText(.display).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 7) {
                     FlameView(size: 34, isLit: player.streak > 0)
                     Text("\(player.streak)").kpText(.title, KPColor.streakBright)

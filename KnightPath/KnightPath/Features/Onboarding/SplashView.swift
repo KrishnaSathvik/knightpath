@@ -10,13 +10,13 @@ struct SplashView: View {
             KPBackdrop()
             CornerChecks()
             VStack(spacing: 0) {
-                AssetPlaceholder("logo-shield", systemIcon: "shield.fill", width: 230)
+                AssetPlaceholder("logo-shield", systemIcon: "shield.fill", width: 244)
                     .scaleEffect(isIn ? 1 : 0.6)
                     .overlay {
                         SparkleField(spots: [(-0.08, -0.2, 28), (1.06, 0.1, 17), (1.2, 0.5, 10), (-0.18, 0.86, 14), (1.15, 1.04, 9)])
                     }
                 Text("KnightPath")
-                    .font(.system(size: 54, weight: .heavy, design: .rounded))
+                    .font(.system(size: 62, weight: .black, design: .rounded))
                     .foregroundStyle(KPColor.Text.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)

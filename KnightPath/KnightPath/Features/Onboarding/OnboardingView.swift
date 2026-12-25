@@ -119,7 +119,7 @@ private struct FirstMovePage: View {
     var body: some View {
         VStack(spacing: 0) {
             Text("Make your\nfirst move")
-                .kpText(.hero)
+                .kpText(.display)
                 .multilineTextAlignment(.center)
                 .overlay { SparkleField(spots: [(-0.1, 0, 21), (1.1, 0.95, 21)]) }
                 .accessibilityAddTraits(.isHeader)

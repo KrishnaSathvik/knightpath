@@ -7,7 +7,7 @@ struct ProfileView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: KPSpacing.sm) {
+            VStack(spacing: 9) {
                 HStack(spacing: 7) {
                     AssetPlaceholder("logo-shield", systemIcon: "shield.fill", height: 40)
                     Text("KnightPath").kpText(.wordmark)
@@ -31,7 +31,7 @@ struct ProfileView: View {
 
     private var identity: some View {
         HStack(spacing: KPSpacing.md) {
-            KPAvatarRing(level: player.level, progress: player.levelProgress, size: 108, showsLevel: false)
+            KPAvatarRing(level: player.level, progress: player.levelProgress, size: 100, showsLevel: false)
             VStack(alignment: .leading, spacing: 7) {
                 Text("Level \(player.level): \(LevelCurve.title(for: player.level))")
                     .kpText(.title).lineLimit(1).minimumScaleFactor(0.6)
@@ -84,12 +84,12 @@ struct ProfileView: View {
     // MARK: - Badges
 
     private var badges: some View {
-        VStack(alignment: .leading, spacing: KPSpacing.sm) {
+        VStack(alignment: .leading, spacing: KPSpacing.xs) {
             HStack(spacing: 7) {
                 Image(systemName: "crown.fill").foregroundStyle(KPColor.Brand.primary)
                 Text("Badges").kpText(.body, KPColor.Brand.deep).fontWeight(.bold)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), alignment: .center, spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), alignment: .center, spacing: 7) {
                 ForEach(BadgeKind.allCases, id: \.self) { kind in
                     Button { badge = kind } label: {
                         VStack(spacing: 4) {
@@ -171,7 +171,7 @@ extension BadgeKind: Identifiable {
 struct BadgeView: View {
     let kind: BadgeKind
     let isEarned: Bool
-    var size: CGFloat = 72
+    var size: CGFloat = 66
     var sparkles = true
 
     var body: some View {
@@ -222,7 +222,7 @@ struct BadgeView: View {
         case .chapterOne: glyph("book.fill")
         case .tacticalMaster: glyph("bolt.fill")
         case .streakLegend: glyph("crown.fill")
-        case .endgameExpert: glyph("flag.checkered")
+        case .endgameExpert: AssetPlaceholder("piece-b-knight", systemIcon: "flag.checkered", size: size * 0.46, isStencil: true)
         }
     }
 

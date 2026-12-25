@@ -13,7 +13,7 @@ struct PracticeSetupView: View {
         let open = PathRules.practiceBots(stars: player.progress.nodeStars)
         let pick = open.first { $0.id == chosen } ?? open.last ?? BotRoster.rookieRyan
         ScrollView {
-            VStack(spacing: KPSpacing.md) {
+            VStack(spacing: KPSpacing.sm) {
                 PageTitle(title: "Practice", subtitle: "Free hints, take-backs and tips. No stakes.") { router.homePage = .main }
                 HStack(alignment: .bottom, spacing: 0) {
                     AssetPlaceholder("pathy-teach", systemIcon: "figure.wave", height: 112)
@@ -28,12 +28,19 @@ struct PracticeSetupView: View {
                     Text("Your side").kpText(.body).fontWeight(.bold)
                     KPSegments(options: [(Side.white, "White"), (.black, "Black"), (.random, "Surprise me")], selection: $side)
                 }
-                Button("Practice with \(pick.shortName)") { start(pick) }.buttonStyle(.kpPrimary)
             }
             .padding(.horizontal, KPSpacing.md)
             .padding(.vertical, KPSpacing.xs)
         }
         .scrollIndicators(.hidden)
+        // Always in reach, however long the list is.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Button("Practice with \(pick.shortName)") { start(pick) }
+                .buttonStyle(.kpPrimary)
+                .padding(.horizontal, KPSpacing.md)
+                .padding(.vertical, KPSpacing.xs)
+                .background(Color.white.opacity(0.94))
+        }
     }
 
     private func tile(_ bot: BotDefinition, isOpen: Bool, isOn: Bool) -> some View {
@@ -48,7 +55,7 @@ struct PracticeSetupView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
-            .kpCard(isOn ? KPColor.Background.lavender : .white, border: isOn ? KPColor.Brand.primary : KPColor.Card.border, lineWidth: isOn ? 2.5 : 1.5)
+            .kpCard(isOn ? KPColor.Background.lavender : .white, border: isOn ? KPColor.Brand.primary : KPColor.Card.border, lineWidth: isOn ? 2.5 : 1)
         }
         .buttonStyle(KPPressStyle())
         .disabled(!isOpen)

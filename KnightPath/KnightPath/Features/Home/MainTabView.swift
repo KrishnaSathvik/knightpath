@@ -34,6 +34,13 @@ struct MainTabView: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { KPTabBar(sink: sink) }
+            // Keeps the clock readable when a page scrolls under it.
+            Color.clear
+                .overlay(alignment: .top) {
+                    Color.clear.frame(height: 1).background { Color.white.opacity(0.94).ignoresSafeArea(edges: .top) }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             if let bot = router.opponent {
                 OpponentCard(bot: bot).zIndex(1)
             }

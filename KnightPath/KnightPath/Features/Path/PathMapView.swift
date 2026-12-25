@@ -5,23 +5,32 @@ struct PathMapView: View {
 
     var body: some View {
         let states = player.nodeStates
-        ScrollViewReader { scroll in
-            ScrollView {
-                VStack(spacing: 10) {
-                    KPHeader()
-                    ForEach(PathData.chapters) { chapter in
-                        ChapterMap(chapter: chapter, states: states, currentID: player.currentNode?.id).id(chapter.id)
+        GeometryReader { proxy in
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(spacing: 10) {
+                        KPHeader()
+                        ForEach(PathData.chapters) { chapter in
+                            ChapterMap(chapter: chapter, states: states, currentID: player.currentNode?.id).id(chapter.id)
+                        }
                     }
+                    .padding(.top, 2)
+                    .padding(.bottom, KPSpacing.md)
                 }
-                .padding(.top, 2)
-                .padding(.bottom, KPSpacing.md)
-            }
-            .scrollIndicators(.hidden)
-            .onAppear {
-                guard let id = player.currentNode?.id else { return }
-                scroll.scrollTo(id, anchor: .center)
+                .scrollIndicators(.hidden)
+                .onAppear {
+                    guard let id = player.currentNode?.id, !isInView(id, height: proxy.size.height) else { return }
+                    scroll.scrollTo(id, anchor: .center)
+                }
             }
         }
+    }
+
+    /// Whether a stop already shows with the map at its top, so the header can stay put.
+    private func isInView(_ id: String, height: CGFloat) -> Bool {
+        guard let first = PathData.chapters.first else { return true }
+        guard let index = first.nodes.firstIndex(where: { $0.id == id }), index < ChapterMap.spots.count else { return false }
+        return ChapterMap.spots[index].y + 270 < height
     }
 }
 
@@ -35,7 +44,7 @@ private struct ChapterMap: View {
     @State private var nudges: CGFloat = 0
 
     /// Stop centers: across as a fraction, down in points. The trophy always takes the last place.
-    private static let spots: [(x: CGFloat, y: CGFloat)] = [(0.25, 38), (0.62, 42), (0.81, 148), (0.47, 172), (0.23, 262), (0.79, 372)]
+    fileprivate static let spots: [(x: CGFloat, y: CGFloat)] = [(0.25, 38), (0.62, 42), (0.81, 148), (0.47, 172), (0.23, 262), (0.79, 372)]
     /// Where the hero stands while pointing at each stop, and which way they face.
     private static let heroSpots: [(x: CGFloat, y: CGFloat, faces: CGFloat)] = [
         (0.46, 132, 1), (0.4, 130, -1), (0.8, 286, 1), (0.7, 268, 1), (0.56, 290, 1), (0.5, 372, -1)
