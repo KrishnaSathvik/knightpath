@@ -1,5 +1,6 @@
 #!/bin/bash
 # shoot.sh "<simulator type>" <large|small>: unit tests (large), then photographs every -demo screen, then plays the real app by tapping.
+if git -C "$GITHUB_WORKSPACE" log -1 --format=%s | grep -q "\[quick\]"; then ONLY="-only-testing:ShotTests/PlayTests/test0NewPlayerPathGameAndPractice -only-testing:ShotTests/PlayTests/test5PuzzleStop"; fi
 T="$1"; OUT="$GITHUB_WORKSPACE/simulator-results/$2"; mkdir -p "$OUT"
 cd "$GITHUB_WORKSPACE/KnightPath"; APPID=com.knightpath.app
 APP=$(find /tmp/dd/Build/Products -name KnightPath.app -maxdepth 3 | head -1)
@@ -23,7 +24,7 @@ while read -r F W ARGS <&3; do
 done 3< SimulatorShots/screens.txt
 xcrun simctl uninstall "$ID" $APPID; xcrun simctl install "$ID" "$APP"
 xcrun simctl spawn "$ID" defaults write com.apple.Accessibility ReduceMotionEnabled -int 1   # lets the tapping test settle
-xcodebuild test -project KnightPathShots.xcodeproj -scheme Shots -destination "id=$ID" -derivedDataPath /tmp/ddui > /tmp/test.txt 2>&1
+xcodebuild test -project KnightPathShots.xcodeproj -scheme Shots -destination "id=$ID" ${ONLY} -derivedDataPath /tmp/ddui > /tmp/test.txt 2>&1
 grep -E "Test Case.*(passed|failed)|error:|crash|Fatal|FAILED" /tmp/test.txt | grep -v "^objc" | cut -c1-500 | head -60 | tee "$OUT/play-tests.txt"
 for c in $(find ~/Library/Logs/DiagnosticReports -name 'KnightPath*' 2>/dev/null); do head -c 60000 "$c" > "$OUT/crash-$(basename "$c").txt"; done
 for f in "$D"/*.png; do sips -s format jpeg -s formatOptions 85 --resampleWidth 750 "$f" --out "$OUT/$(basename "$f" .png).jpg" >/dev/null; done

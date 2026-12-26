@@ -156,7 +156,7 @@ struct HomeView: View {
         HStack(spacing: KPSpacing.sm) {
             BotPortrait(bot: bot, size: 48, isRound: true)
             VStack(alignment: .leading, spacing: 1) {
-                Text("\(bot.shortName) is waiting").kpText(.label).lineLimit(1).minimumScaleFactor(0.8)
+                Text("\(bot.shortName) is waiting").kpText(.label).lineLimit(2).minimumScaleFactor(0.8)
                 Text("Move \(game.moves.count / 2 + 1)").kpText(.caption, KPColor.Text.secondary)
             }
             Spacer()
