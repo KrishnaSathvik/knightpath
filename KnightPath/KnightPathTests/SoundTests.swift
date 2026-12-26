@@ -18,6 +18,7 @@ final class SoundTests: XCTestCase {
     /// Collects every sound the app starts during a test.
     private func listen() -> Ear {
         let ear = Ear()
+        SoundService.shared.isEnabled = false // Drops an ending still waiting from an earlier test.
         SoundService.shared.isEnabled = true
         SoundService.shared.onPlay = { cue, file in
             ear.cues.append(cue)
