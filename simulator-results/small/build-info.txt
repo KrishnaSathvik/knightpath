@@ -1,3 +1,0 @@
-cdeaa3d432c13ef182dafb8009308fc2b793d007 Test branch: rounds 2 and 3 [build only]
-Xcode 26.6
-Build version 17F113

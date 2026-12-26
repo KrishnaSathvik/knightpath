@@ -6,7 +6,7 @@ import SwiftUI
 /// `xcrun simctl launch booted <bundle id> -demo victory`. Not in release builds.
 enum DemoScreen: String, CaseIterable {
     case splash, onboarding, home, path, opponent, game, victory, puzzles, puzzle, passplay, match, practice, profile, drill, defeat, cast,
-         levels, lesson, bosses, clock, hoarder, review, run
+         levels, lesson, bosses, clock, hoarder, review, run, alldone, clockwon, clocklost, hoarderwon
 
     @MainActor static var requested: DemoScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -41,6 +41,8 @@ enum DemoScreen: String, CaseIterable {
             ["c1-ryan": 3, "c1-puzzle1": 3, "c1-fiona": 3, "c1-drill1": 3]
         }
         sample.nodeStars = finished
+        // Not played yet, so it opens with the practice run.
+        if self == .drill { sample.nodeStars["c1-drill1"] = nil }
         if self == .practice { sample.missedPuzzles = PuzzleCatalog.all.prefix(3).map(\.id) }
         sample.beatenBots = Set(finished.keys.compactMap { id in PathData.allNodes.first { $0.id == id }?.botID })
         sample.badges = [.firstVictory, .weekStreak, .chapterOne]
@@ -52,7 +54,7 @@ enum DemoScreen: String, CaseIterable {
         let pool = PuzzleCatalog.all, today = PlayerStore.today
         for day in (today - 12)...today {
             sample.daily.refresh(today: day, pool: pool)
-            for id in sample.daily.puzzleIDs.prefix(day == today ? 3 : 5) { sample.daily.solve(id) }
+            for id in sample.daily.puzzleIDs.prefix(day == today && self != .alldone ? 3 : 5) { sample.daily.solve(id) }
         }
         sample.daily.addFreeze()
         sample.daily.addFreeze()
@@ -68,6 +70,10 @@ enum DemoScreen: String, CaseIterable {
         case .bosses: router.homePage = .bosses
         case .clock: router.route = .boss(BossRoster.theClock)
         case .hoarder: router.route = .boss(BossRoster.theHoarder)
+        case .alldone: router.tab = .puzzles
+        case .clockwon: router.route = .boss(Self.staged(BossRoster.theClock, moves: 1))
+        case .clocklost: router.route = .boss(Self.staged(BossRoster.theClock, moves: 1))
+        case .hoarderwon: router.route = .boss(Self.staged(BossRoster.theHoarder, moves: nil))
         case .run: router.route = .puzzleRun(.idea(.fork))
         case .review: router.route = .botGame(bot, mode: .path, color: .white, resuming: Self.won)
         case .path: router.tab = .path
@@ -88,6 +94,14 @@ enum DemoScreen: String, CaseIterable {
         case .drill: if let node = PathData.allNodes.first(where: { $0.id == "c1-drill1" }) { router.open(node) }
         }
         return router
+    }
+
+    /// A battle one move from its end: Ra8 mates, anything else runs the clock out.
+    private static func staged(_ boss: BossDefinition, moves: Int?) -> BossDefinition {
+        var copy = boss
+        copy.startFEN = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"
+        copy.moveLimit = moves
+        return copy
     }
 
     /// The knight held up in the game picture.

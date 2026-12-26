@@ -1,9 +1,20 @@
 home 3 home
 path 3 path
+opponent 3 opponent
+opponent-gwen 3 opponent -bot gwen
 game 3 game
 puzzles 3 puzzles
 puzzle 3 puzzle
 practice 3 practice
+levels 3 levels
+onboarding 3 onboarding
+lesson 5 lesson
 drill 3 drill
+bosses 3 bosses
+clock 3 clock
+hoarder 3 hoarder
+run 4 run
 victory 7 victory
 defeat 7 defeat
+profile 3 profile
+match 3 match

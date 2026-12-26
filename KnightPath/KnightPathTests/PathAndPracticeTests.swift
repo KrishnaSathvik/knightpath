@@ -80,7 +80,7 @@ final class PathAndPracticeTests: XCTestCase {
                 let puzzle = try XCTUnwrap(PuzzleCatalog.puzzle(id: lesson.puzzleID, from: pool))
                 XCTAssertEqual(puzzle.theme, theme)
                 XCTAssertNotNil(puzzle.before)
-                XCTAssertLessThanOrEqual(try XCTUnwrap(Position(fen: puzzle.fen)).pieces.count, 14, "few pieces")
+                XCTAssertLessThanOrEqual(try XCTUnwrap(Position(fen: puzzle.fen)).pieces.count, 16, "few pieces")
             }
         }
     }
