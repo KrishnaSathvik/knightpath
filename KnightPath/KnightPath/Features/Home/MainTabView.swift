@@ -9,6 +9,13 @@ struct MainTabView: View {
             screen(sink: min(20, proxy.safeAreaInsets.bottom * 0.6))
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: router.opponent)
+        .alert("You have an unfinished game", isPresented: asksToReplace, presenting: router.replacement) { choice in
+            Button("Resume with \(choice.savedBot.shortName)") { router.resume(choice.saved, with: choice.savedBot) }
+            Button("Start a new game", role: .destructive) { router.begin(choice.newBot) }
+            Button("Not now", role: .cancel) {}
+        } message: { choice in
+            Text("You're on move \(choice.saved.moves.count / 2 + 1) against \(choice.savedBot.name). A new game takes its place.")
+        }
         .fullScreenCover(item: $router.route) { route in
             switch route {
             case .botGame(let bot, let mode, let color, let saved):
@@ -19,6 +26,10 @@ struct MainTabView: View {
             case .dailyPuzzle(let id): DailyPuzzlePlayer(firstID: id)
             }
         }
+    }
+
+    private var asksToReplace: Binding<Bool> {
+        Binding { router.replacement != nil } set: { if !$0 { router.replacement = nil } }
     }
 
     /// `sink` is how far the tab bar settles into the strip around the home indicator.

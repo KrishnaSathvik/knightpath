@@ -42,9 +42,30 @@ final class AppRouter {
         self.tab = tab
     }
 
+    /// A new path game that would take the place of a saved one, waiting for the player's word.
+    struct Replacement {
+        let newBot: BotDefinition
+        let saved: SavedGame
+        let savedBot: BotDefinition
+    }
+    var replacement: Replacement?
+
     func challenge(_ bot: BotDefinition) {
+        if let saved = SavedGame.load(), let savedBot = BotRoster.bot(withId: saved.botID) {
+            replacement = Replacement(newBot: bot, saved: saved, savedBot: savedBot)
+        } else {
+            begin(bot)
+        }
+    }
+
+    func begin(_ bot: BotDefinition) {
         opponent = nil
         route = .botGame(bot, mode: .path, color: .white, resuming: nil)
+    }
+
+    func resume(_ saved: SavedGame, with bot: BotDefinition) {
+        opponent = nil
+        route = .botGame(bot, mode: .path, color: saved.playerColor, resuming: saved)
     }
 
     /// Opens a stop on the path.

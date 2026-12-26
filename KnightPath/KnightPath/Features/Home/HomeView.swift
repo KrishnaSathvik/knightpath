@@ -163,7 +163,7 @@ struct HomeView: View {
             .font(.system(size: 15, weight: .semibold, design: .rounded))
             .foregroundStyle(KPColor.Text.secondary)
             .frame(minWidth: 48, minHeight: 44)
-            Button("Resume") { router.route = .botGame(bot, mode: .path, color: game.playerColor, resuming: game) }
+            Button("Resume") { router.resume(game, with: bot) }
                 .buttonStyle(KPButtonStyle(height: 38, fillsWidth: false))
         }
         .padding(KPSpacing.sm)
