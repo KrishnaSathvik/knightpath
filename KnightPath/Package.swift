@@ -18,6 +18,7 @@ let package = Package(
             exclude: ["Assets.xcassets", "Resources", "PrivacyInfo.xcprivacy"],
             sources: [
                 "App/Services/HapticsService.swift",
+                "App/Services/SoundCue.swift",
                 "App/Services/SoundService.swift",
                 "App/Services/SavedGame.swift",
                 "Bots",

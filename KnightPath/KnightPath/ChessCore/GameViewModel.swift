@@ -35,6 +35,8 @@ final class GameViewModel {
     var isLocked = false
     /// No sounds or buzzes, for replaying a saved game.
     @ObservationIgnored var isSilent = false
+    /// Puzzles and drills judge a move first, and may give it another sound.
+    @ObservationIgnored var soundForMove: ((PlayedMove, _ isLast: Bool) -> SoundCue)?
 
     @ObservationIgnored var onMove: ((PlayedMove) -> Void)?
     @ObservationIgnored var onEnd: ((GameResult) -> Void)?
@@ -154,19 +156,16 @@ final class GameViewModel {
         deselect()
         slide(move)
 
-        if !isSilent, move.captured != nil {
-            HapticsService.shared.capture()
-            SoundService.shared.capture()
-        } else if !isSilent {
-            HapticsService.shared.move()
-            SoundService.shared.move()
+        if !isSilent {
+            if move.captured != nil { HapticsService.shared.capture() } else { HapticsService.shared.move() }
+            let isLast = gameState.result != nil
+            SoundService.shared.play(soundForMove?(move, isLast) ?? .forMove(move, isLast: isLast))
         }
         onMove?(move)
         if let result = gameState.result {
             finish(result)
         } else if move.givesCheck, !isSilent {
             HapticsService.shared.check()
-            SoundService.shared.check()
         }
         return true
     }

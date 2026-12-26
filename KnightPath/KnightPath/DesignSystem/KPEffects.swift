@@ -87,10 +87,13 @@ struct StarBurst: View {
     }
 }
 
-/// Three big stars that drop in one after another. The last earned one bursts.
+/// Three big stars that drop in one after another, each with its own ping. The last earned one bursts, then the coins.
 struct StarReveal: View {
     let stars: Int
     var size: CGFloat = 72
+    var firstStar: Duration = .milliseconds(350)
+    /// Coins paid along with the stars. None, no jingle.
+    var coins = 0
     @State private var landed = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -110,10 +113,13 @@ struct StarReveal: View {
         }
         .task {
             for count in stride(from: 1, through: stars, by: 1) {
-                try? await Task.sleep(for: .milliseconds(count == 1 ? 350 : 380))
+                try? await Task.sleep(for: count == 1 ? firstStar : .milliseconds(380))
+                guard !Task.isCancelled else { return }
                 withAnimation(.spring(response: 0.38, dampingFraction: 0.55)) { landed = count }
                 HapticsService.shared.rigid()
+                SoundService.shared.play(.star(count))
             }
+            await SoundService.shared.playCoins(coins, after: .milliseconds(450))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(stars) of 3 stars")
@@ -188,6 +194,13 @@ struct ShakeEffect: GeometryEffect {
 
     func effectValue(size: CGSize) -> ProjectionTransform {
         ProjectionTransform(CGAffineTransform(translationX: sin(count * .pi * 6) * 7, y: 0))
+    }
+}
+
+extension View {
+    /// A jingle for coins paid on this page. Leaving the page first cancels it.
+    func coinSound(_ amount: Int, after delay: Duration) -> some View {
+        task { await SoundService.shared.playCoins(amount, after: delay) }
     }
 }
 

@@ -26,6 +26,8 @@ final class DrillSession {
         game = GameViewModel(fen: drill.fen)
         game.playableSides = [.white]
         game.onMove = { [weak self] in self?.moved($0) }
+        // The queen that ends the drill leaves the celebrating to the fanfare.
+        game.soundForMove = { [weak self] move, isLast in .forMove(move, isLast: isLast || self?.crowns(move) == true) }
         game.onEnd = { [weak self] in self?.ended($0) }
     }
 
@@ -59,13 +61,14 @@ final class DrillSession {
     private func tick() {
         guard outcome == nil else { return }
         secondsLeft -= 1
+        if LowTime.seconds.contains(secondsLeft) { SoundService.shared.play(.clock) }
         if secondsLeft <= 0 { finish(.failed("Time's up. So close!")) }
     }
 
     private func moved(_ move: PlayedMove) {
         guard outcome == nil else { return }
         if move.color == .white { movesUsed += 1 }
-        if drill.goal == .promote, move.color == .white, move.uci.count == 5 {
+        if crowns(move) {
             finish(.passed(stars: DrillCatalog.stars(for: drill, movesUsed: movesUsed, secondsLeft: secondsLeft)))
             return
         }
@@ -78,6 +81,8 @@ final class DrillSession {
             Task { [weak self] in await self?.reply() }
         }
     }
+
+    private func crowns(_ move: PlayedMove) -> Bool { drill.goal == .promote && move.color == .white && move.uci.count == 5 }
 
     private func reply() async {
         let fen = game.gameState.fen
@@ -102,6 +107,6 @@ final class DrillSession {
         stop()
         outcome = result
         game.isLocked = true
-        if case .passed = result { SoundService.shared.victory() } else { HapticsService.shared.rigid() }
+        if case .passed = result { SoundService.shared.playEnding(.win) } else { HapticsService.shared.rigid() }
     }
 }

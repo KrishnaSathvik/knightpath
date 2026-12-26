@@ -98,11 +98,12 @@ struct PassAndPlayGameView: View {
             payout = player.update { $0.finishPassAndPlay() }
             Task {
                 try? await Task.sleep(for: .milliseconds(700))
-                SoundService.shared.victory()
+                if ending.winner != nil { SoundService.shared.play(.win) }
                 withAnimation(.spring) { result = ending }
             }
         }
         clock.onFlag = { game.apply(.flagFell($0)) }
+        clock.onLowSecond = { SoundService.shared.play(.clock) }
         clock.start(game.currentPlayer)
     }
 
@@ -154,6 +155,7 @@ struct PassAndPlayGameView: View {
             if result.winner != nil { ConfettiView().ignoresSafeArea() }
         }
         .transition(.opacity)
+        .coinSound(payout?.rewards.coins ?? 0, after: .seconds(result.winner == nil ? 0.5 : 1.9))
         .accessibilityAddTraits(.isModal)
     }
 

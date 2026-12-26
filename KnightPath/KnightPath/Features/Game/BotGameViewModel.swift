@@ -196,7 +196,7 @@ final class BotGameViewModel {
     private func ended(_ result: GameResult) {
         clock.pause()
         SavedGame.clear()
-        if result.winner == playerColor { SoundService.shared.victory() }
+        if let cue = SoundCue.forEnding(result, player: playerColor) { SoundService.shared.playEnding(cue) }
         if result.winner == nil {
             closingLine = "A draw. Same time tomorrow?"
         } else {

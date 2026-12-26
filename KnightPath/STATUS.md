@@ -18,6 +18,6 @@ Everything is on `main`. The `PHASE_*` files and `IMPLEMENTATION_SUMMARY.md` des
 ## Before release
 
 - Character art: seven bots still have older pictures, and the art cut from the mockups is small
-- Sounds are simple placeholders
+- Sounds are in (sources and licenses in `SOUNDS.md`). Listen to the mix on a real iPhone
 - A privacy policy page and App Store screenshots
 - Play through on a real iPhone, with VoiceOver and large text

@@ -221,7 +221,7 @@ private struct FirstMovePage: View {
             hasMoved = true
         }
         HapticsService.shared.checkmate()
-        SoundService.shared.move()
+        SoundService.shared.play(.move)
     }
 }
 

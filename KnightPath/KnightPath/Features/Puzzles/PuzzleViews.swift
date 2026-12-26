@@ -146,7 +146,7 @@ struct PuzzleSetView: View {
             if let payout {
                 SetDoneView(title: isTrophy ? "Chapter complete!" : "\(node.title) done!",
                             text: "\(clean) of \(puzzles.count) solved on the first try.", stars: payout.rewards.stars, payout: payout,
-                            art: isTrophy ? "icon-trophy-shield" : "hero-celebrate") { router.continuePath(to: player.currentNode) }
+                            firstStar: .seconds(1), art: isTrophy ? "icon-trophy-shield" : "hero-celebrate") { router.continuePath(to: player.currentNode) }
             } else if let session {
                 PuzzleBoard(title: "\(node.title), \(index + 1) of \(puzzles.count)", session: session,
                             progress: Double(index + (session.isSolved ? 1 : 0)) / Double(max(1, puzzles.count)),
@@ -181,7 +181,7 @@ struct PuzzleSetView: View {
         } else {
             let stars = RewardCalculator.puzzleSetStars(firstTry: clean, total: puzzles.count)
             withAnimation(.spring) { payout = player.update { $0.finishNode(node, stars: stars) } }
-            SoundService.shared.victory()
+            SoundService.shared.play(.win)
         }
     }
 }
@@ -192,6 +192,8 @@ struct SetDoneView: View {
     let text: String
     let stars: Int?
     let payout: PlayerProgress.Payout
+    /// Later when the fanfare starts with this page, so the stars land on its last chord.
+    var firstStar: Duration = .milliseconds(350)
     var art = "hero-celebrate"
     var buttonTitle = "Continue"
     let onDone: () -> Void
@@ -204,7 +206,9 @@ struct SetDoneView: View {
                     .background { StarBurst(size: 170).opacity(0.6) }
                 Text(title).kpText(.hero).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
                 Text(text).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
-                if let stars { StarReveal(stars: stars, size: 58).padding(.vertical, KPSpacing.xs) }
+                if let stars {
+                    StarReveal(stars: stars, size: 58, firstStar: firstStar, coins: payout.rewards.coins).padding(.vertical, KPSpacing.xs)
+                }
                 if payout.rewards.xp > 0 {
                     HStack(spacing: KPSpacing.xl) {
                         HStack(spacing: 8) { XPBadge(size: 40); CountUpText(value: payout.rewards.xp).kpText(.title, KPColor.Brand.dark) }
@@ -219,5 +223,6 @@ struct SetDoneView: View {
             .padding(.vertical, KPSpacing.md)
             ConfettiView().ignoresSafeArea()
         }
+        .coinSound(stars == nil ? payout.rewards.coins : 0, after: .milliseconds(500))
     }
 }

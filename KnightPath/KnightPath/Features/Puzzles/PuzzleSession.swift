@@ -27,6 +27,7 @@ final class PuzzleSession {
         self.replyDelay = replyDelay
         game = GameViewModel(fen: puzzle.fen)
         game.playableSides = [puzzle.playerIsWhite ? .white : .black]
+        game.soundForMove = { [weak self] in self?.sound(for: $0, isLast: $1) ?? .forMove($0, isLast: $1) }
         game.onMove = { [weak self] in self?.played($0) }
     }
 
@@ -90,7 +91,14 @@ final class PuzzleSession {
     private func solve() {
         status = .solved
         game.isLocked = true
-        SoundService.shared.puzzleSolve()
+        SoundService.shared.playEnding(.puzzle)
         HapticsService.shared.checkmate()
+    }
+
+    /// Asked before the move is judged: a dull tap for a wrong one, plain wood for the one that solves it.
+    private func sound(for move: PlayedMove, isLast: Bool) -> SoundCue {
+        let isRight = replying || isSolved || move.uci == puzzle.solution[step] || move.notation.hasSuffix("#")
+        guard isRight else { return .wrong }
+        return .forMove(move, isLast: isLast || step + 1 >= puzzle.solution.count)
     }
 }

@@ -26,7 +26,10 @@ struct PostGameView: View {
                             BigWord(word: won ? "VICTORY" : isDraw ? "DRAW" : "DEFEAT", isGold: won).zIndex(0)
                             opponent.zIndex(1)
                         }
-                        if won { StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 70).padding(.top, -12) }
+                        if won {
+                            StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 70, coins: payout?.rewards.coins ?? 0)
+                                .padding(.top, -12)
+                        }
                         payRow
                         extras
                         highlights
@@ -40,6 +43,8 @@ struct PostGameView: View {
             }
             if won { ConfettiView().ignoresSafeArea() }
         }
+        // After a win the coins follow the stars; a loss keeps its own quiet notes.
+        .coinSound(isDraw ? payout?.rewards.coins ?? 0 : 0, after: .milliseconds(500))
         .fullScreenCover(isPresented: $showsReview) { GameReviewView(match: match) }
     }
 
