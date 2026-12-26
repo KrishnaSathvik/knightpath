@@ -1,0 +1,36 @@
+onboarding: Begin is on after the knight moves = true
+clocks shown in an untimed game = false
+bot answers e4 with: b6, Black pawn after 3.1s
+game hint: b1 to c3
+bot answers the hinted move with: f6, Black pawn after 3.0s
+nothing to take yet
+practice bot answers f3: f6, Black pawn after 2.9s
+Show me draws e2 to e4
+after Take Back the board has 16 white pieces
+the path game is still offered after practice = true
+resumed with the same position = true
+nothing to try again in this game
+onboarding: Begin is on after the knight moves = true
+two players, fool's mate: result shown = true
+promotion: a8 is now a8, White queen
+gear on Profile: version shown = true
+the guided puzzle has a Hint button = false
+guided pin solved = true
+guided skewer solved = true
+25-puzzle: first hint lights d1
+puzzle 1 solved = true
+the stop kept its place = true
+27-puzzle: first hint lights a1
+puzzle 2 solved = true
+28-puzzle: first hint lights g6
+puzzle 3 solved = true
+guided drill finished after 7 arrows = true
+drill hint: d1 to d7
+the clock says why = true
+the hoarder answers e4 with: d5, Black pawn after 2.8s
+the clock answers e4 with: e5, Black pawn after 2.9s
+52-extra: first hint lights a5
+extra puzzle solved = true
+try again: followed the arrow = true
+try again is done = true
+squares the king is warned about = ["d2", "e2", "f2"]
