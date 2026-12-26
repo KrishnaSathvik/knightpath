@@ -57,12 +57,20 @@ struct PuzzleBoard: View {
 
     private var coach: some View {
         HStack(alignment: .center, spacing: 6) {
-            AssetPlaceholder(session.isSolved ? "pathy-wave" : "pathy-teach", systemIcon: "figure.wave", height: 92)
+            AssetPlaceholder(pathy, systemIcon: "figure.wave", height: 96)
             KPBubble(text: line, role: .body)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, KPSpacing.md)
         .accessibilityElement(children: .combine)
+    }
+
+    private var pathy: String {
+        switch session.status {
+        case .yourMove: return session.hintSquare != nil ? "pathy-think" : "pathy-teach"
+        case .correct, .solved: return "pathy-cheer"
+        case .wrong: return "pathy-wince"
+        }
     }
 
     private var line: String {

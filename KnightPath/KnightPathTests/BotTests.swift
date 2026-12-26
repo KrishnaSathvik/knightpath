@@ -77,6 +77,19 @@ final class BotTests: XCTestCase {
     }
 
     @MainActor
+    func testTheBotSulksWhenItLosesAndGloatsWhenItWins() {
+        let scholarsMate = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"]
+        for (color, face) in [(PieceColor.white, BotMood.defeated), (.black, .taunt)] {
+            let saved = SavedGame(botID: "greg", playerColor: color, moves: scholarsMate, hintsUsed: 0, reviews: [], secondsUsed: [])
+            let model = BotGameViewModel(bot: BotRoster.greedyGreg, resuming: saved)
+            XCTAssertEqual(model.mood, .neutral)
+            model.speechEnabled = false
+            model.start()
+            XCTAssertEqual(model.mood, face, "even with taunts off")
+        }
+    }
+
+    @MainActor
     func testDrillsCanBeWon() async throws {
         let session = DrillSession(drill: try XCTUnwrap(DrillCatalog.drill(id: "endgame-pawns")))
         let helper = MoveEngine()

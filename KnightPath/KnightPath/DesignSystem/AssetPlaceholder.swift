@@ -9,18 +9,20 @@ struct AssetPlaceholder: View {
     private let width: CGFloat?
     private let height: CGFloat?
     private let isStencil: Bool
+    private let alignment: Alignment
 
     /// `isStencil` keeps only the outline and fills it with the surrounding style.
     init(_ name: String, systemIcon: String, size: CGFloat, isStencil: Bool = false) {
         self.init(name, systemIcon: systemIcon, width: size, height: size, isStencil: isStencil)
     }
 
-    init(_ name: String, systemIcon: String, width: CGFloat? = nil, height: CGFloat? = nil, isStencil: Bool = false) {
+    init(_ name: String, systemIcon: String, width: CGFloat? = nil, height: CGFloat? = nil, alignment: Alignment = .center, isStencil: Bool = false) {
         self.name = name
         self.systemIcon = systemIcon
         self.width = width
         self.height = height
         self.isStencil = isStencil
+        self.alignment = alignment
     }
 
     var body: some View {
@@ -29,7 +31,7 @@ struct AssetPlaceholder: View {
             .resizable()
             .interpolation(.high)
             .scaledToFit()
-            .frame(width: width, height: height)
+            .frame(width: width, height: height, alignment: alignment)
             .accessibilityHidden(true)
     }
 

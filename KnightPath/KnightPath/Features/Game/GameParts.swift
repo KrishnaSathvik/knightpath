@@ -3,20 +3,20 @@ import SwiftUI
 
 /// Portrait of a bot in a rounded tile or circle, wearing the right face for the moment.
 struct BotPortrait: View {
-    enum Mood: String { case neutral, taunt, defeated }
-
     let bot: BotDefinition
-    var mood = Mood.neutral
+    var mood = BotMood.neutral
     var size: CGFloat = 64
     var isRound = false
 
     var body: some View {
+        let frame = PortraitFrame.of(bot.id, mood: isRound ? .neutral : mood)
+        let width = size / frame.share
         let shape = RoundedRectangle(cornerRadius: isRound ? size / 2 : size * 0.26, style: isRound ? .circular : .continuous)
         shape.fill(LinearGradient(colors: [.white, Color(hex: 0xE4DEF5)], startPoint: .top, endPoint: .bottom))
-            .overlay(alignment: .bottom) {
-                AssetPlaceholder("bot-\(bot.id)-\(mood.rawValue)", systemIcon: "person.fill", height: size * 0.98)
+            .overlay(alignment: .top) {
+                AssetPlaceholder("bot-\(bot.id)-\(mood.rawValue)", systemIcon: "person.fill", width: width)
                     .fixedSize()
-                    .offset(y: size * 0.02)
+                    .offset(x: (0.5 - frame.center) * width, y: size * (isRound ? 0.07 : 0.05))
             }
             .clipShape(shape)
             .overlay { shape.strokeBorder(.white, lineWidth: size * 0.035) }
@@ -25,6 +25,38 @@ struct BotPortrait: View {
             .shadow(color: KPColor.Brand.deep.opacity(0.15), radius: 4, y: 2)
             .accessibilityHidden(true)
     }
+}
+
+/// The part of a bot's picture that fills a portrait, so the crown and whatever they hold stay in view.
+struct PortraitFrame {
+    /// Middle of the face, as a share of the picture's width.
+    let center: CGFloat
+    /// How much of the picture's width the portrait shows.
+    let share: CGFloat
+
+    static func of(_ botID: String, mood: BotMood) -> PortraitFrame {
+        if mood != .neutral, let wide = holding[botID] { return wide }
+        return faces[botID] ?? PortraitFrame(center: 0.5, share: 1)
+    }
+
+    private static let faces: [String: PortraitFrame] = [
+        "ryan": PortraitFrame(center: 0.46, share: 1.02),
+        "fiona": PortraitFrame(center: 0.48, share: 1.04),
+        "greg": PortraitFrame(center: 0.5, share: 0.97),
+        "castle-king": PortraitFrame(center: 0.5, share: 0.8),
+        "gwen": PortraitFrame(center: 0.59, share: 0.98),
+        "tara": PortraitFrame(center: 0.55, share: 0.92),
+        "sofia": PortraitFrame(center: 0.5, share: 0.86),
+        "eli": PortraitFrame(center: 0.5, share: 0.88),
+        "grandmaster": PortraitFrame(center: 0.5, share: 0.8)
+    ]
+
+    /// Wider views for the bots who hold a piece out to the side.
+    private static let holding: [String: PortraitFrame] = [
+        "tara": PortraitFrame(center: 0.5, share: 1.03),
+        "eli": PortraitFrame(center: 0.47, share: 0.98),
+        "grandmaster": PortraitFrame(center: 0.5, share: 1)
+    ]
 }
 
 /// Pieces a side has taken, with the lead in pawns.

@@ -47,9 +47,10 @@ struct PostGameView: View {
 
     private var opponent: some View {
         HStack(alignment: .center, spacing: 10) {
-            AssetPlaceholder("bot-\(match.bot.id)-\(won ? "defeated" : isDraw ? "neutral" : "taunt")", systemIcon: "person.fill",
-                             height: 112)
+            AssetPlaceholder("bot-\(match.bot.id)-\((won ? BotMood.defeated : isDraw ? .neutral : .taunt).rawValue)", systemIcon: "person.fill",
+                             height: 130)
                 .fixedSize()
+                .frame(height: 114, alignment: .bottom)
             KPBubble(text: match.closingLine, role: .label).padding(.top, 20)
         }
         .padding(.horizontal, KPSpacing.md)

@@ -1,16 +1,23 @@
 #if DEBUG
 import ChessKit
-import Foundation
+import SwiftUI
 
 /// Opens the app on one screen with sample progress, for screenshots:
 /// `xcrun simctl launch booted <bundle id> -demo victory`. Not in release builds.
 enum DemoScreen: String, CaseIterable {
-    case splash, onboarding, home, path, opponent, game, victory, puzzles, puzzle, passplay, match, practice, profile, drill
+    case splash, onboarding, home, path, opponent, game, victory, puzzles, puzzle, passplay, match, practice, profile, drill, defeat, cast
 
     @MainActor static var requested: DemoScreen? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let flag = arguments.firstIndex(of: "-demo"), arguments.indices.contains(flag + 1) else { return nil }
         return DemoScreen(rawValue: arguments[flag + 1])
+    }
+
+    /// `-bot <id>` puts another opponent on the screen, with everyone before them beaten.
+    @MainActor static var bot: BotDefinition? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let flag = arguments.firstIndex(of: "-bot"), arguments.indices.contains(flag + 1) else { return nil }
+        return BotRoster.bot(withId: arguments[flag + 1])
     }
 
     @MainActor var player: PlayerStore {
@@ -23,14 +30,19 @@ enum DemoScreen: String, CaseIterable {
         sample.puzzlesSolved = 34
         sample.recentAccuracy = [0.62, 0.71, 0.69, 0.83, 0.76, 0.84]
         sample.hasOnboarded = self != .splash && self != .onboarding
-        let finished: [String: Int] = self == .home
-            ? ["c1-ryan": 3, "c1-puzzle1": 3, "c1-fiona": 2, "c1-drill1": 3, "c1-greg": 2, "c1-puzzle2": 3, "c1-trophy": 3,
+        let earlier = Self.bot.map { bot in PathData.allNodes.prefix { $0.botID != bot.id } }
+        let finished: [String: Int] = if let earlier {
+            Dictionary(uniqueKeysWithValues: earlier.map { ($0.id, 3) })
+        } else if self == .home {
+            ["c1-ryan": 3, "c1-puzzle1": 3, "c1-fiona": 2, "c1-drill1": 3, "c1-greg": 2, "c1-puzzle2": 3, "c1-trophy": 3,
                "c2-castle": 2, "c2-puzzle1": 3, "c2-gwen": 2, "c2-drill1": 2]
-            : ["c1-ryan": 3, "c1-puzzle1": 3, "c1-fiona": 3, "c1-drill1": 3]
+        } else {
+            ["c1-ryan": 3, "c1-puzzle1": 3, "c1-fiona": 3, "c1-drill1": 3]
+        }
         sample.nodeStars = finished
         sample.beatenBots = Set(finished.keys.compactMap { id in PathData.allNodes.first { $0.id == id }?.botID })
         sample.badges = [.firstVictory, .weekStreak, .chapterOne]
-        if self == .victory {
+        if self == .victory || self == .defeat {
             // Nothing else to announce, so the picture shows the report itself.
             sample.xp = 40
             sample.badges = Set(BadgeKind.allCases)
@@ -47,14 +59,16 @@ enum DemoScreen: String, CaseIterable {
 
     @MainActor var router: AppRouter {
         let router = AppRouter()
+        let bot = Self.bot ?? BotRoster.greedyGreg
         switch self {
-        case .splash, .onboarding, .home: break
+        case .splash, .onboarding, .home, .cast: break
         case .path: router.tab = .path
         case .opponent:
             router.tab = .path
-            router.opponent = BotRoster.greedyGreg
-        case .game: router.route = .botGame(BotRoster.greedyGreg, mode: .path, color: .white, resuming: Self.midGame)
-        case .victory: router.route = .botGame(BotRoster.greedyGreg, mode: .path, color: .white, resuming: Self.won)
+            router.opponent = bot
+        case .game: router.route = .botGame(bot, mode: .path, color: .white, resuming: Self.midGame)
+        case .victory: router.route = .botGame(bot, mode: .path, color: .white, resuming: Self.won)
+        case .defeat: router.route = .botGame(bot, mode: .path, color: .black, resuming: Self.lost)
         case .puzzles: router.tab = .puzzles
         case .puzzle:
             router.tab = .puzzles
@@ -77,6 +91,18 @@ enum DemoScreen: String, CaseIterable {
         hintsUsed: 0, reviews: [], secondsUsed: [94, 71]
     )
 
+    /// The same game from the other side of the board.
+    private static let lost = SavedGame(
+        botID: "greg", playerColor: .black, moves: won.moves, hintsUsed: 0,
+        reviews: [
+            MoveReview(ply: 2, notation: "e5", uci: "e7e5", bestNotation: "e5", bestUCI: "e7e5",
+                       fenBefore: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", chanceBefore: 47, chanceAfter: 47, wasCheckmate: false),
+            MoveReview(ply: 10, notation: "Bxd1", uci: "g4d1", bestNotation: "dxe5", bestUCI: "d6e5",
+                       fenBefore: "rn1qkbnr/ppp2p1p/3p2p1/4N3/2B1P1b1/2N5/PPPP1PPP/R1BQK2R b KQkq - 0 5", chanceBefore: 20, chanceAfter: 0, wasCheckmate: false)
+        ],
+        secondsUsed: [84, 112]
+    )
+
     /// Ends in mate, so the report opens by itself.
     private static let won = SavedGame(
         botID: "greg", playerColor: .white,
@@ -96,5 +122,30 @@ enum DemoScreen: String, CaseIterable {
         ],
         secondsUsed: [112, 84]
     )
+}
+
+/// Every character picture as the app draws it, on one page.
+struct CastPage: View {
+    private let pathy = ["pathy-cheer", "pathy-think", "pathy-wince"]
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ForEach(BotRoster.all, id: \.id) { bot in
+                row(BotMood.allCases.map { "bot-\(bot.id)-\($0.rawValue)" })
+            }
+            row(pathy)
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(KPColor.Background.lavender)
+    }
+
+    private func row(_ names: [String]) -> some View {
+        HStack(spacing: 4) {
+            ForEach(names, id: \.self) { name in
+                AssetPlaceholder(name, systemIcon: "person.fill").frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
 }
 #endif

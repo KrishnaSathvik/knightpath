@@ -37,10 +37,10 @@ struct BotGameView: View {
             match.speechEnabled = player.progress.tauntsOn
             match.start()
             #if DEBUG
-            if DemoScreen.requested == .game, let knight = DemoScreen.posedSquare {
+            if DemoScreen.requested == .game, DemoScreen.bot == nil, let knight = DemoScreen.posedSquare {
                 match.game.tap(knight)
-                match.pose()
             }
+            if DemoScreen.requested == .game { match.pose() }
             #endif
         }
         .onDisappear { match.leave() }
@@ -83,7 +83,7 @@ struct BotGameView: View {
         return VStack(spacing: KPSpacing.xs) {
             Spacer(minLength: 0)
             HStack(alignment: .center, spacing: KPSpacing.sm) {
-                BotPortrait(bot: match.bot, mood: match.speech == nil ? .neutral : .taunt, size: 84)
+                BotPortrait(bot: match.bot, mood: match.mood, size: 84)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(match.bot.name).kpText(.body).fontWeight(.bold)
                     speech
@@ -140,7 +140,7 @@ struct BotGameView: View {
     private var coach: some View {
         if let note = match.coach {
             HStack(spacing: 4) {
-                AssetPlaceholder("pathy-wave", systemIcon: "figure.wave", height: 74)
+                AssetPlaceholder(note.verdict.pathy, systemIcon: "figure.wave", height: 78)
                 KPBubble(text: note.text, role: .label)
                 Spacer(minLength: 0)
             }

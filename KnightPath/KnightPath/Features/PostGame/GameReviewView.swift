@@ -21,7 +21,7 @@ struct GameReviewView: View {
                     review(match.reviews[index])
                 } else {
                     Spacer()
-                    AssetPlaceholder("pathy-wave", systemIcon: "figure.wave", height: 150)
+                    AssetPlaceholder("pathy-think", systemIcon: "figure.wave", height: 150)
                     Text("Too short to review. Play a few more moves next time.").kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
                     Spacer()
                 }

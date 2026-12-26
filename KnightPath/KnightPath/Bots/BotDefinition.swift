@@ -11,6 +11,9 @@ struct BotLines: Sendable {
     let lose: [String]
 }
 
+/// The face a bot wears. Matches the ends of the picture names.
+enum BotMood: String, CaseIterable, Sendable { case neutral, taunt, defeated }
+
 enum BotMoment {
     case start, capture, check, win, lose
 }

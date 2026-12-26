@@ -46,6 +46,9 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
+            #if DEBUG
+            if DemoScreen.requested == .cast { CastPage().zIndex(1) }
+            #endif
             if showsSplash {
                 SplashView {
                     #if DEBUG

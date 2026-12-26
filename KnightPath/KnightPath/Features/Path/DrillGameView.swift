@@ -104,7 +104,7 @@ struct DrillGameView: View {
 
     private func failed(_ why: String) -> some View {
         popup {
-            AssetPlaceholder("pathy-wave", systemIcon: "figure.wave", height: 120)
+            AssetPlaceholder("pathy-wince", systemIcon: "figure.wave", height: 130)
             Text("Not this time").kpText(.title)
             Text(why).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
             Button("Try again") { withAnimation(.spring) { session.retry() } }.buttonStyle(.kpPrimary)

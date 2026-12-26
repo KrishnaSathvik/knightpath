@@ -28,6 +28,8 @@ final class BotGameViewModel {
 
     private(set) var isThinking = false
     private(set) var speech: String?
+    /// Gloats when it takes or checks, sulks when it has lost.
+    private(set) var mood = BotMood.neutral
     /// The bot's last word on the game, for the report.
     private(set) var closingLine = "Good game."
     private(set) var coach: CoachNote?
@@ -115,6 +117,8 @@ final class BotGameViewModel {
         clock.reset()
         reviews = []
         coach = nil
+        speech = nil
+        mood = .neutral
         finished = nil
         whiteChance = 50
         isThinking = false
@@ -199,6 +203,9 @@ final class BotGameViewModel {
             closingLine = bot.line(for: result.winner == playerColor ? .lose : .win) ?? closingLine
         }
         show(speech: closingLine)
+        // Kept until the report opens, even with taunts turned off.
+        speechTask?.cancel()
+        mood = result.winner == nil ? .neutral : result.winner == playerColor ? .defeated : .taunt
         let pending = turn
         Task { [weak self] in
             // Let the last move be judged before the report opens.
@@ -270,24 +277,27 @@ final class BotGameViewModel {
     // MARK: - Speech
 
     private func say(_ moment: BotMoment) {
-        if let line = bot.line(for: moment) { show(speech: line) }
+        if let line = bot.line(for: moment) { show(speech: line, mood: moment == .capture || moment == .check ? .taunt : .neutral) }
     }
 
     #if DEBUG
     /// Has the bot talk, for the screenshot.
     func pose() {
-        speech = "Free pawn? Don't mind if I do."
+        speech = bot.lines.capture.first
+        mood = .taunt
     }
     #endif
 
-    private func show(speech line: String) {
+    private func show(speech line: String, mood face: BotMood = .neutral) {
         guard speechEnabled else { return }
         speech = line
+        mood = face
         speechTask?.cancel()
         speechTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(4))
             guard !Task.isCancelled else { return }
             self?.speech = nil
+            self?.mood = .neutral
         }
     }
 }

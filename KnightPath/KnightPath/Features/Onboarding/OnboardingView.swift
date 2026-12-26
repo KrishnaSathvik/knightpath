@@ -70,9 +70,9 @@ struct OnboardingView: View {
         VStack(spacing: KPSpacing.lg) {
             headline("Every rival has\na weak spot", "Nine opponents, each with their own style. Learn how they think, then beat them.")
             ZStack(alignment: .bottom) {
-                AssetPlaceholder("bot-ryan-taunt", systemIcon: "person.fill", height: 190).offset(x: -92, y: -34)
-                AssetPlaceholder("bot-tara-neutral", systemIcon: "person.fill", height: 230).offset(x: 84, y: -30)
-                AssetPlaceholder("bot-greg-neutral", systemIcon: "person.fill", width: 236).offset(x: -14)
+                AssetPlaceholder("bot-ryan-taunt", systemIcon: "person.fill", height: 188).offset(x: -96)
+                AssetPlaceholder("bot-tara-neutral", systemIcon: "person.fill", height: 222).offset(x: 82)
+                AssetPlaceholder("bot-greg-neutral", systemIcon: "person.fill", height: 176).offset(x: -10)
             }
             .frame(maxHeight: .infinity)
             .overlay { SparkleField(spots: [(0.06, 0.2, 16), (0.94, 0.14, 13), (0.5, 0.08, 11)]) }

@@ -13,6 +13,15 @@ enum MoveVerdict: String, Codable, Equatable, Sendable {
         case .blunder: return "Blunder"
         }
     }
+
+    /// Pathy's picture beside a note on the move.
+    var pathy: String {
+        switch self {
+        case .best, .good: return "pathy-cheer"
+        case .inaccuracy: return "pathy-think"
+        case .mistake, .blunder: return "pathy-wince"
+        }
+    }
 }
 
 enum AccuracyMath {
