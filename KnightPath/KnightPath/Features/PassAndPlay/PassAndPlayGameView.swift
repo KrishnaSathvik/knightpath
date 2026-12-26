@@ -4,7 +4,7 @@ import SwiftUI
 struct PassAndPlayGameView: View {
     @State private var match: PassAndPlayMatch
     @State private var showsMoves = false
-    @State private var showsMenu = false
+    @State private var question: Question?
     @State private var confirmsAbandon = false
     /// Set a moment after the game ends, so the last move can land first.
     @State private var result: GameResult?
@@ -41,7 +41,7 @@ struct PassAndPlayGameView: View {
                         .disabled(!game.canUndo)
                     GameToolButton(icon: "arrow.triangle.2.circlepath", label: "Flip Board") { turnBoard(to: !match.isFlipped) }
                     GameToolButton(icon: "list.bullet", label: "Move List") { showsMoves = true }
-                    GameToolButton(icon: "line.3.horizontal", label: "Menu") { showsMenu = true }
+                    GameToolButton(icon: "line.3.horizontal", label: "Menu") { question = .menu }
                 }
                 .padding(.horizontal, KPSpacing.xs)
             }
@@ -54,10 +54,31 @@ struct PassAndPlayGameView: View {
             if phase == .active { match.start() } else { match.leave() }
         }
         .sheet(isPresented: $showsMoves) { MoveListSheet(history: game.gameState.history) }
-        .kpDialog(isPresented: $showsMenu) { menu }
+        .kpDialog(item: $question, dialog)
         .confirmAbandon($confirmsAbandon) {
             match.abandon()
             router.route = nil
+        }
+    }
+
+    private enum Question: Identifiable, Equatable {
+        case menu, draw, resign(PieceColor)
+        var id: String { "\(self)" }
+    }
+
+    private func dialog(_ question: Question) -> KPDialog {
+        switch question {
+        case .menu: menu
+        case .draw:
+            KPDialog(art: .picture("pathy-think"), title: "Call it a draw?", message: "Do you both agree? The game ends here.", choices: [
+                .init("Keep playing", look: .primary),
+                .init("Agree to a draw", look: .danger) { game.apply(.agreeDraw) }
+            ])
+        case .resign(let side):
+            KPDialog(art: .picture("pathy-wince"), title: "\(name(side)) resigns?", message: "\(name(side.opposite)) wins the game.", choices: [
+                .init("Keep playing", look: .primary),
+                .init("Resign", look: .danger) { game.apply(.resign(side)) }
+            ])
         }
     }
 
@@ -65,13 +86,13 @@ struct PassAndPlayGameView: View {
         let side = game.currentPlayer
         var choices: [KPDialog.Choice] = [
             .init("Keep playing", look: .primary),
-            .init("Agree to a draw") { game.apply(.agreeDraw) },
+            .init("Agree to a draw") { question = .draw },
             // With no moves yet there's nothing to save.
             .init(game.canUndo ? "Save & Exit" : "Exit") {
                 match.leave()
                 router.route = nil
             },
-            .init("\(name(side)) resigns", look: .danger) { game.apply(.resign(side)) }
+            .init("\(name(side)) resigns", look: .danger) { question = .resign(side) }
         ]
         if game.canUndo { choices.append(.init("Abandon Game", look: .danger) { confirmsAbandon = true }) }
         return KPDialog(title: "\(name(side)) to move", choices: choices)
@@ -109,6 +130,10 @@ struct PassAndPlayGameView: View {
             }
         }
         match.onEnd = { ending in
+            // A flag can fall while something is open over the board.
+            question = nil
+            confirmsAbandon = false
+            showsMoves = false
             Task {
                 try? await Task.sleep(for: .milliseconds(700))
                 if ending.winner != nil { SoundService.shared.play(.win) }
@@ -154,7 +179,7 @@ struct PassAndPlayGameView: View {
             if result.winner != nil { ConfettiView().ignoresSafeArea() }
         }
         .transition(.opacity)
-        .accessibilityAddTraits(.isModal)
+        .kpModal { router.route = nil }
     }
 
     private func reason(_ result: GameResult) -> String {

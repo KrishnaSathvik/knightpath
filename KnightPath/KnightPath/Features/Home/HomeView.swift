@@ -109,7 +109,7 @@ struct HomeStepCard: View {
         switch step {
         case .resume(let game): router.resume(game)
         case .rival(_, let bot): router.challenge(bot, for: player)
-        case .lesson(let node), .puzzles(let node, _, _), .drill(let node), .replay(let node, _):
+        case .lesson(let node), .puzzles(let node, _, _), .drill(let node, _), .replay(let node, _):
             router.open(node, for: player)
         case .practice: router.homePage = .sparring
         }
@@ -123,7 +123,7 @@ struct HomeStepCard: View {
         case .rival: return "Your next rival"
         case .lesson: return "Learn something new"
         case .puzzles(let node, _, _): return node.type == .trophy ? "Win the trophy" : "Your next stop"
-        case .drill: return "Your next drill"
+        case .drill(_, let isUnderway): return isUnderway ? "Unfinished drill" : "Your next drill"
         case .replay, .practice: return "Path complete!"
         }
     }
@@ -136,7 +136,7 @@ struct HomeStepCard: View {
             return "Chapter\u{a0}\(PathData.chapter(ofNode: node.id)?.id ?? 1) Trophy"
         case .replay(let node, _) where node.type == .trophy:
             return "Chapter\u{a0}\(PathData.chapter(ofNode: node.id)?.id ?? 1) Trophy"
-        case .lesson(let node), .puzzles(let node, _, _), .drill(let node), .replay(let node, _): return node.title
+        case .lesson(let node), .puzzles(let node, _, _), .drill(let node, _), .replay(let node, _): return node.title
         case .practice: return "Every star is yours"
         }
     }
@@ -149,7 +149,7 @@ struct HomeStepCard: View {
             guard case .puzzles(_, _, let count) = node.type else { return "A short lesson first" }
             return "A short lesson, then \(count) puzzles"
         case .puzzles(_, let solved, let total): return solved == 0 ? "\(total) puzzles to solve" : "\(solved) of \(total) solved"
-        case .drill(let node):
+        case .drill(let node, _):
             guard case .drill(let id) = node.type else { return "" }
             return DrillCatalog.drill(id: id)?.objective ?? ""
         case .replay: return "Go back for the stars you're missing"

@@ -82,7 +82,7 @@ struct PassAndPlaySetupView: View {
                     .onChange(of: name.wrappedValue) { _, new in if new.count > 16 { name.wrappedValue = String(new.prefix(16)) } }
                     .accessibilityLabel(isWhite ? "Player 1 name" : "Player 2 name")
                 HStack(spacing: 6) {
-                    Image(systemName: "crown.fill").font(.system(size: 12, weight: .bold))
+                    Image(systemName: "crown.fill").font(.system(size: 12, weight: .bold)).accessibilityHidden(true)
                     Text(isWhite ? "Plays White" : "Plays Black").kpText(.caption, ink).fontWeight(.bold)
                 }
                 .foregroundStyle(ink)
@@ -178,19 +178,21 @@ struct PageTitle: View {
     let title: String
     var subtitle: String?
     let onBack: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                SparkleView(size: 20)
+                // Large text needs the room more than the sparkles do.
+                if !typeSize.isAccessibilitySize { SparkleView(size: 20) }
                 Text(title).kpText(.hero).lineLimit(1).minimumScaleFactor(0.55)
-                SparkleView(size: 20, delay: 0.5)
+                if !typeSize.isAccessibilitySize { SparkleView(size: 20, delay: 0.5) }
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .padding(.horizontal, 46)
             .overlay(alignment: .leading) { KPIconButton(systemName: "chevron.left", label: "Back", action: onBack) }
             .accessibilityAddTraits(.isHeader)
-            if let subtitle { Text(subtitle).kpText(.caption, KPColor.Text.secondary) }
+            if let subtitle { Text(subtitle).kpText(.caption, KPColor.Text.secondary).multilineTextAlignment(.center) }
         }
     }
 }

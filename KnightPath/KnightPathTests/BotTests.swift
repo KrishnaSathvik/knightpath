@@ -40,6 +40,16 @@ final class BotTests: XCTestCase {
         }
     }
 
+    /// Measured with full games: see docs/gameplay-audit.md. Each rival slips no more often, and no worse, than the one before.
+    func testRivalsGetHarderAlongThePath() {
+        for (easier, harder) in zip(BotRoster.all, BotRoster.all.dropFirst()) {
+            XCTAssertGreaterThanOrEqual(easier.style.slipRate, harder.style.slipRate, harder.name)
+            XCTAssertGreaterThanOrEqual(easier.style.slipLimit, harder.style.slipLimit - 10, harder.name)
+            XCTAssertLessThanOrEqual(easier.style.depth, harder.style.depth, harder.name)
+        }
+        XCTAssertTrue(BotRoster.all.allSatisfy { $0.style.slipRate > 0 }, "everyone can be beaten")
+    }
+
     /// Greg should grab the loose pawn far more often than a neutral player at the same depth.
     func testGregIsGreedy() async throws {
         let fen = "r1bqkbnr/ppp2ppp/2n5/3pp3/4P3/3P1N2/PPP2PPP/RNBQKB1R w KQkq - 0 4"

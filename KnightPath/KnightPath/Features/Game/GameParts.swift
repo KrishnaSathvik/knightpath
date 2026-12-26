@@ -140,12 +140,13 @@ struct GameToolButton: View {
                             Text(badge)
                                 .kpText(.caption, .white)
                                 .fontWeight(.bold)
+                                .dynamicTypeSize(...DynamicTypeSize.large)
                                 .frame(minWidth: 22, minHeight: 22)
                                 .background(Circle().fill(KPColor.primaryFill))
                                 .offset(x: 4, y: -2)
                         }
                     }
-                Text(label).kpText(.caption, KPColor.Text.secondary).lineLimit(1).minimumScaleFactor(0.6)
+                Text(label).kpText(.caption, KPColor.Text.secondary).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 3)
             }
             .frame(maxWidth: .infinity)
         }
@@ -202,6 +203,7 @@ struct PromotionPicker: View {
                 .kpCard(radius: KPRadius.sheet)
             }
             .transition(.opacity)
+            .kpModal(onEscape: game.cancelPromotion)
         }
     }
 }

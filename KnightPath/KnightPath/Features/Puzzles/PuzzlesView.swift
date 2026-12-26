@@ -225,8 +225,10 @@ struct PuzzlesView: View {
     private var perfectDay: some View {
         let isDone = player.daily.perfectDayClaimed
         return HStack(spacing: KPSpacing.sm) {
-            AssetPlaceholder("icon-trophy", systemIcon: "trophy.fill", height: 66)
-                .overlay { SparkleField(spots: [(-0.08, 0.5, 9), (1.08, 0.2, 8), (1.1, 0.7, 9)]) }
+            if !typeSize.isAccessibilitySize {
+                AssetPlaceholder("icon-trophy", systemIcon: "trophy.fill", height: 66)
+                    .overlay { SparkleField(spots: [(-0.08, 0.5, 9), (1.08, 0.2, 8), (1.1, 0.7, 9)]) }
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(isDone ? "Perfect Day!" : "Perfect Day").kpText(.heading)
                 (Text(isDone ? "All five first try: " : "Solve all 5 first try: ")
@@ -239,7 +241,7 @@ struct PuzzlesView: View {
                 VStack(spacing: 0) {
                     AssetPlaceholder("icon-freeze", systemIcon: "snowflake", size: 40)
                         .overlay(alignment: .bottomTrailing) {
-                            Text("\(player.daily.freezes)").kpText(.tiny, .white).frame(width: 18, height: 18)
+                            Text("\(player.daily.freezes)").kpText(.tiny, .white).dynamicTypeSize(...DynamicTypeSize.large).frame(width: 18, height: 18)
                                 .background(Circle().fill(KPColor.Brand.dark)).offset(x: 7, y: 2)
                         }
                     Text("Streak Freeze").kpText(.tiny).lineLimit(1).fixedSize()

@@ -20,7 +20,7 @@ struct KPButtonStyle: ButtonStyle {
         configuration.label
             .kpText(.button, ink)
             .lineLimit(lines)
-            .minimumScaleFactor(0.7)
+            .minimumScaleFactor(0.55)
             .multilineTextAlignment(.center)
             .padding(.horizontal, sidePadding)
             .padding(.vertical, lines > 1 ? KPSpacing.xs : 0)

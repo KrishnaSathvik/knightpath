@@ -28,6 +28,8 @@ struct PlayerProgress: Codable, Equatable, Sendable {
     var missedPuzzles: [String] = []
     /// Puzzle stops left halfway.
     var puzzleStops: [String: PuzzleStop] = [:]
+    /// Drills left halfway, and how often each has been tried, by stop.
+    var drillPlaces: [String: DrillPlace] = [:]
     var beatenBosses: Set<String> = []
     /// Where each run of extra puzzles was left, by run.
     var puzzleRuns: [String: PuzzleRunPlace] = [:]
@@ -66,6 +68,7 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         solvedPuzzles = read(.solvedPuzzles, solvedPuzzles)
         missedPuzzles = read(.missedPuzzles, missedPuzzles)
         puzzleStops = read(.puzzleStops, puzzleStops)
+        drillPlaces = read(.drillPlaces, drillPlaces)
         beatenBosses = read(.beatenBosses, beatenBosses)
         puzzleRuns = read(.puzzleRuns, puzzleRuns)
         passAndPlay = read(.passAndPlay, passAndPlay)
@@ -248,6 +251,7 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         let isFirst = nodeStars[node.id] == nil
         nodeStars[node.id] = max(nodeStars[node.id] ?? 0, stars)
         puzzleStops[node.id] = nil
+        drillPlaces[node.id] = nil
         var rewards = Rewards(stars: stars)
         switch node.type {
         case .puzzles(_, _, let count):

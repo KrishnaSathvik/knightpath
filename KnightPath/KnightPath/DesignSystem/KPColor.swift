@@ -43,7 +43,6 @@ enum KPColor {
     enum Text {
         static let primary = Color(hex: 0x1F1150)
         static let secondary = Color(hex: 0x6B6485)
-        static let faded = Color(hex: 0x8B84A3)
     }
 
     enum Board {

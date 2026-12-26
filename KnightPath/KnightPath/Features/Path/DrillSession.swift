@@ -3,6 +3,19 @@ import Observation
 import ChessKit
 import KnightEngine
 
+/// A drill the player walked away from. Saved after every move, so leaving keeps the place.
+struct DrillPlace: Codable, Equatable, Sendable {
+    /// Every move of this try, both sides, in long form.
+    var moves: [String] = []
+    var secondsLeft = 0
+    var hasUsedHint = false
+    var isGuided = false
+    /// Tries that ran out of time or moves.
+    var failedTries = 0
+
+    var isUnderway: Bool { !moves.isEmpty }
+}
+
 /// Runs a drill: the clock, the move allowance and a stubborn defender.
 @MainActor
 @Observable
@@ -23,15 +36,29 @@ final class DrillSession {
     private(set) var hasUsedHint = false
     /// The first time through: no clock, no move limit, and an arrow for every move.
     private(set) var isGuided: Bool
+    private(set) var failedTries = 0
+    /// Where the player is, for saving. Called after every move and whenever the drill stops.
+    @ObservationIgnored var onPlace: ((DrillPlace) -> Void)?
 
     @ObservationIgnored private let engine = MoveEngine()
     @ObservationIgnored private var timer: Task<Void, Never>?
 
-    init(drill: DrillDefinition, isGuided: Bool = false) {
+    init(drill: DrillDefinition, isGuided: Bool = false, resuming place: DrillPlace? = nil) {
         self.drill = drill
-        self.isGuided = isGuided
+        self.isGuided = place?.isUnderway == true ? place?.isGuided ?? isGuided : isGuided
         secondsLeft = drill.timeLimitSeconds ?? 0
         game = GameViewModel(fen: drill.fen)
+        if let place {
+            failedTries = place.failedTries
+            if place.isUnderway {
+                secondsLeft = drill.timeLimitSeconds == nil ? 0 : max(1, place.secondsLeft)
+                hasUsedHint = place.hasUsedHint
+                game.isSilent = true
+                place.moves.forEach { game.play(uci: $0) }
+                game.isSilent = false
+                movesUsed = game.gameState.history.filter { $0.color == .white }.count
+            }
+        }
         game.playableSides = [.white]
         game.onMove = { [weak self] in self?.moved($0) }
         // The queen that ends the drill leaves the celebrating to the fanfare.
@@ -54,6 +81,7 @@ final class DrillSession {
             guard await findHint(showsMove: false) else { return }
         }
         hasUsedHint = true
+        save()
         HapticsService.shared.tick()
         liftHintedPiece()
     }
@@ -88,11 +116,21 @@ final class DrillSession {
 
     private var earlierPositions: [String] { game.gameState.history.map(\.fenBefore) }
 
+    var place: DrillPlace {
+        DrillPlace(moves: outcome == nil ? game.gameState.history.map(\.uci) : [], secondsLeft: secondsLeft,
+                   hasUsedHint: hasUsedHint, isGuided: isGuided, failedTries: failedTries)
+    }
+
+    private func save() { onPlace?(place) }
+
     func start() {
-        if isGuided {
+        if outcome == nil, game.currentPlayer == .black {
+            // Left before the reply came.
+            Task { [weak self] in await self?.reply() }
+        } else if isGuided {
             Task { [weak self] in await self?.guide() }
-            return
         }
+        if isGuided { return }
         guard drill.timeLimitSeconds != nil, timer == nil, outcome == nil else { return }
         timer = Task { [weak self] in
             while !Task.isCancelled {
@@ -103,9 +141,17 @@ final class DrillSession {
         }
     }
 
+    /// Stops the clock, for good or until `start`.
     func stop() {
         timer?.cancel()
         timer = nil
+    }
+
+    /// Call when the screen or the app goes away.
+    func leave() {
+        stop()
+        if case .passed = outcome { return }
+        save()
     }
 
     func retry() {
@@ -116,6 +162,7 @@ final class DrillSession {
         hint = nil
         hasUsedHint = false
         game.apply(.reset())
+        save()
         start()
     }
 
@@ -130,6 +177,7 @@ final class DrillSession {
         guard outcome == nil else { return }
         hint = nil
         if move.color == .white { movesUsed += 1 }
+        defer { if outcome == nil { save() } }
         if crowns(move) {
             finish(.passed(stars: stars))
             return
@@ -175,6 +223,12 @@ final class DrillSession {
         stop()
         outcome = result
         game.isLocked = true
-        if case .passed = result { SoundService.shared.playEnding(.win) } else { HapticsService.shared.rigid() }
+        if case .passed = result {
+            SoundService.shared.playEnding(.win)
+        } else {
+            failedTries += 1
+            save()
+            HapticsService.shared.rigid()
+        }
     }
 }

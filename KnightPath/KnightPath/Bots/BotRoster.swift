@@ -27,7 +27,7 @@ enum BotRoster {
         weakness: "Watch for loose pieces. He leaves plenty.",
         thinkingDelay: 0.5...1.2,
         book: .none,
-        style: BotStyle(depth: 2, milliseconds: 250, breadth: nil, looseness: 70, tolerance: 160, slipRate: 0.42, slipLimit: 550) { _ in 0 },
+        style: BotStyle(depth: 2, milliseconds: 250, breadth: nil, looseness: 110, tolerance: 250, slipRate: 0.68, slipLimit: 900) { _ in 0 },
         lines: BotLines(
             start: ["Let's see what happens!", "I'm ready to learn!", "This will be fun!"],
             capture: ["Got one!", "Nice piece!", "Oooh shiny!"],
@@ -46,7 +46,7 @@ enum BotRoster {
         weakness: "Defend calmly. Her attack runs out of steam.",
         thinkingDelay: 0.3...0.7,
         book: .common,
-        style: BotStyle(depth: 3, milliseconds: 300, breadth: nil, looseness: 45, tolerance: 120, slipRate: 0.26, slipLimit: 420) {
+        style: BotStyle(depth: 2, milliseconds: 300, breadth: nil, looseness: 75, tolerance: 170, slipRate: 0.5, slipLimit: 650) {
             ($0.givesCheck ? 45 : 0) + ($0.taken > 0 ? 25 : 0) + Double($0.advance) * 6 - ($0.advance < 0 ? 15 : 0)
         },
         lines: BotLines(
@@ -67,7 +67,7 @@ enum BotRoster {
         weakness: "Leave bait. He can't resist poisoned pawns.",
         thinkingDelay: 0.6...1.3,
         book: .common,
-        style: BotStyle(depth: 4, milliseconds: 350, breadth: nil, looseness: 32, tolerance: 125, slipRate: 0.17, slipLimit: 380) {
+        style: BotStyle(depth: 3, milliseconds: 350, breadth: nil, looseness: 58, tolerance: 150, slipRate: 0.42, slipLimit: 560) {
             $0.taken > 0 ? 50 + Double($0.taken) * 8 : 0
         },
         lines: BotLines(
@@ -88,7 +88,7 @@ enum BotRoster {
         weakness: "Take your time. He rarely comes out to fight.",
         thinkingDelay: 0.7...1.6,
         book: .castleEarly,
-        style: BotStyle(depth: 5, milliseconds: 450, breadth: nil, looseness: 24, tolerance: 80, slipRate: 0.10, slipLimit: 280) {
+        style: BotStyle(depth: 3, milliseconds: 450, breadth: nil, looseness: 45, tolerance: 120, slipRate: 0.3, slipLimit: 450) {
             ($0.castles ? 90 : 0) - ($0.losesCastling ? 60 : 0) - ($0.opensOwnKing ? 35 : 0)
                 + ($0.develops ? 18 : 0) - ($0.advance > 2 ? 15 : 0)
         },
@@ -110,7 +110,7 @@ enum BotRoster {
         weakness: "Take the gift, then give it back at the right time.",
         thinkingDelay: 0.6...1.5,
         book: .gambits,
-        style: BotStyle(depth: 6, milliseconds: 500, breadth: 14, looseness: 25, tolerance: 95, slipRate: 0.06, slipLimit: 260) {
+        style: BotStyle(depth: 3, milliseconds: 500, breadth: nil, looseness: 45, tolerance: 120, slipRate: 0.28, slipLimit: 440) {
             ($0.offersPiece && $0.moveNumber < 25 ? 45 : 0) + ($0.givesCheck ? 20 : 0) + Double($0.advance) * 4
         },
         lines: BotLines(
@@ -131,7 +131,7 @@ enum BotRoster {
         weakness: "Keep it quiet. She goes looking for fireworks.",
         thinkingDelay: 0.7...1.6,
         book: .common,
-        style: BotStyle(depth: 9, milliseconds: 600, breadth: 8, looseness: 14, tolerance: 55, slipRate: 0.03, slipLimit: 180) {
+        style: BotStyle(depth: 3, milliseconds: 600, breadth: nil, looseness: 46, tolerance: 130, slipRate: 0.28, slipLimit: 450) {
             ($0.givesCheck ? 16 : 0) + ($0.taken > 0 && !$0.trades ? 10 : 0)
         },
         lines: BotLines(
@@ -152,7 +152,7 @@ enum BotRoster {
         weakness: "Shake things up early, before she settles in.",
         thinkingDelay: 0.9...1.9,
         book: .common,
-        style: BotStyle(depth: 10, milliseconds: 700, breadth: 6, looseness: 11, tolerance: 40, slipRate: 0.025, slipLimit: 150) {
+        style: BotStyle(depth: 3, milliseconds: 700, breadth: nil, looseness: 39, tolerance: 120, slipRate: 0.245, slipLimit: 420) {
             ($0.trades ? -12 : 0) - ($0.givesCheck ? 6 : 0) - ($0.opensOwnKing ? 12 : 0)
         },
         lines: BotLines(
@@ -173,7 +173,7 @@ enum BotRoster {
         weakness: "Keep the queens on. He hates a messy middlegame.",
         thinkingDelay: 0.8...1.8,
         book: .common,
-        style: BotStyle(depth: 14, milliseconds: 1200, breadth: 4, looseness: 5, tolerance: 18, slipRate: 0, slipLimit: 0) {
+        style: BotStyle(depth: 4, milliseconds: 1200, breadth: nil, looseness: 32, tolerance: 110, slipRate: 0.215, slipLimit: 395) {
             $0.trades ? ($0.piecesLeft > 14 ? 20 : 8) : 0
         },
         lines: BotLines(
@@ -194,7 +194,7 @@ enum BotRoster {
         weakness: "If you find one, tell us.",
         thinkingDelay: 0.4...1.0,
         book: .common,
-        style: BotStyle(depth: 40, milliseconds: 2200, breadth: 1, looseness: 1, tolerance: 0, slipRate: 0, slipLimit: 0) { _ in 0 },
+        style: BotStyle(depth: 4, milliseconds: 2200, breadth: nil, looseness: 29, tolerance: 105, slipRate: 0.195, slipLimit: 380) { _ in 0 },
         lines: BotLines(
             start: ["Let's play proper chess", "Show me what you've learned", "This will be instructive"],
             capture: ["Inevitable", "Calculated", "Precision"],

@@ -21,7 +21,7 @@ struct OpponentCard: View {
             .padding(.vertical, KPSpacing.md)
             .transition(.scale(scale: 0.85).combined(with: .opacity))
         }
-        .accessibilityAddTraits(.isModal)
+        .kpModal(onEscape: close)
     }
 
     private var card: some View {
@@ -52,10 +52,13 @@ struct OpponentCard: View {
             } else {
                 Button("Challenge \(bot.shortName)") { router.challenge(bot, for: player) }.buttonStyle(.kpPrimary)
             }
-            Button("Not yet") { close() }
-                .font(.system(size: 16, weight: .semibold, design: .rounded))
-                .foregroundStyle(KPColor.Brand.dark)
-                .frame(maxWidth: .infinity, minHeight: 40)
+            Button { close() } label: {
+                Text("Not yet")
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .foregroundStyle(KPColor.Brand.dark)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
         }
         .padding(.horizontal, KPSpacing.md)
         .padding(.top, KPSpacing.md)

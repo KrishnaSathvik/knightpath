@@ -31,11 +31,11 @@ enum BossRoster {
             weakness: "Open lines early. Quiet moves are his friends.",
             thinkingDelay: 0.6...1.3,
             book: .castleEarly,
-            style: BotStyle(depth: 3, milliseconds: 300, breadth: nil, looseness: 50, tolerance: 130, slipRate: 0.34, slipLimit: 500) {
+            style: BotStyle(depth: 2, milliseconds: 300, breadth: nil, looseness: 80, tolerance: 190, slipRate: 0.55, slipLimit: 750) {
                 ($0.castles ? 70 : 0) - ($0.opensOwnKing ? 25 : 0) - ($0.trades ? 10 : 0)
             },
             lines: BotLines(
-                start: ["Thirty moves. Tick, tock.", "Take your time. Please."],
+                start: ["Forty moves. Tick, tock.", "Take your time. Please."],
                 capture: ["That cost you a move.", "Tick.", "Time well spent."],
                 check: ["Careful. The minutes fly.", "Tock!"],
                 win: ["Time's up. It always is.", "The clock never loses."],
@@ -43,9 +43,9 @@ enum BossRoster {
             ),
             art: "castle-king"
         ),
-        rule: "Checkmate him within 30 moves",
+        rule: "Checkmate him within 40 moves",
         stopsNeeded: 3,
-        moveLimit: 30,
+        moveLimit: 40,
         prize: Rewards(xp: 400, coins: 200)
     )
 
@@ -60,7 +60,7 @@ enum BossRoster {
             weakness: "Swap pieces when you can win one back.",
             thinkingDelay: 0.6...1.4,
             book: .none,
-            style: BotStyle(depth: 4, milliseconds: 350, breadth: nil, looseness: 32, tolerance: 125, slipRate: 0.17, slipLimit: 380) {
+            style: BotStyle(depth: 3, milliseconds: 350, breadth: nil, looseness: 57, tolerance: 150, slipRate: 0.38, slipLimit: 540) {
                 $0.taken > 0 ? 45 + Double($0.taken) * 8 : 0
             },
             lines: BotLines(

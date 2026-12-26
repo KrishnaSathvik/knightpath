@@ -75,9 +75,12 @@ struct PostGameView: View {
                 pay(earned.xp, "XP", KPColor.Brand.dark) { XPBadge(size: 46) }
                 divider
                 pay(earned.coins, "coins", KPColor.Accent.goldText) { CoinView(size: 42) }
-                divider
             }
-            AccuracyRing(value: match.accuracy).frame(maxWidth: .infinity)
+            // Nothing judged, nothing to show.
+            if !match.reviews.isEmpty {
+                if earned != nil { divider }
+                AccuracyRing(value: match.accuracy).frame(maxWidth: .infinity)
+            }
         }
         .padding(.horizontal, KPSpacing.md)
     }
@@ -89,7 +92,7 @@ struct PostGameView: View {
             icon()
             VStack(spacing: -3) {
                 CountUpText(value: amount).kpText(.button, color)
-                Text(unit).kpText(.caption, color).fontWeight(.bold)
+                Text(unit).kpText(.caption, color).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.6)
             }
         }
         .frame(maxWidth: .infinity)
@@ -109,11 +112,12 @@ struct PostGameView: View {
     }
 
     private var lossText: String {
-        if case .outOfMoves = result { return "\(match.boss?.moveLimit ?? 30) moves are up. Try attacking a little sooner." }
+        if case .outOfMoves = result { return "\(match.boss?.moveLimit ?? 40) moves are up. Try attacking a little sooner." }
         if hasResigned {
             return match.mode == .practice ? "No harm done. Practice is for trying things."
                 : "Resigned games don't pay. Play to the end, win or lose, and you'll earn XP and coins."
         }
+        if match.mode == .path { return "Tricky one? Practice against \(match.bot.shortName) comes with free hints and take-backs." }
         return match.reviews.isEmpty ? "Every game teaches something." : "Every game teaches something. Have a look below."
     }
 
@@ -153,9 +157,10 @@ struct PostGameView: View {
             VStack(spacing: KPSpacing.xs) {
                 Button(primaryTitle, action: primary).buttonStyle(.kpPrimary)
                 HStack(spacing: KPSpacing.xs) {
-                    small("Review", won ? nil : "magnifyingglass") { showsReview = true }
+                    small("Review", won || canPractice ? nil : "magnifyingglass") { showsReview = true }
                     if won, match.mode == .path { small("Rematch", nil, onRematch) }
-                    small("Home", won ? nil : "house.fill") {
+                    if canPractice { small("Practice", nil) { router.spar(with: match.bot) } }
+                    small("Home", won || canPractice ? nil : "house.fill") {
                         router.route = nil
                         router.open(.home)
                     }
@@ -169,6 +174,9 @@ struct PostGameView: View {
         .padding(.vertical, KPSpacing.xs)
         .background(alignment: .bottom) { Color.white.ignoresSafeArea(edges: .bottom) }
     }
+
+    /// A rival who won can be practiced against, with free hints.
+    private var canPractice: Bool { !won && match.mode == .path }
 
     private var nextIsBot: Bool { player.currentNode?.botID != nil }
 

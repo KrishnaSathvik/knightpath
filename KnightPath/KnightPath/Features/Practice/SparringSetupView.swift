@@ -35,6 +35,12 @@ struct SparringSetupView: View {
             .padding(.vertical, KPSpacing.xs)
         }
         .scrollIndicators(.hidden)
+        .onAppear {
+            guard let rival = router.sparringRival else { return }
+            chosen = rival
+            if PathData.playerColor(against: rival) == .black { side = .black }
+            router.sparringRival = nil
+        }
         // Always in reach, however long the list is.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button("Spar with \(pick.shortName)") { start(pick) }

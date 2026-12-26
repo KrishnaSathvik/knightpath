@@ -158,3 +158,13 @@ private struct KPDialogView: View {
         }
     }
 }
+
+extension View {
+    /// For cards drawn over a screen: VoiceOver stays inside, starts at the top, and its escape gesture leaves.
+    func kpModal(onEscape: @escaping () -> Void) -> some View {
+        accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
+            .accessibilityAction(.escape, onEscape)
+            .onAppear { AccessibilityNotification.ScreenChanged().post() }
+    }
+}

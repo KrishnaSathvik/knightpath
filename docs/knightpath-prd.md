@@ -74,7 +74,7 @@ KnightPath is a gamified chess RPG for iOS. Instead of the utilitarian, desktop-
 - Full learning curriculum deferred to v2
 
 **E. Boss Battles (v1.5, spec'd now)**
-- Rule-twisted matches, unlocked every 3 path nodes: e.g. *The Hoarder* (starts with extra knight), *The Clock* (win in ≤30 moves), *The Phoenix* (queen revives once), *The Fog* (fog-of-war, see only squares your pieces attack)
+- Rule-twisted matches, unlocked every 3 path nodes: e.g. *The Hoarder* (starts with extra knight), *The Clock* (win in ≤40 moves), *The Phoenix* (queen revives once), *The Fog* (fog-of-war, see only squares your pieces attack)
 - Big one-time XP/coin payouts + exclusive piece-set cosmetic per boss
 
 ### 4.3 Bot Roster (v1 = 9 bots)

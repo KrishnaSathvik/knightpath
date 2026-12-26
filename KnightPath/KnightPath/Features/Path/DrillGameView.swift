@@ -9,6 +9,7 @@ struct DrillGameView: View {
     /// What the guided run paid, already saved.
     @State private var firstPay: PlayerProgress.Payout?
     @Environment(PlayerStore.self) private var player
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AppRouter.self) private var router
 
     init(node: PathNode, drill: DrillDefinition) {
@@ -36,7 +37,15 @@ struct DrillGameView: View {
                 }
             }
         }
-        .onDisappear { session.stop() }
+        .onAppear {
+            open(DrillSession(drill: session.drill, resuming: player.progress.drillPlaces[node.id]))
+        }
+        .onDisappear { if hasStarted { session.leave() } }
+        .onChange(of: scenePhase) { _, phase in
+            // The clock never runs while the player can't see the board.
+            guard hasStarted, session.outcome == nil else { return }
+            if phase == .active { session.start() } else { session.leave() }
+        }
         .onChange(of: session.outcome) { _, outcome in
             guard case .passed(let stars) = outcome else { return }
             Task {
@@ -134,7 +143,37 @@ struct DrillGameView: View {
         .accessibilityLabel(isTimed ? "\(left) seconds left" : "\(left) moves left")
     }
 
+    @ViewBuilder
     private var brief: some View {
+        if session.place.isUnderway { pickUp } else { opening }
+    }
+
+    private var pickUp: some View {
+        popup {
+            AssetPlaceholder("pathy-wave", systemIcon: "figure.wave", height: 120)
+            Text("Pick up where you left off?").kpText(.title).multilineTextAlignment(.center)
+            Text(whereYouWere).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
+            Button("Continue") {
+                withAnimation(.spring) { hasStarted = true }
+                session.start()
+            }
+            .buttonStyle(.kpPrimary)
+            Button("Start over") {
+                withAnimation(.spring) { hasStarted = true }
+                session.retry()
+            }
+            .buttonStyle(.kpSecondary)
+        }
+    }
+
+    private var whereYouWere: String {
+        let place = "\(session.drill.title), move \(session.movesUsed + 1)"
+        if session.isGuided { return "\(place) of your practice run." }
+        if session.drill.timeLimitSeconds != nil { return "\(place), with \(session.secondsLeft) seconds left." }
+        return "\(place), with \(session.movesLeft ?? 0) left."
+    }
+
+    private var opening: some View {
         popup {
             Image(systemName: "stopwatch").font(.system(size: 40, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 84, height: 92).background(HexagonShape().fill(KPColor.primaryFill))
@@ -150,8 +189,14 @@ struct DrillGameView: View {
         }
     }
 
+    /// Every session keeps its place on the player's record.
+    private func open(_ new: DrillSession) {
+        new.onPlace = { [player, node] place in player.update { $0.drillPlaces[node.id] = place } }
+        session = new
+    }
+
     private func begin(isGuided: Bool) {
-        if isGuided { session = DrillSession(drill: session.drill, isGuided: true) }
+        if isGuided { open(DrillSession(drill: session.drill, isGuided: true, resuming: DrillPlace(failedTries: session.failedTries))) }
         withAnimation(.spring) { hasStarted = true }
         session.start()
     }
@@ -173,6 +218,8 @@ struct DrillGameView: View {
             Text("Not this time").kpText(.title)
             Text(why).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
             Button("Try again") { withAnimation(.spring) { session.retry() } }.buttonStyle(.kpPrimary)
+            // Two misses in, the arrows are on offer again.
+            if session.failedTries >= 2 { Button("Show me how") { begin(isGuided: true) }.buttonStyle(.kpSecondary) }
             Button("Leave") { router.route = nil }.buttonStyle(.kpSecondary)
         }
     }
@@ -187,6 +234,6 @@ struct DrillGameView: View {
                 .padding(KPSpacing.lg)
         }
         .transition(.opacity)
-        .accessibilityAddTraits(.isModal)
+        .kpModal { router.route = nil }
     }
 }

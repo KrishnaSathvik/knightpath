@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ProfileView: View {
     @Environment(PlayerStore.self) private var player
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var badge: BadgeKind?
 
     var body: some View {
@@ -63,14 +64,16 @@ struct ProfileView: View {
 
     private func stat(_ title: String, _ icon: String, @ViewBuilder value: () -> some View) -> some View {
         HStack(spacing: 5) {
-            Image(systemName: icon)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(KPColor.Brand.primary)
-                .frame(width: 28, height: 28)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(KPColor.Background.lavender))
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(KPColor.Brand.primary)
+                    .frame(width: 28, height: 28)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(KPColor.Background.lavender))
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).kpText(.tiny).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.6)
-                value().frame(minHeight: 24)
+                value().lineLimit(1).minimumScaleFactor(0.6).frame(minHeight: 24)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -85,7 +88,7 @@ struct ProfileView: View {
     private var badges: some View {
         VStack(alignment: .leading, spacing: KPSpacing.xs) {
             HStack(spacing: 7) {
-                Image(systemName: "crown.fill").foregroundStyle(KPColor.Brand.primary)
+                Image(systemName: "crown.fill").foregroundStyle(KPColor.Brand.primary).accessibilityHidden(true)
                 Text("Badges").kpText(.body, KPColor.Brand.deep).fontWeight(.bold)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), alignment: .center, spacing: 7) {

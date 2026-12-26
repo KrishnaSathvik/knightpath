@@ -96,7 +96,7 @@ struct KPTabBar: View {
     }
 
     private func item(_ tab: AppRouter.Tab, isOn: Bool) -> some View {
-        let ink = isOn ? KPColor.Brand.dark : KPColor.Text.faded
+        let ink = isOn ? KPColor.Brand.dark : KPColor.Text.secondary
         return VStack(spacing: 3) {
             icon(tab).frame(height: 27)
                 .overlay(alignment: .topTrailing) {

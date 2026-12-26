@@ -213,6 +213,8 @@ struct CountUpText: View {
     var body: some View {
         Text("\(prefix)\(shown)")
             .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .contentTransition(.numericText(value: Double(shown)))
             .task {
                 try? await Task.sleep(for: .milliseconds(500))

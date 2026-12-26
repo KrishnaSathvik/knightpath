@@ -7,7 +7,7 @@ enum HomeStep: Equatable {
     /// A puzzle stop that opens with a guided puzzle for a new idea.
     case lesson(PathNode)
     case puzzles(PathNode, solved: Int, total: Int)
-    case drill(PathNode)
+    case drill(PathNode, isUnderway: Bool)
     /// The path is finished, and this stop still has stars to win.
     case replay(PathNode, stars: Int)
     /// The path is finished with every star.
@@ -22,7 +22,7 @@ enum HomeStep: Equatable {
         }
         switch node.type {
         case .bot(let id): return BotRoster.bot(withId: id).map { .rival(node, $0) } ?? .practice
-        case .drill: return .drill(node)
+        case .drill: return .drill(node, isUnderway: player.drillPlaces[node.id]?.isUnderway ?? false)
         case .trophy: return puzzles(node, count: 5, player)
         case .puzzles(_, let themes, let count):
             let hasLesson = player.puzzleStops[node.id].map { !$0.lessons.isEmpty }
@@ -39,7 +39,7 @@ enum HomeStep: Equatable {
     /// The stop this step opens, when it's one on the path.
     var node: PathNode? {
         switch self {
-        case .rival(let node, _), .lesson(let node), .puzzles(let node, _, _), .drill(let node), .replay(let node, _): return node
+        case .rival(let node, _), .lesson(let node), .puzzles(let node, _, _), .drill(let node, _), .replay(let node, _): return node
         case .resume, .practice: return nil
         }
     }
@@ -51,7 +51,7 @@ enum HomeStep: Equatable {
         case .rival(_, let bot): return "Play \(bot.shortName)"
         case .lesson: return "Start Lesson"
         case .puzzles: return "Solve Puzzles"
-        case .drill: return "Start Practice"
+        case .drill(_, let isUnderway): return isUnderway ? "Continue Practice" : "Start Practice"
         case .replay: return "Replay for Stars"
         case .practice: return "Spar with a Rival"
         }

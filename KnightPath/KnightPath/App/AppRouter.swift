@@ -54,6 +54,8 @@ final class AppRouter {
     /// The opponent card floating over the path.
     var opponent: BotDefinition?
     var showsSettings = false
+    /// The rival to pick first when sparring opens. Set after a loss, so help is one tap away.
+    var sparringRival: String?
 
     private let shelf: GameShelf
 
@@ -115,6 +117,14 @@ final class AppRouter {
     func begin(_ new: Route) {
         opponent = nil
         route = new
+    }
+
+    /// Free practice against one rival, from the page after a loss.
+    func spar(with bot: BotDefinition) {
+        sparringRival = bot.id
+        route = nil
+        tab = .home
+        homePage = .sparring
     }
 
     // MARK: - The path

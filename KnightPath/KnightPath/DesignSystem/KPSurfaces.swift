@@ -42,6 +42,7 @@ struct KPProgressBar: View {
         .frame(height: height)
         .animation(.spring(response: 0.7, dampingFraction: 0.8), value: progress)
         .accessibilityElement()
+        .accessibilityLabel("Progress")
         .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
     }
 }
