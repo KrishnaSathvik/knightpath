@@ -64,7 +64,7 @@ struct RootView: View {
                 MainTabView().transition(.opacity)
             }
         }
-        .task { SoundService.shared.prepare() }
+        .task { await SoundService.shared.prepare() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { player.refreshDay() }
         }

@@ -174,8 +174,7 @@ final class SoundTests: XCTestCase {
     func testEverySoundHasItsFile() async throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("KnightPath/Resources/Sounds")
-        let cues: [SoundCue] = [.move, .capture, .castle, .promote, .check, .win, .loss, .puzzle, .wrong, .star(1), .star(2), .star(3), .coins, .clock]
-        let wanted = cues.flatMap(\.files)
+        let wanted = SoundCue.allFiles
         for name in wanted {
             let data = try Data(contentsOf: folder.appendingPathComponent(name + ".wav"))
             XCTAssertEqual(data.prefix(4), Data("RIFF".utf8), name)
@@ -183,4 +182,11 @@ final class SoundTests: XCTestCase {
         let present = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".wav") }
         XCTAssertEqual(Set(present), Set(wanted.map { $0 + ".wav" }), "no leftovers")
     }
+
+    #if canImport(UIKit)
+    func testEverySoundIsLoadedAheadOfTime() async {
+        await SoundService.shared.prepare()
+        XCTAssertEqual(SoundService.shared.loadedFiles, Set(SoundCue.allFiles))
+    }
+    #endif
 }

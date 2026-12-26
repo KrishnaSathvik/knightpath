@@ -24,17 +24,22 @@ final class SoundService {
     #if canImport(AVFoundation)
     private let volume: Float = 0.6
     private var players: [String: [AVAudioPlayer]] = [:]
+    /// The files ready to play. For tests.
+    var loadedFiles: Set<String> { Set(players.keys) }
     #endif
 
     private init() {}
 
-    /// Joins the phone's audio once the first screen is up. The system can take a while to answer,
-    /// so this stays off the main thread and out of the launch.
-    func prepare() {
+    /// Joins the phone's audio and loads every sound once the first screen is up, so none starts late the first time.
+    /// The system can take a while to answer, so this stays off the main thread and out of the launch.
+    func prepare() async {
         #if canImport(UIKit)
-        Task.detached(priority: .utility) {
+        let loaded = await Task.detached(priority: .utility) {
             try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
-        }
+            return LoadedSounds(files: SoundCue.allFiles)
+        }.value
+        // A sound played before this finished has already loaded its own.
+        players.merge(loaded.players.mapValues { [$0] }) { played, _ in played }
         #endif
     }
 
@@ -99,3 +104,21 @@ final class SoundService {
     }
     #endif
 }
+
+#if canImport(AVFoundation)
+/// Players made off the main thread and handed over whole; nothing touches them until they arrive.
+private struct LoadedSounds: @unchecked Sendable {
+    let players: [String: AVAudioPlayer]
+
+    init(files: [String]) {
+        var players: [String: AVAudioPlayer] = [:]
+        for file in files {
+            guard let url = Bundle.main.url(forResource: file, withExtension: "wav"),
+                  let player = try? AVAudioPlayer(contentsOf: url) else { continue }
+            player.prepareToPlay()
+            players[file] = player
+        }
+        self.players = players
+    }
+}
+#endif

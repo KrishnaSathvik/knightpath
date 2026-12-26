@@ -8,6 +8,9 @@ enum SoundCue: Equatable {
     case star(Int)
     case coins, clock
 
+    /// Every recording in the app, to load ahead of time.
+    static let allFiles = [move, capture, castle, promote, check, win, loss, puzzle, wrong, star(1), star(2), star(3), coins, clock].flatMap(\.files)
+
     /// The recordings to choose from, as named in Resources/Sounds. Moves take turns between three.
     var files: [String] {
         switch self {
