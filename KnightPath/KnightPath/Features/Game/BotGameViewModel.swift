@@ -1,6 +1,7 @@
+import ChessKit
 import Foundation
-import Observation
 import KnightEngine
+import Observation
 
 enum BotGameMode: Equatable, Sendable {
     /// A path match: three hints, no take-backs, rewards at the end.
@@ -47,6 +48,9 @@ final class BotGameViewModel {
     /// The bot's last word on the game, for the report.
     private(set) var closingLine = "Good game."
     private(set) var coach: CoachNote?
+    /// Pathy's general advice for someone's first match. Free, and never a move to play.
+    private(set) var tip: CoachTip?
+    var isCoached = false { didSet { if !isCoached { closeTip() } } }
     private(set) var reviews: [MoveReview] = []
     /// White's winning chance, 0 to 100, for the evaluation bar.
     private(set) var whiteChance = 50.0
@@ -70,6 +74,8 @@ final class BotGameViewModel {
     /// What the engine makes of the player's turn, worked out while they think.
     @ObservationIgnored private var outlook: Task<[EngineLine], Never>?
     @ObservationIgnored private var hasStarted = false
+    @ObservationIgnored private var tips = MatchCoach()
+    @ObservationIgnored private var nudge: Task<Void, Never>?
 
     convenience init(boss: BossDefinition, resuming saved: SavedGame? = nil, shelf: GameShelf = .standard) {
         self.init(bot: boss.bot, mode: .boss, resuming: saved, boss: boss, shelf: shelf)
@@ -99,6 +105,7 @@ final class BotGameViewModel {
         game.playableSides = [self.playerColor]
         game.onMove = { [weak self] in self?.moved($0) }
         game.onEnd = { [weak self] in self?.ended($0) }
+        game.onRefused = { [weak self] in self?.explain($0, $1) }
     }
 
     var isPlayersTurn: Bool { game.currentPlayer == playerColor }
@@ -128,6 +135,7 @@ final class BotGameViewModel {
     func leave() {
         turn?.cancel()
         outlook?.cancel()
+        nudge?.cancel()
         clock.pause()
         hasStarted = false
         save()
@@ -168,7 +176,7 @@ final class BotGameViewModel {
         if game.gameState.history.count >= 20, botChance <= 52 {
             game.apply(.agreeDraw)
         } else {
-            show(speech: "Not yet. Let's play on.")
+            show(speech: "No draw for me. Let's play on.", isAnswer: true)
         }
     }
 
@@ -182,6 +190,8 @@ final class BotGameViewModel {
         clock.reset()
         reviews = []
         coach = nil
+        closeTip()
+        tips = MatchCoach()
         speech = nil
         mood = .neutral
         finished = nil
@@ -249,6 +259,7 @@ final class BotGameViewModel {
         guard !game.phase.isOver else { return }
         if isPlayersTurn {
             studyPosition()
+            giveTip()
         } else {
             turn = Task { [weak self] in await self?.botTurn() }
         }
@@ -265,6 +276,7 @@ final class BotGameViewModel {
 
     private func moved(_ move: PlayedMove) {
         hints.clear()
+        closeTip()
         clock.start(move.color.opposite)
         if game.gameState.result == nil { save() }
         if move.color == playerColor {
@@ -373,6 +385,32 @@ final class BotGameViewModel {
         return CoachNote(text: text, verdict: review.verdict, betterMove: review.verdict == .best ? nil : review.bestUCI)
     }
 
+    // MARK: - Tips
+
+    private func giveTip() {
+        guard isCoached else { return }
+        let ply = game.gameState.history.count
+        tip = tips.tip(fen: game.gameState.fen, ply: ply)
+        guard ply < 6 else { return }
+        // Someone who sits still at the start may not know that pieces are picked up first.
+        nudge = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(15))
+            guard !Task.isCancelled, let self, isCoached, tip == nil, game.selectedSquare == nil, game.gameState.history.count == ply else { return }
+            tip = CoachTip(kind: .select, text: "Take your time. Press a piece to see where it can go, then press a dot to move there.")
+        }
+    }
+
+    private func explain(_ from: Square?, _ to: Square) {
+        guard isCoached, let reason = MoveExplainer.reason(from: from, to: to, in: game.gameState) else { return }
+        tip = CoachTip(kind: .illegal, text: reason)
+        HapticsService.shared.rigid()
+    }
+
+    func closeTip() {
+        nudge?.cancel()
+        tip = nil
+    }
+
     // MARK: - Speech
 
     private func say(_ moment: BotMoment) {
@@ -387,8 +425,9 @@ final class BotGameViewModel {
     }
     #endif
 
-    private func show(speech line: String, mood face: BotMood = .neutral) {
-        guard speechEnabled else { return }
+    /// `isAnswer` is for replies to something the player asked, which show even with taunts turned off.
+    private func show(speech line: String, mood face: BotMood = .neutral, isAnswer: Bool = false) {
+        guard speechEnabled || isAnswer else { return }
         speech = line
         mood = face
         speechTask?.cancel()

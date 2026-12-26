@@ -41,6 +41,11 @@ final class GameState {
     var currentPlayer: PieceColor { board.position.sideToMove == .white ? .white : .black }
 
     var isCheck: Bool {
+        // On a board that was set up, ChessKit looks at the wrong king until someone moves.
+        guard !history.isEmpty else {
+            let pieces = PieceMap(self)
+            return pieces.king(of: currentPlayer).map { !pieces.attackers(of: $0, by: currentPlayer.opposite).isEmpty } ?? false
+        }
         switch board.state {
         case .check, .checkmate: return true
         default: return false
@@ -49,6 +54,7 @@ final class GameState {
 
     /// Set once ChessKit says the game is over.
     var result: GameResult? {
+        guard !history.isEmpty else { return nil }
         switch board.state {
         case .checkmate: return .checkmate(winner: currentPlayer.opposite)
         case .draw(let reason):

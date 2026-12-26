@@ -3,13 +3,15 @@ import SwiftUI
 /// Every choice in one place, behind the gear on Home and Profile.
 struct SettingsView: View {
     private enum Page: String, Identifiable {
-        case level, theme, about, privacy
+        case level, theme, rules, about, privacy
         var id: String { rawValue }
     }
 
     @State private var page: Page?
     @State private var replaysIntro = false
+    @State private var showsBasics = false
     @Environment(PlayerStore.self) private var player
+    @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -23,6 +25,10 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: KPSpacing.md) {
                     section("Your chess") {
                         row("Chess level", "brain.head.profile", value: player.progress.knownLevel.shortTitle) { page = .level }
+                        Divider()
+                        row("Chess Basics", "graduationcap.fill", value: basicsPlace) { showsBasics = true }
+                        Divider()
+                        row("Rules of chess", "book.fill") { page = .rules }
                         Divider()
                         row("Replay the introduction", "arrow.counterclockwise") { replaysIntro = true }
                     }
@@ -63,8 +69,16 @@ struct SettingsView: View {
             switch page {
             case .level: LevelPicker()
             case .theme: ThemePicker()
+            case .rules: RulesView()
             case .about: AboutSheet()
             case .privacy: PrivacySheet()
+            }
+        }
+        .fullScreenCover(isPresented: $showsBasics) {
+            BasicsView(progress: player.progress.basics, onClose: { showsBasics = false }) {
+                showsBasics = false
+                dismiss()
+                router.playRyan(for: player)
             }
         }
         .fullScreenCover(isPresented: $replaysIntro) {
@@ -73,6 +87,11 @@ struct SettingsView: View {
                 replaysIntro = false
             }
         }
+    }
+
+    private var basicsPlace: String? {
+        let done = player.progress.basics.finishedCount
+        return done == 0 ? nil : "\(done) of \(BasicsCourse.lessons.count)"
     }
 
     // MARK: - Rows

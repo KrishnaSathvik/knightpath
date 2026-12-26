@@ -4,6 +4,7 @@ import SwiftUI
 struct BotGameView: View {
     @State private var match: BotGameViewModel
     @State private var showsMoves = false
+    @State private var showsRules = false
     @State private var question: Question?
     @State private var showsReport = false
     @Environment(PlayerStore.self) private var player
@@ -11,7 +12,7 @@ struct BotGameView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     private enum Question: String, Identifiable {
-        case menu, hint, restart, abandon, resign
+        case menu, hint, restart, abandon, resign, draw
         var id: String { rawValue }
     }
 
@@ -35,6 +36,7 @@ struct BotGameView: View {
         .onAppear {
             match.speechEnabled = player.progress.tauntsOn
             match.settle = { [player] in BotGameView.settle($0, $1, for: player) }
+            match.isCoached = match.mode == .path && player.progress.coaches(match.bot)
             match.start()
             #if DEBUG
             if DemoScreen.requested == .game, DemoScreen.bot == nil, let knight = DemoScreen.posedSquare {
@@ -56,6 +58,7 @@ struct BotGameView: View {
         .sheet(isPresented: $showsMoves) {
             MoveListSheet(history: match.game.gameState.history, reviews: match.mode == .practice ? match.reviews : [])
         }
+        .sheet(isPresented: $showsRules) { RulesView() }
         .kpDialog(item: $question, dialog)
     }
 
@@ -96,7 +99,7 @@ struct BotGameView: View {
                 if let left = match.movesLeft { MovesLeftPill(left: left) }
             }
             .padding(.horizontal, KPSpacing.md)
-            .overlay(alignment: .top) { coach }
+            .overlay(alignment: .top) { coach.animation(.spring(response: 0.35, dampingFraction: 0.8), value: match.tip) }
             Spacer(minLength: 0)
             tools.padding(.top, KPSpacing.xxs)
         }
@@ -118,10 +121,13 @@ struct BotGameView: View {
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: match.speech)
     }
 
-    /// Pathy leans in with a note after a practice move.
+    /// Pathy leans in: a note after a practice move, or a tip in someone's first match.
     @ViewBuilder
     private var coach: some View {
-        if let note = match.coach {
+        if let tip = match.tip {
+            TipBubble(tip: tip, onClose: match.closeTip)
+                .transition(.move(edge: .leading).combined(with: .opacity))
+        } else if let note = match.coach {
             HStack(spacing: 4) {
                 AssetPlaceholder(note.verdict.pathy, systemIcon: "figure.wave", height: 78)
                 KPBubble(text: note.text, role: .label)
@@ -177,6 +183,12 @@ struct BotGameView: View {
                     router.route = nil
                 }
             ])
+        case .draw:
+            KPDialog(art: .rival(match.bot), title: "Offer a draw?",
+                     message: "If \(match.bot.shortName) agrees, the game ends with no winner. You can keep playing if not.", choices: [
+                .init("Keep playing", look: .primary),
+                .init("Offer a draw") { match.offerDraw() }
+            ])
         case .resign:
             KPDialog(art: .picture("pathy-wince"), title: "Resign this game?",
                      message: "It ends here as a loss, and resigned games don't pay XP or coins.", choices: [
@@ -192,8 +204,15 @@ struct BotGameView: View {
             choices.append(.init("Flip board") { match.isFlipped.toggle() })
             choices.append(.init("Start over", isEnabled: hasBegun) { question = .restart })
         } else {
-            choices.append(.init("Offer a draw", isEnabled: match.isPlayersTurn) { match.offerDraw() })
+            choices.append(.init("Offer a draw", isEnabled: match.isPlayersTurn) { question = .draw })
         }
+        if match.mode == .path, player.progress.canBeCoached(against: match.bot) {
+            choices.append(.init(match.isCoached ? "Turn Pathy's tips off" : "Turn Pathy's tips on") {
+                match.isCoached.toggle()
+                player.update { $0.coachOn = match.isCoached }
+            })
+        }
+        choices.append(.init("Rules of chess") { showsRules = true })
         // With no moves yet there's nothing to save.
         choices.append(.init(hasBegun ? "Save & Exit" : "Exit") {
             match.leave()
@@ -248,6 +267,32 @@ struct BotGameView: View {
             return progress.finishBotGame(bot: match.bot, won: won, accuracy: match.accuracy, hintsUsed: match.hints.used,
                                           blunders: match.stars.blunders, today: PlayerStore.today, resigned: resigned, movesPlayed: match.movesPlayed)
         }
+    }
+}
+
+/// General advice from Pathy. Labeled as a tip, so nobody takes it for a hint, and easy to close.
+struct TipBubble: View {
+    let tip: CoachTip
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            AssetPlaceholder(tip.kind == .illegal ? "pathy-think" : "pathy-teach", systemIcon: "figure.wave", height: 82)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tip.kind == .illegal ? "Not that way" : "Pathy's tip").kpText(.tiny, KPColor.Brand.primary)
+                Text(tip.text).kpText(.label).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { BubbleShape().fill(KPColor.softFill).shadow(color: KPColor.Brand.deep.opacity(0.18), radius: 3, y: 1) }
+            KPIconButton(systemName: "xmark", label: "Close tip", size: 34, action: onClose).frame(width: 44, height: 44)
+        }
+        .padding(.leading, KPSpacing.sm)
+        .padding(.trailing, KPSpacing.xs)
+        .background(KPColor.Background.base.opacity(0.97))
+        .accessibilityElement(children: .contain)
+        .onAppear { AccessibilityNotification.Announcement(tip.text).post() }
     }
 }
 

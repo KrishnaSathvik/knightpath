@@ -3,6 +3,8 @@ import Foundation
 /// The one thing Home offers to play. Works from the same path rules as the map, so the two always agree.
 enum HomeStep: Equatable {
     case resume(SavedGame)
+    /// Someone new to chess, on their way to the first rival.
+    case basics(BasicsLesson, finished: Int)
     case rival(PathNode, BotDefinition)
     /// A puzzle stop that opens with a guided puzzle for a new idea.
     case lesson(PathNode)
@@ -17,6 +19,9 @@ enum HomeStep: Equatable {
 
     static func next(for player: PlayerProgress, saved: [SavedGame]) -> HomeStep {
         if let game = saved.first { return .resume(game) }
+        if player.basics.isActive, !player.beatenBots.contains(BotRoster.rookieRyan.id), let lesson = player.basics.next {
+            return .basics(lesson, finished: player.basics.finishedCount)
+        }
         guard let node = player.currentNode else {
             // Someone new comes before anything played again.
             if let boss = BossRoster.all.first(where: { !player.beatenBosses.contains($0.id) }) { return .boss(boss) }
@@ -45,7 +50,7 @@ enum HomeStep: Equatable {
     var node: PathNode? {
         switch self {
         case .rival(let node, _), .lesson(let node), .puzzles(let node, _, _), .drill(let node, _), .replay(let node, _): return node
-        case .resume, .boss, .practice: return nil
+        case .resume, .basics, .boss, .practice: return nil
         }
     }
 
@@ -53,6 +58,7 @@ enum HomeStep: Equatable {
     var action: String {
         switch self {
         case .resume: return "Resume Game"
+        case .basics(_, let finished): return finished == 0 ? "Start Learning" : "Continue Learning"
         case .rival(_, let bot): return "Play \(bot.shortName)"
         case .lesson: return "Start Lesson"
         case .puzzles: return "Solve Puzzles"

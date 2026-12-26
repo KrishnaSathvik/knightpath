@@ -42,11 +42,11 @@ struct KnightPathApp: App {
 struct RootView: View {
     @Binding var showsSplash: Bool
     @Environment(PlayerStore.self) private var player
+    @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
 
     private var firstPage: Int {
         #if DEBUG
-        if DemoScreen.requested == .onboarding { return 3 }
         if DemoScreen.requested == .levels { return 2 }
         #endif
         return 0
@@ -70,9 +70,10 @@ struct RootView: View {
                     withAnimation {
                         player.update {
                             $0.begin(as: level, pool: PuzzleCatalog.all)
-                            $0.hasOnboarded = true
+                            $0.welcome(as: level)
                         }
                     }
+                    router.welcome(player)
                 }
                     .transition(.opacity)
             } else {

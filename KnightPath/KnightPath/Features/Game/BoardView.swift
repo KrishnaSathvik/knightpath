@@ -9,6 +9,8 @@ struct BoardView: View {
     var hint: BoardHint?
     /// Green or red on a square, for a move that was right or wrong.
     var mark: BoardMark?
+    /// Squares to reach in an exercise, drawn as stars.
+    var targets: [String] = []
 
     @State private var drag: Drag?
     /// How many moves had been played after the last dragged one, whose piece needs no slide.
@@ -47,6 +49,15 @@ struct BoardView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .shadow(color: KPColor.Brand.deep.opacity(0.15), radius: 4, y: 2)
             highlights(cell)
+            ForEach(targets, id: \.self) { name in
+                if let square = Square.fromUCI(name) {
+                    StarView(filled: true, size: cell * 0.62)
+                        .position(center(square, cell))
+                        .transition(reduceMotion ? .opacity : .scale(scale: 1.6).combined(with: .opacity))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
             if let fallen = game.fallen, !reduceMotion {
                 FallenPiece(piece: fallen.piece, wait: droppedAt == game.gameState.history.count ? 0 : 0.2)
                     .frame(width: cell * 0.95, height: cell * 0.95)
@@ -202,7 +213,9 @@ struct BoardView: View {
                     if let target, game.legalMoves.contains(target) {
                         droppedAt = game.gameState.history.count + 1
                         game.apply(.play(from: held.from, to: target))
-                    } else if target != held.from {
+                    } else if let target, target != held.from {
+                        game.refuse(target)
+                    } else if target == nil {
                         game.deselect()
                     }
                 } else if held.wasSelected, hint?.from != held.from.notation {
@@ -235,6 +248,7 @@ struct BoardView: View {
     private func spoken(_ square: Square) -> String {
         var words = square.notation
         if let piece = game.gameState.piece(at: square) { words += ", \(piece.side.name) \(piece.kind.spokenName)" }
+        if targets.contains(square.notation) { words += ", star" }
         if game.legalMoves.contains(square) { words += ", can move here" }
         if game.unsafeSquares.contains(square) { words += ", not safe for the king" }
         if let hint {

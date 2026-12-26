@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct MainTabView: View {
+    @Environment(PlayerStore.self) private var player
     @Environment(AppRouter.self) private var router
 
     var body: some View {
@@ -19,6 +20,7 @@ struct MainTabView: View {
             case .dailyPuzzle(let id): DailyPuzzlePlayer(firstID: id)
             case .puzzleRun(let run): PuzzleRunView(run: run)
             case .boss(let boss, let saved): BotGameView(boss: boss, resuming: saved)
+            case .basics: BasicsView(progress: player.progress.basics, onClose: { router.route = nil }, onPlay: { router.playRyan(for: player) })
             }
         }
         .sheet(isPresented: $router.showsSettings) { SettingsView() }

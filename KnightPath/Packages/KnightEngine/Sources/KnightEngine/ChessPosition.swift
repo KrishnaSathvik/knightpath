@@ -532,6 +532,18 @@ extension ChessPosition {
             + (tables.bishop(square, occupied) & (bishops | queens) & theirs).nonzeroBitCount
     }
 
+    /// The squares those pieces stand on.
+    public func attackerSquares(of square: Int, by side: Side) -> [Int] {
+        let tables = Tables.shared
+        let theirs = pieces(side)
+        var found = tables.pawn[Int(side.other.rawValue) * 64 + square] & pawns & theirs
+        found |= tables.knight[square] & knights & theirs
+        found |= tables.king[square] & kings & theirs
+        found |= tables.rook(square, occupied) & (rooks | queens) & theirs
+        found |= tables.bishop(square, occupied) & (bishops | queens) & theirs
+        return (0..<64).filter { found & 1 << UInt64($0) != 0 }
+    }
+
     /// The square `side`'s king stands on.
     public func king(of side: Side) -> Int { kingSquare(side) }
 

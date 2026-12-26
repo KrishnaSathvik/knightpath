@@ -40,6 +40,11 @@ struct PlayerProgress: Codable, Equatable, Sendable {
     /// Names and choices from the last two-player match.
     var passAndPlay = PassAndPlaySetup()
 
+    /// Chess Basics: how far along, and whether Home offers them.
+    var basics = BasicsProgress()
+    /// Pathy's tips in the first match of someone new.
+    var coachOn = true
+
     var hasOnboarded = false
     var soundOn = true
     var hapticsOn = true
@@ -78,6 +83,8 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         streakNews = (try? saved.decodeIfPresent(StreakNews.self, forKey: .streakNews)) ?? nil
         puzzleRuns = read(.puzzleRuns, puzzleRuns)
         passAndPlay = read(.passAndPlay, passAndPlay)
+        basics = read(.basics, basics)
+        coachOn = read(.coachOn, coachOn)
         hasOnboarded = read(.hasOnboarded, hasOnboarded)
         soundOn = read(.soundOn, soundOn)
         hapticsOn = read(.hapticsOn, hapticsOn)
@@ -290,6 +297,27 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         chessLevel = level
         startNode = level.startNode
         daily.begin(rating: level.puzzleRating, pool: pool)
+    }
+
+    /// The end of the first pages. Only someone new is offered the Basics, and only here, so an update never sends anyone back to them.
+    mutating func welcome(as level: ChessLevel) {
+        basics.isActive = level == .new
+        hasOnboarded = true
+    }
+
+    /// A lesson of the Basics. It pays nothing, but learning keeps a streak alive like any other step forward.
+    mutating func finishBasics(_ lessonID: String) -> Payout {
+        guard !basics.finished.contains(lessonID) else { return Payout() }
+        let before = self
+        basics.finish(lessonID)
+        daily.keepStreak()
+        return pay(Rewards(), since: before)
+    }
+
+    /// Whether Pathy gives tips in a match: against Ryan, until someone new to chess has beaten him.
+    func coaches(_ bot: BotDefinition) -> Bool { coachOn && canBeCoached(against: bot) }
+    func canBeCoached(against bot: BotDefinition) -> Bool {
+        bot.id == BotRoster.rookieRyan.id && knownLevel == .new && !beatenBots.contains(bot.id)
     }
 
     /// The same question, answered again later. Stars, rewards and open stops all stay:

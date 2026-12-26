@@ -87,17 +87,19 @@ struct HomeStepCard: View {
             if case .rival(_, let bot) = step { StarGoals(stars: player.stars(for: bot), size: isShort ? 20 : 24) }
             if case .boss(let boss) = step { StarGoals(stars: player.progress.stars(against: boss), size: isShort ? 20 : 24) }
             if let node = step.node, let place = place(of: node) { place }
+            if case .basics(_, let finished) = step {
+                KPProgressBar(progress: Double(finished) / Double(BasicsCourse.lessons.count))
+            }
             Button(step.action, action: go).buttonStyle(.kpPrimary)
             if case .resume(let game) = step {
-                Button { confirmsAbandon = true } label: {
-                    Text("Abandon Game")
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
-                        .foregroundStyle(KPColor.Text.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                    .padding(.vertical, -KPSpacing.sm)
+                quietButton("Abandon Game") { confirmsAbandon = true }
                     .confirmAbandon($confirmsAbandon) { withAnimation { router.abandon(game) } }
+            }
+            if case .basics = step {
+                quietButton("Skip to Ryan") {
+                    player.update { $0.basics.isActive = false }
+                    router.opponent = BotRoster.rookieRyan
+                }
             }
         }
         .padding(KPSpacing.md)
@@ -108,9 +110,22 @@ struct HomeStepCard: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// The way out, said softly under the main button.
+    private func quietButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .foregroundStyle(KPColor.Text.secondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .padding(.vertical, -KPSpacing.sm)
+    }
+
     private func go() {
         switch step {
         case .resume(let game): router.resume(game)
+        case .basics: router.route = .basics
         case .rival(_, let bot): router.challenge(bot, for: player)
         case .lesson(let node), .puzzles(let node, _, _), .drill(let node, _), .replay(let node, _):
             router.open(node, for: player)
@@ -124,6 +139,7 @@ struct HomeStepCard: View {
     private var eyebrow: String {
         switch step {
         case .resume: return "Unfinished game"
+        case .basics: return "Chess Basics"
         case .rival: return "Your next rival"
         case .lesson: return "Learn something new"
         case .puzzles(let node, _, _): return node.type == .trophy ? "Win the trophy" : "Your next stop"
@@ -135,6 +151,7 @@ struct HomeStepCard: View {
     private var title: String {
         switch step {
         case .resume(let game): return game.title
+        case .basics(let lesson, _): return lesson.title
         case .rival(_, let bot): return bot.name
         case .boss(let boss): return boss.bot.name
         case .puzzles(let node, _, _) where node.type == .trophy:
@@ -149,6 +166,7 @@ struct HomeStepCard: View {
     private var detail: String {
         switch step {
         case .resume(let game): return "\(game.mode.name), move \(game.moveNumber)"
+        case .basics(let lesson, _): return "Lesson \(BasicsCourse.number(of: lesson)) of \(BasicsCourse.lessons.count). \(lesson.summary)."
         case .rival(_, let bot): return PathData.playerColor(against: bot.id) == .black ? "You play Black" : "You play White"
         case .lesson(let node):
             guard case .puzzles(_, _, let count) = node.type else { return "A short lesson first" }
@@ -189,7 +207,7 @@ struct HomeStepCard: View {
             if let bot = game.bot { portrait(bot) } else { picture("icon-passplay", 104) }
         case .rival(_, let bot): portrait(bot)
         case .boss(let boss): portrait(boss.bot)
-        case .lesson: picture("pathy-teach", 150)
+        case .lesson, .basics: picture("pathy-teach", 150)
         case .puzzles(let node, _, _): node.type == .trophy ? picture("icon-trophy-shield", 124) : picture("icon-puzzles", 116)
         case .drill: picture("icon-practice", 116)
         case .replay(let node, _):

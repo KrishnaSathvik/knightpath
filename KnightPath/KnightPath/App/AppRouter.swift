@@ -23,6 +23,8 @@ final class AppRouter {
         case dailyPuzzle(id: String)
         case puzzleRun(PuzzleRun)
         case boss(BossDefinition, resuming: SavedGame?)
+        /// Chess Basics, where the player left off.
+        case basics
 
         var id: String {
             switch self {
@@ -32,6 +34,7 @@ final class AppRouter {
             case .dailyPuzzle(let id): return "daily-\(id)"
             case .puzzleRun(let run): return "run-\(run.id)"
             case .boss(let boss, _): return boss.id
+            case .basics: return "basics"
             }
         }
 
@@ -41,7 +44,7 @@ final class AppRouter {
             case .botGame(_, let mode, _, _): return mode.saveMode
             case .passAndPlay: return .passAndPlay
             case .boss: return .boss
-            case .puzzleSet, .drill, .dailyPuzzle, .puzzleRun: return nil
+            case .puzzleSet, .drill, .dailyPuzzle, .puzzleRun, .basics: return nil
             }
         }
     }
@@ -129,6 +132,33 @@ final class AppRouter {
 
     // MARK: - The path
 
+    /// After the first pages: lessons for someone new, and for everyone else the rival their path starts with.
+    func welcome(_ player: PlayerStore) {
+        open(.home)
+        if player.progress.basics.isActive { route = .basics } else { meetNextRival(for: player, on: .home) }
+    }
+
+    /// From the Basics to the first match. The card waits until the lesson is off the screen.
+    func playRyan(for player: PlayerStore) {
+        route = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(650))
+            guard route == nil else { return }
+            if let game = saved(.path), game.botID == BotRoster.rookieRyan.id { return resume(game) }
+            challenge(BotRoster.rookieRyan, for: player)
+        }
+    }
+
+    /// Shows the card of the next rival, if a rival is what comes next.
+    private func meetNextRival(for player: PlayerStore, on expected: Tab) {
+        guard let node = player.currentNode, node.botID != nil else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(650))
+            guard tab == expected, route == nil else { return }
+            open(node, for: player)
+        }
+    }
+
     func challenge(_ bot: BotDefinition, for player: PlayerStore) {
         guard player.progress.canChallenge(bot) else { return }
         start(.botGame(bot, mode: .path, color: PathData.playerColor(against: bot.id), resuming: nil))
@@ -155,11 +185,6 @@ final class AppRouter {
         route = nil
         guard player.currentNode != nil else { return open(.home) }
         open(.path)
-        guard let node = player.currentNode, node.botID != nil else { return }
-        Task {
-            try? await Task.sleep(for: .milliseconds(650))
-            guard tab == .path, route == nil else { return }
-            open(node, for: player)
-        }
+        meetNextRival(for: player, on: .path)
     }
 }

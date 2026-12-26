@@ -162,10 +162,10 @@ enum ChessLevel: String, CaseIterable, Codable, Sendable {
 
     var detail: String {
         switch self {
-        case .new: return "Start at the very beginning"
-        case .rules: return "Skip the first two stops"
-        case .regular: return "Start at chapter 2"
-        case .strong: return "Start at chapter 3"
+        case .new: return "Learn every move, then play Rookie Ryan"
+        case .rules: return "Start against Fast Fiona"
+        case .regular: return "Start at chapter 2, against Castle King"
+        case .strong: return "Start at chapter 3, against Sofia"
         }
     }
 

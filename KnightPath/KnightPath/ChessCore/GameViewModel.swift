@@ -38,6 +38,8 @@ final class GameViewModel {
     var playableSides: Set<PieceColor> = [.white, .black]
     /// Blocks touches while a bot thinks or a reply plays out.
     var isLocked = false
+    /// Off for exercises, whose boards may have no kings and would count as drawn.
+    @ObservationIgnored var endsGames = true
     /// No sounds or buzzes, for replaying a saved game.
     @ObservationIgnored var isSilent = false
     /// Puzzles and drills judge a move first, and may give it another sound.
@@ -45,6 +47,10 @@ final class GameViewModel {
 
     @ObservationIgnored var onMove: ((PlayedMove) -> Void)?
     @ObservationIgnored var onEnd: ((GameResult) -> Void)?
+    /// A press that led nowhere: a square the held piece can't reach, or with nothing held, a piece that isn't theirs.
+    @ObservationIgnored var onRefused: ((_ from: Square?, _ to: Square) -> Void)?
+    /// Takes over every press, for exercises that ask for a square and not a move.
+    @ObservationIgnored var onPress: ((Square) -> Void)?
 
     @ObservationIgnored private var startFEN: String?
     @ObservationIgnored private var promotionFrom: Square?
@@ -92,7 +98,7 @@ final class GameViewModel {
     var canTouch: Bool { phase == .playing && !isLocked && playableSides.contains(currentPlayer) }
 
     func canPickUp(_ square: Square) -> Bool {
-        canTouch && gameState.piece(at: square)?.side == currentPlayer
+        canTouch && onPress == nil && gameState.piece(at: square)?.side == currentPlayer
     }
 
     func select(_ square: Square) {
@@ -115,14 +121,24 @@ final class GameViewModel {
 
     func tap(_ square: Square) {
         guard canTouch else { return }
+        if let onPress { return onPress(square) }
         if let selected = selectedSquare, legalMoves.contains(square) {
             apply(.play(from: selected, to: square))
-        } else if selectedSquare == square || !canPickUp(square) {
+        } else if selectedSquare == square {
             deselect()
+        } else if !canPickUp(square) {
+            refuse(square)
         } else {
             select(square)
             HapticsService.shared.tick()
         }
+    }
+
+    /// Puts the held piece back, and says so to whoever explains the rules.
+    func refuse(_ target: Square) {
+        let held = selectedSquare
+        deselect()
+        onRefused?(held, target)
     }
 
     func choosePromotion(_ kind: Piece.Kind) {
@@ -175,7 +191,7 @@ final class GameViewModel {
             SoundService.shared.play(soundForMove?(move, isLast) ?? .forMove(move, isLast: isLast))
         }
         onMove?(move)
-        if let result = gameState.result {
+        if endsGames, let result = gameState.result {
             finish(result)
         } else if move.givesCheck, !isSilent {
             HapticsService.shared.check()
