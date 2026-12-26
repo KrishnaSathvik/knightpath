@@ -20,6 +20,27 @@ enum PuzzleTheme: String, Codable, Sendable {
     }
 }
 
+extension PuzzleTheme {
+    /// The ideas to practice, in the order the path teaches them.
+    static let ideas: [PuzzleTheme] = [.fork, .mateIn1, .pin, .skewer, .discoveredAttack, .mateIn2, .backRankMate, .endgame]
+
+    /// The idea's name on a button.
+    var idea: String {
+        switch self {
+        case .fork: return "Forks"
+        case .pin: return "Pins"
+        case .skewer: return "Skewers"
+        case .mateIn1: return "Mate in 1"
+        case .mateIn2: return "Mate in 2"
+        case .mate: return "Checkmates"
+        case .discoveredAttack: return "Surprise Attacks"
+        case .backRankMate: return "Back-Rank Mates"
+        case .endgame: return "Endgames"
+        case .mixed: return "A Bit of Everything"
+        }
+    }
+}
+
 enum NodeType: Equatable, Sendable {
     case bot(id: String)
     case puzzles(title: String, themes: [PuzzleTheme], count: Int)
@@ -96,6 +117,9 @@ enum PathData {
 
     static var allNodes: [PathNode] { chapters.flatMap(\.nodes) }
 
+    /// The player has White against everyone in chapter 1, and learns the other side from chapter 2.
+    static func playerColor(against botID: String) -> PieceColor { ["gwen", "sofia"].contains(botID) ? .black : .white }
+
     static func nodeID(forBot botID: String) -> String? {
         allNodes.first { $0.botID == botID }?.id
     }
@@ -114,14 +138,62 @@ enum PathData {
     }
 }
 
+/// How much chess the player knows, asked once. It decides where on the path they start.
+enum ChessLevel: String, CaseIterable, Codable, Sendable {
+    case new, rules, regular, strong
+
+    var title: String {
+        switch self {
+        case .new: return "I'm new to chess"
+        case .rules: return "I know the rules"
+        case .regular: return "I play now and then"
+        case .strong: return "I'm a strong player"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .new: return "Start at the very beginning"
+        case .rules: return "Skip the first two stops"
+        case .regular: return "Start at chapter 2"
+        case .strong: return "Start at chapter 3"
+        }
+    }
+
+    /// The stop the path opens at. Nil is the first one.
+    var startNode: String? {
+        switch self {
+        case .new: return nil
+        case .rules: return "c1-fiona"
+        case .regular: return "c2-castle"
+        case .strong: return "c3-sofia"
+        }
+    }
+
+    /// How hard the first daily puzzles are.
+    var puzzleRating: Int {
+        switch self {
+        case .new: return 600
+        case .rules: return 800
+        case .regular: return 1000
+        case .strong: return 1300
+        }
+    }
+}
+
 /// Which stops are open. One rule: finish a stop to open the next, across chapters.
+/// Stops before `start` were skipped: open, with no stars yet.
 enum PathRules {
-    static func states(stars: [String: Int], chapters: [Chapter] = PathData.chapters) -> [String: NodeState] {
+    static func states(stars: [String: Int], start: String? = nil, chapters: [Chapter] = PathData.chapters) -> [String: NodeState] {
         var states: [String: NodeState] = [:]
         var open = true
-        for node in chapters.flatMap(\.nodes) {
+        let nodes = chapters.flatMap(\.nodes)
+        let skipped = start.flatMap { id in nodes.firstIndex { $0.id == id } } ?? 0
+        for (index, node) in nodes.enumerated() {
             if let earned = stars[node.id], earned > 0 {
                 states[node.id] = .done(stars: earned)
+            } else if index < skipped {
+                states[node.id] = .done(stars: 0)
             } else {
                 states[node.id] = open ? .current : .locked
                 open = false
@@ -130,19 +202,30 @@ enum PathRules {
         return states
     }
 
-    static func currentNode(stars: [String: Int]) -> PathNode? {
-        PathData.allNodes.first { (stars[$0.id] ?? 0) == 0 }
+    static func currentNode(stars: [String: Int], start: String? = nil) -> PathNode? {
+        let states = states(stars: stars, start: start)
+        return PathData.allNodes.first { states[$0.id] == .current }
+    }
+
+    /// Stops behind the player, which is what opens the bosses.
+    static func stopsPassed(stars: [String: Int], start: String? = nil) -> Int {
+        states(stars: stars, start: start).values.filter { if case .done = $0 { return true } else { return false } }.count
     }
 
     /// The next opponent to face, or the last one when the path is finished.
-    static func nextBot(stars: [String: Int]) -> BotDefinition {
-        let node = PathData.allNodes.first { $0.botID != nil && (stars[$0.id] ?? 0) == 0 }
+    static func nextBot(stars: [String: Int], start: String? = nil) -> BotDefinition {
+        let states = states(stars: stars, start: start)
+        let node = PathData.allNodes.first { node in
+            guard node.botID != nil else { return false }
+            if case .done = states[node.id] { return false }
+            return true
+        }
         return node?.botID.flatMap(BotRoster.bot(withId:)) ?? BotRoster.theGrandmaster
     }
 
     /// Opponents open for practice: everyone met so far, plus the one you're facing.
-    static func practiceBots(stars: [String: Int]) -> [BotDefinition] {
-        let states = states(stars: stars)
+    static func practiceBots(stars: [String: Int], start: String? = nil) -> [BotDefinition] {
+        let states = states(stars: stars, start: start)
         return BotRoster.all.filter { bot in
             PathData.nodeID(forBot: bot.id).flatMap { states[$0]?.isOpen } ?? false
         }

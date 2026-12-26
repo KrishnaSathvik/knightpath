@@ -18,6 +18,16 @@ struct PlayerProgress: Codable, Equatable, Sendable {
     var daily = DailyPuzzles()
     var lastWinDay = 0
 
+    /// Where the path began, when the player skipped ahead at the start.
+    var startNode: String?
+    /// Every puzzle solved anywhere, so the path and practice bring new ones.
+    var solvedPuzzles: Set<String> = []
+    /// Puzzles that took a hint or more than one try, oldest first.
+    var missedPuzzles: [String] = []
+    /// Puzzle stops left halfway.
+    var puzzleStops: [String: PuzzleStop] = [:]
+    var beatenBosses: Set<String> = []
+
     var hasOnboarded = false
     var soundOn = true
     var hapticsOn = true
@@ -45,6 +55,11 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         badges = read(.badges, badges)
         daily = read(.daily, daily)
         lastWinDay = read(.lastWinDay, lastWinDay)
+        startNode = (try? saved.decodeIfPresent(String.self, forKey: .startNode)) ?? nil
+        solvedPuzzles = read(.solvedPuzzles, solvedPuzzles)
+        missedPuzzles = read(.missedPuzzles, missedPuzzles)
+        puzzleStops = read(.puzzleStops, puzzleStops)
+        beatenBosses = read(.beatenBosses, beatenBosses)
         hasOnboarded = read(.hasOnboarded, hasOnboarded)
         soundOn = read(.soundOn, soundOn)
         hapticsOn = read(.hapticsOn, hapticsOn)
@@ -81,10 +96,90 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         return pay(rewards)
     }
 
+    /// Boss battles pay one big prize, then a little for each win after it.
+    mutating func finishBoss(_ boss: BossDefinition, won: Bool, accuracy: Double, hintsUsed: Int, today: Int) -> Payout {
+        gamesPlayed += 1
+        recentAccuracy = (recentAccuracy + [accuracy]).suffix(12)
+        let rewards = RewardCalculator.boss(boss, won: won, alreadyBeaten: beatenBosses.contains(boss.id), accuracy: accuracy,
+                                            hintsUsed: hintsUsed, firstWinToday: won && lastWinDay != today)
+        if won {
+            wins += 1
+            lastWinDay = today
+            beatenBosses.insert(boss.id)
+        }
+        return pay(rewards)
+    }
+
+    // MARK: - Puzzles
+
+    /// The puzzles of a stop: the ones left halfway, or a new set that fits the chapter.
+    mutating func openStop(_ node: PathNode, pool: [PuzzleDefinition], using random: inout some RandomNumberGenerator) -> PuzzleStop {
+        let known = Set(pool.map(\.id))
+        if let saved = puzzleStops[node.id], !saved.ids.isEmpty, saved.ids.allSatisfy(known.contains) { return saved }
+        let chapter = PathData.chapter(ofNode: node.id)?.id ?? 1
+        let themes: [PuzzleTheme], count: Int
+        switch node.type {
+        case .puzzles(_, let own, let size): (themes, count) = (own, size)
+        case .trophy: (themes, count) = (PathData.trophyThemes(chapter: chapter), 5)
+        default: return PuzzleStop()
+        }
+        let lessons = nodeStars[node.id] == nil && node.type != .trophy ? themes.filter { PuzzleLesson.lesson(for: $0, pool: pool) != nil } : []
+        let picks = PuzzleCatalog.pick(count, themes: themes, ratings: PuzzleCatalog.ratings(chapter: chapter),
+                                       skipping: solvedPuzzles.union(PuzzleLesson.all.map(\.puzzleID)), from: pool, using: &random)
+        let stop = PuzzleStop(ids: picks.map(\.id), lessons: lessons)
+        puzzleStops[node.id] = stop
+        return stop
+    }
+
+    /// Records a solve at a stop, so leaving never loses it.
+    mutating func solveInStop(_ nodeID: String) {
+        guard var stop = puzzleStops[nodeID] else { return }
+        if !stop.lessons.isEmpty {
+            stop.lessons.removeFirst()
+        } else if let id = stop.currentID {
+            solvedPuzzles.insert(id)
+            if !stop.hasMissed { stop.firstTries += 1 }
+            stop.index += 1
+            stop.hasMissed = false
+        }
+        puzzleStops[nodeID] = stop
+    }
+
+    mutating func missInStop(_ nodeID: String) {
+        guard let id = puzzleStops[nodeID]?.currentID else { return }
+        puzzleStops[nodeID]?.hasMissed = true
+        remember(missed: id)
+    }
+
+    mutating func missDaily(_ id: String) {
+        daily.miss(id)
+        remember(missed: id)
+    }
+
+    mutating func remember(missed id: String) {
+        guard !missedPuzzles.contains(id) else { return }
+        missedPuzzles = (missedPuzzles + [id]).suffix(60)
+    }
+
+    /// A puzzle from practice or Keep Solving. New ones pay; one solved cleanly leaves the missed pile.
+    mutating func solveExtra(_ id: String, firstTry: Bool) -> Payout {
+        if firstTry { missedPuzzles.removeAll { $0 == id } }
+        guard solvedPuzzles.insert(id).inserted else { return Payout() }
+        puzzlesSolved += 1
+        return pay(RewardCalculator.puzzle)
+    }
+
+    /// The answer to "How much chess do you know?".
+    mutating func begin(as level: ChessLevel, pool: [PuzzleDefinition]) {
+        startNode = level.startNode
+        daily.begin(rating: level.puzzleRating, pool: pool)
+    }
+
     /// Puzzle sets, drills and trophies. They pay the first time; after that only the stars can improve.
     mutating func finishNode(_ node: PathNode, stars: Int) -> Payout {
         let isFirst = nodeStars[node.id] == nil
         nodeStars[node.id] = max(nodeStars[node.id] ?? 0, stars)
+        puzzleStops[node.id] = nil
         var rewards = Rewards(stars: stars)
         switch node.type {
         case .puzzles(_, _, let count):
@@ -104,6 +199,7 @@ struct PlayerProgress: Codable, Equatable, Sendable {
     mutating func solveDaily(_ id: String) -> Payout {
         guard daily.puzzleIDs.contains(id), !daily.solved.contains(id) else { return Payout() }
         puzzlesSolved += 1
+        solvedPuzzles.insert(id)
         var rewards = RewardCalculator.puzzle
         var bonus: Int?
         var perfect = false

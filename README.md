@@ -45,7 +45,7 @@ KnightPath's answer: **opponents that feel human at every level.** Nine personal
 | Chess rules | [ChessKit](https://github.com/chesskit-app/chesskit-swift) — never hand-rolled |
 | Engine | Our own, in `KnightPath/Packages/KnightEngine`. It has its own fast move generator for thinking; ChessKit checks every move that's played |
 | Persistence | SwiftData (offline-first, no backend in v1) |
-| Puzzles | 248 bundled puzzles from the Lichess puzzle database (CC0) |
+| Puzzles | 735 bundled puzzles from the Lichess puzzle database (CC0) |
 | Animation | Drawn in SwiftUI: confetti, stars, flame, trail, ribbons |
 
 ## Roadmap

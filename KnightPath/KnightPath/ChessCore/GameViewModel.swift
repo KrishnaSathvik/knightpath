@@ -8,6 +8,7 @@ enum BoardCommand: Equatable {
     case undo
     case resign(PieceColor)
     case flagFell(PieceColor)
+    case outOfMoves(PieceColor)
     case agreeDraw
     case reset(fen: String? = nil)
 }
@@ -27,6 +28,8 @@ final class GameViewModel {
     private(set) var pieces: [BoardPiece] = []
     private(set) var selectedSquare: Square?
     private(set) var legalMoves: [Square] = []
+    /// Squares beside a lifted king that he can't step on, because something attacks them.
+    private(set) var unsafeSquares: [Square] = []
     private(set) var lastMove: (from: Square, to: Square)?
     /// The piece the last move took, so the board can clear it as the taker lands.
     private(set) var fallen: BoardPiece?
@@ -69,6 +72,7 @@ final class GameViewModel {
         case .undo: undo()
         case .resign(let loser): finish(.resignation(winner: loser.opposite))
         case .flagFell(let loser): finish(.timeout(winner: loser.opposite))
+        case .outOfMoves(let loser): finish(.outOfMoves(winner: loser.opposite))
         case .agreeDraw: finish(.draw(.agreement))
         case .reset(let fen): reset(fen: fen)
         }
@@ -95,11 +99,18 @@ final class GameViewModel {
         guard canPickUp(square) else { return }
         selectedSquare = square
         legalMoves = gameState.legalMoves(from: square)
+        unsafeSquares = []
+        guard let piece = gameState.piece(at: square), piece.kind == .king else { return }
+        unsafeSquares = Square.allCases.filter {
+            $0 != square && abs($0.column - square.column) <= 1 && abs($0.row - square.row) <= 1
+                && gameState.piece(at: $0)?.side != piece.side && !legalMoves.contains($0)
+        }
     }
 
     func deselect() {
         selectedSquare = nil
         legalMoves = []
+        unsafeSquares = []
     }
 
     func tap(_ square: Square) {

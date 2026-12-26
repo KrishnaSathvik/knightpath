@@ -5,7 +5,8 @@ import SwiftUI
 /// Opens the app on one screen with sample progress, for screenshots:
 /// `xcrun simctl launch booted <bundle id> -demo victory`. Not in release builds.
 enum DemoScreen: String, CaseIterable {
-    case splash, onboarding, home, path, opponent, game, victory, puzzles, puzzle, passplay, match, practice, profile, drill, defeat, cast
+    case splash, onboarding, home, path, opponent, game, victory, puzzles, puzzle, passplay, match, practice, profile, drill, defeat, cast,
+         levels, lesson, bosses, clock, hoarder, review, run, alldone, clockwon, clocklost, hoarderwon, kingwalk
 
     @MainActor static var requested: DemoScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -29,7 +30,7 @@ enum DemoScreen: String, CaseIterable {
         sample.wins = 82
         sample.puzzlesSolved = 34
         sample.recentAccuracy = [0.62, 0.71, 0.69, 0.83, 0.76, 0.84]
-        sample.hasOnboarded = self != .splash && self != .onboarding
+        sample.hasOnboarded = self != .splash && self != .onboarding && self != .levels
         let earlier = Self.bot.map { bot in PathData.allNodes.prefix { $0.botID != bot.id } }
         let finished: [String: Int] = if let earlier {
             Dictionary(uniqueKeysWithValues: earlier.map { ($0.id, 3) })
@@ -40,6 +41,10 @@ enum DemoScreen: String, CaseIterable {
             ["c1-ryan": 3, "c1-puzzle1": 3, "c1-fiona": 3, "c1-drill1": 3]
         }
         sample.nodeStars = finished
+        if self == .lesson { ["c1-greg", "c1-puzzle2", "c1-trophy", "c2-castle"].forEach { sample.nodeStars[$0] = 2 } }
+        // Not played yet, so it opens with the practice run.
+        if self == .drill { sample.nodeStars["c1-drill1"] = nil }
+        if self == .practice { sample.missedPuzzles = PuzzleCatalog.all.prefix(3).map(\.id) }
         sample.beatenBots = Set(finished.keys.compactMap { id in PathData.allNodes.first { $0.id == id }?.botID })
         sample.badges = [.firstVictory, .weekStreak, .chapterOne]
         if self == .victory || self == .defeat {
@@ -50,7 +55,7 @@ enum DemoScreen: String, CaseIterable {
         let pool = PuzzleCatalog.all, today = PlayerStore.today
         for day in (today - 12)...today {
             sample.daily.refresh(today: day, pool: pool)
-            for id in sample.daily.puzzleIDs.prefix(day == today ? 3 : 5) { sample.daily.solve(id) }
+            for id in sample.daily.puzzleIDs.prefix(day == today && self != .alldone ? 3 : 5) { sample.daily.solve(id) }
         }
         sample.daily.addFreeze()
         sample.daily.addFreeze()
@@ -61,7 +66,20 @@ enum DemoScreen: String, CaseIterable {
         let router = AppRouter()
         let bot = Self.bot ?? BotRoster.greedyGreg
         switch self {
-        case .splash, .onboarding, .home, .cast: break
+        case .splash, .onboarding, .home, .cast, .levels: break
+        case .kingwalk: router.route = .boss(Self.staged(BossRoster.theHoarder, moves: nil, fen: "4k3/8/8/8/8/8/r7/4K2R w - - 0 1"))
+        case .lesson:
+            router.tab = .path
+            if let node = PathData.allNodes.first(where: { $0.id == "c2-puzzle1" }) { router.open(node) }
+        case .bosses: router.homePage = .bosses
+        case .clock: router.route = .boss(BossRoster.theClock)
+        case .hoarder: router.route = .boss(BossRoster.theHoarder)
+        case .alldone: router.tab = .puzzles
+        case .clockwon: router.route = .boss(Self.staged(BossRoster.theClock, moves: 1))
+        case .clocklost: router.route = .boss(Self.staged(BossRoster.theClock, moves: 1))
+        case .hoarderwon: router.route = .boss(Self.staged(BossRoster.theHoarder, moves: nil))
+        case .run: router.route = .puzzleRun(.idea(.fork))
+        case .review: router.route = .botGame(bot, mode: .path, color: .white, resuming: Self.won)
         case .path: router.tab = .path
         case .opponent:
             router.tab = .path
@@ -80,6 +98,14 @@ enum DemoScreen: String, CaseIterable {
         case .drill: if let node = PathData.allNodes.first(where: { $0.id == "c1-drill1" }) { router.open(node) }
         }
         return router
+    }
+
+    /// A battle one move from its end: Ra8 mates, anything else runs the clock out.
+    private static func staged(_ boss: BossDefinition, moves: Int?, fen: String = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1") -> BossDefinition {
+        var copy = boss
+        copy.startFEN = fen
+        copy.moveLimit = moves
+        return copy
     }
 
     /// The knight held up in the game picture.

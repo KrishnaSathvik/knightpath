@@ -6,6 +6,8 @@ struct DrillGameView: View {
     @State private var session: DrillSession
     @State private var hasStarted = false
     @State private var payout: PlayerProgress.Payout?
+    /// What the guided run paid, already saved.
+    @State private var firstPay: PlayerProgress.Payout?
     @Environment(PlayerStore.self) private var player
     @Environment(AppRouter.self) private var router
 
@@ -13,6 +15,8 @@ struct DrillGameView: View {
         self.node = node
         _session = State(initialValue: DrillSession(drill: drill))
     }
+
+    private var isNew: Bool { player.progress.nodeStars[node.id] == nil }
 
     var body: some View {
         ZStack {
@@ -23,7 +27,13 @@ struct DrillGameView: View {
                 }
             } else {
                 table
-                if !hasStarted { brief } else if case .failed(let why) = session.outcome { failed(why) }
+                if !hasStarted {
+                    brief
+                } else if case .failed(let why) = session.outcome {
+                    failed(why)
+                } else if session.isGuided, firstPay != nil {
+                    nowForStars
+                }
             }
         }
         .onDisappear { session.stop() }
@@ -31,7 +41,15 @@ struct DrillGameView: View {
             guard case .passed(let stars) = outcome else { return }
             Task {
                 try? await Task.sleep(for: .milliseconds(800))
-                withAnimation(.spring) { payout = player.update { $0.finishNode(node, stars: stars) } }
+                var pay = player.update { $0.finishNode(node, stars: stars) }
+                if session.isGuided { return withAnimation(.spring) { firstPay = pay } }
+                if let firstPay {
+                    pay.rewards.xp += firstPay.rewards.xp
+                    pay.rewards.coins += firstPay.rewards.coins
+                    pay.newBadges = firstPay.newBadges + pay.newBadges
+                    pay.newLevel = pay.newLevel ?? firstPay.newLevel
+                }
+                withAnimation(.spring) { payout = pay }
             }
         }
     }
@@ -59,12 +77,14 @@ struct DrillGameView: View {
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
-                GameToolButton(icon: session.hint == nil ? "lightbulb.max.fill" : "arrow.up.forward",
-                               label: session.hint == nil ? "Hint" : "Show move", isBusy: session.isFindingHint) {
-                    Task { await session.showHint() }
+                if !session.isGuided {
+                    GameToolButton(icon: session.hint == nil ? "lightbulb.max.fill" : "arrow.up.forward",
+                                   label: session.hint == nil ? "Hint" : "Show move", isBusy: session.isFindingHint) {
+                        Task { await session.showHint() }
+                    }
+                    .frame(width: 76)
+                    .disabled(!session.canHint)
                 }
-                .frame(width: 76)
-                .disabled(!session.canHint)
             }
             .padding(.horizontal, KPSpacing.md)
         }
@@ -72,12 +92,26 @@ struct DrillGameView: View {
     }
 
     private var tip: String {
+        if session.isGuided { return session.hint == nil ? session.drill.tip : "Follow the arrow. " + session.drill.tip }
         guard let hint = session.hint else { return session.drill.tip }
         return hint.showsMove ? "Follow the arrow." : "Look at the glowing piece. Where should it go?"
     }
 
-    /// Time or moves left, as a hexagon that empties.
+    @ViewBuilder
     private var counter: some View {
+        if session.isGuided {
+            Label("Practice run, no \(session.drill.timeLimitSeconds == nil ? "move limit" : "clock")", systemImage: "infinity")
+                .kpText(.label, KPColor.Brand.dark)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 46)
+                .kpCard(KPColor.Background.lavender, radius: KPRadius.button)
+        } else {
+            allowance
+        }
+    }
+
+    /// Time or moves left, as a hexagon that empties.
+    private var allowance: some View {
         let isTimed = session.drill.timeLimitSeconds != nil
         let left = isTimed ? session.secondsLeft : session.movesLeft ?? 0
         let total = session.drill.timeLimitSeconds ?? session.drill.moveLimit ?? 1
@@ -105,13 +139,31 @@ struct DrillGameView: View {
             Image(systemName: "stopwatch").font(.system(size: 40, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 84, height: 92).background(HexagonShape().fill(KPColor.primaryFill))
             Text(session.drill.title).kpText(.title)
-            Text(session.drill.objective).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
-            Button("Start") {
-                withAnimation(.spring) { hasStarted = true }
-                session.start()
+            Text(isNew ? "First a practice run. Take all the time you want and follow the arrows. Then you play it for stars."
+                 : session.drill.objective).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
+            Button(isNew ? "Show me how" : "Start") { begin(isGuided: isNew) }.buttonStyle(.kpPrimary)
+            if isNew {
+                Button("Skip to the real thing") { begin(isGuided: false) }.buttonStyle(.kpSecondary)
+            } else {
+                Button("Not yet") { router.route = nil }.buttonStyle(.kpSecondary)
             }
-            .buttonStyle(.kpPrimary)
-            Button("Not yet") { router.route = nil }.buttonStyle(.kpSecondary)
+        }
+    }
+
+    private func begin(isGuided: Bool) {
+        if isGuided { session = DrillSession(drill: session.drill, isGuided: true) }
+        withAnimation(.spring) { hasStarted = true }
+        session.start()
+    }
+
+    private var nowForStars: some View {
+        popup {
+            AssetPlaceholder("pathy-cheer", systemIcon: "figure.wave", height: 130)
+            Text("That's how it's done").kpText(.title)
+            StarRow(stars: 1, size: 34, spacing: 8)
+            Text("\(session.drill.objective) to earn all three.").kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
+            Button("Play for stars") { withAnimation(.spring) { session.startForStars() } }.buttonStyle(.kpPrimary)
+            Button("Later") { withAnimation(.spring) { payout = firstPay } }.buttonStyle(.kpSecondary)
         }
     }
 

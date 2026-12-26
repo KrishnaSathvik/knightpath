@@ -7,13 +7,26 @@ struct PuzzleBoard: View {
     /// How far through the set, 0 to 1.
     let progress: Double
     let nextTitle: String
+    /// Set for the guided puzzle that opens a new idea.
+    var lesson: PuzzleLesson?
+    /// Level-ups and badges this puzzle brought.
+    var news: PlayerProgress.Payout?
     let onClose: () -> Void
     let onNext: () -> Void
     @Environment(PlayerStore.self) private var player
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: KPSpacing.md) {
+        GeometryReader { proxy in
+            // On a short phone everything else moves closer, so the board keeps the full width.
+            table(isShort: proxy.size.height < 680).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .animation(.spring(response: 0.35, dampingFraction: 0.75), value: session.status)
+        .task { await session.begin() }
+    }
+
+    private func table(isShort: Bool) -> some View {
+        VStack(spacing: isShort ? KPSpacing.xs : KPSpacing.md) {
             HStack(spacing: KPSpacing.sm) {
                 KPIconButton(systemName: "xmark", label: "Close", action: onClose)
                 KPProgressBar(progress: progress, height: 13, fill: AnyShapeStyle(KPColor.success))
@@ -36,10 +49,14 @@ struct PuzzleBoard: View {
                 .padding(.trailing, 10)
                 .frame(maxWidth: 620)
             Spacer(minLength: 0)
-            coach
+            if let news, session.isSolved { PayoutExtras(payout: news).padding(.horizontal, KPSpacing.md) }
+            coach(isShort: isShort)
             if session.isSolved {
                 Button(nextTitle, action: onNext).buttonStyle(.kpPrimary).padding(.horizontal, KPSpacing.md)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if session.isGuided {
+                // Keeps the board where it is once the button comes.
+                Color.clear.frame(height: 57)
             } else {
                 Button { session.showHint() } label: {
                     HStack(spacing: 8) {
@@ -52,13 +69,12 @@ struct PuzzleBoard: View {
                 .padding(.horizontal, KPSpacing.md)
             }
         }
-        .padding(.vertical, KPSpacing.xs)
-        .animation(.spring(response: 0.35, dampingFraction: 0.75), value: session.status)
+        .padding(.vertical, isShort ? 0 : KPSpacing.xs)
     }
 
-    private var coach: some View {
+    private func coach(isShort: Bool) -> some View {
         HStack(alignment: .center, spacing: 6) {
-            AssetPlaceholder(pathy, systemIcon: "figure.wave", height: 96)
+            AssetPlaceholder(pathy, systemIcon: "figure.wave", height: isShort ? 80 : 96)
             KPBubble(text: line, role: .body)
             Spacer(minLength: 0)
         }
@@ -68,7 +84,8 @@ struct PuzzleBoard: View {
 
     private var pathy: String {
         switch session.status {
-        case .yourMove: return session.hint != nil ? "pathy-think" : "pathy-teach"
+        case .opening: return "pathy-teach"
+        case .yourMove: return session.hint != nil && !session.isGuided ? "pathy-think" : "pathy-teach"
         case .correct, .solved: return "pathy-cheer"
         case .wrong: return "pathy-wince"
         }
@@ -76,6 +93,10 @@ struct PuzzleBoard: View {
 
     private var line: String {
         switch session.status {
+        case .opening: return "Watch their last move."
+        case .yourMove where lesson != nil:
+            return session.isFirstMove ? lesson?.intro ?? "" : "Now finish the job."
+        case .solved where lesson != nil: return lesson?.why ?? ""
         case .yourMove:
             guard let hint = session.hint else { return "Your move. Take your time." }
             return hint.showsMove ? "Follow the arrow." : "Look at the glowing piece. Where should it go?"
@@ -100,7 +121,8 @@ struct DailyPuzzlePlayer: View {
             KPBackdrop()
             if showsDone, let payout {
                 SetDoneView(title: payout.isPerfectDay ? "Perfect Day!" : "All five done!",
-                            text: "\(player.streak) day streak. Come back tomorrow for five more.", stars: nil, payout: payout) { router.route = nil }
+                            text: "\(player.streak) day streak. Five new ones come tomorrow.", stars: nil, payout: payout,
+                            extraTitle: "Keep solving", onExtra: { router.route = .puzzleRun(.endless) }) { router.route = nil }
             } else if let session {
                 PuzzleBoard(title: "Puzzle \(number(session.puzzle.id))", session: session,
                             progress: Double(player.daily.solved.count) / Double(DailyPuzzles.count),
@@ -118,8 +140,8 @@ struct DailyPuzzlePlayer: View {
 
     private func open(_ id: String) {
         guard let puzzle = player.dailyPuzzles.first(where: { $0.id == id }) else { return router.route = nil }
-        let new = PuzzleSession(puzzle: puzzle)
-        new.onMiss = { player.update { $0.daily.miss(id) } }
+        let new = PuzzleSession(puzzle: puzzle, showsLastMove: true)
+        new.onMiss = { player.update { $0.missDaily(id) } }
         session = new
     }
 
@@ -132,13 +154,15 @@ struct DailyPuzzlePlayer: View {
     }
 }
 
-/// A puzzle stop or trophy challenge on the path.
+/// A puzzle stop or trophy challenge on the path. Each new idea opens with a guided puzzle, and leaving keeps the place.
 struct PuzzleSetView: View {
     let node: PathNode
-    @State private var puzzles: [PuzzleDefinition] = []
-    @State private var index = 0
-    @State private var clean = 0
     @State private var session: PuzzleSession?
+    @State private var lesson: PuzzleLesson?
+    /// Which puzzle is on the board, counted from 0. The saved place moves on as soon as it's solved.
+    @State private var index = 0
+    @State private var total = 0
+    @State private var firstTries = 0
     @State private var payout: PlayerProgress.Payout?
     @Environment(PlayerStore.self) private var player
     @Environment(AppRouter.self) private var router
@@ -148,44 +172,104 @@ struct PuzzleSetView: View {
             KPBackdrop()
             if let payout {
                 SetDoneView(title: isTrophy ? "Chapter complete!" : "\(node.title) done!",
-                            text: "\(clean) of \(puzzles.count) solved on the first try.", stars: payout.rewards.stars, payout: payout,
+                            text: "\(firstTries) of \(total) solved on the first try.", stars: payout.rewards.stars, payout: payout,
                             firstStar: .seconds(1), art: isTrophy ? "icon-trophy-shield" : "hero-celebrate") { router.continuePath(to: player.currentNode) }
             } else if let session {
-                PuzzleBoard(title: "\(node.title), \(index + 1) of \(puzzles.count)", session: session,
-                            progress: Double(index + (session.isSolved ? 1 : 0)) / Double(max(1, puzzles.count)),
-                            nextTitle: index + 1 < puzzles.count ? "Next Puzzle" : "Finish", onClose: { router.route = nil }, onNext: next)
+                PuzzleBoard(title: lesson == nil ? "\(node.title), \(index + 1) of \(total)" : "New idea",
+                            session: session,
+                            progress: lesson == nil ? Double(index + (session.isSolved ? 1 : 0)) / Double(max(1, total)) : 0,
+                            nextTitle: lesson != nil ? "My turn" : index + 1 < total ? "Next Puzzle" : "Finish",
+                            lesson: lesson, onClose: { router.route = nil }, onNext: next)
                     .id(session.puzzle.id)
             }
         }
-        .onAppear(perform: start)
+        .onAppear { if session == nil { next() } }
+        .onChange(of: session?.status) { _, status in
+            if status == .solved { player.update { $0.solveInStop(node.id) } }
+        }
     }
 
     private var isTrophy: Bool { node.type == .trophy }
 
-    private func start() {
-        guard puzzles.isEmpty else { return }
+    /// The guided puzzle or the next real one, or the celebration when none are left.
+    private func next() {
         var random = SystemRandomNumberGenerator()
-        switch node.type {
-        case .puzzles(_, let themes, let count): puzzles = PuzzleCatalog.pick(count, themes: themes, using: &random)
-        case .trophy:
-            let chapter = PathData.chapter(ofNode: node.id)?.id ?? 1
-            puzzles = PuzzleCatalog.pick(5, themes: PathData.trophyThemes(chapter: chapter), using: &random)
-        default: break
+        let stop = player.update { $0.openStop(node, pool: PuzzleCatalog.all, using: &random) }
+        index = stop.index
+        total = stop.ids.count
+        firstTries = stop.firstTries
+        if stop.isFinished { return finish() }
+        lesson = stop.lessons.first.flatMap { PuzzleLesson.lesson(for: $0) }
+        guard let id = lesson?.puzzleID ?? stop.currentID, let puzzle = PuzzleCatalog.puzzle(id: id) else { return router.route = nil }
+        let new = PuzzleSession(puzzle: puzzle, showsLastMove: true, isGuided: lesson != nil)
+        new.onMiss = { player.update { $0.missInStop(node.id) } }
+        session = new
+    }
+
+    private func finish() {
+        let stars = RewardCalculator.puzzleSetStars(firstTry: firstTries, total: total)
+        withAnimation(.spring) { payout = player.update { $0.finishNode(node, stars: stars) } }
+        SoundService.shared.play(.win)
+    }
+}
+
+/// One puzzle after another: a chosen idea, missed ones, or whatever suits the player's level.
+struct PuzzleRunView: View {
+    let run: PuzzleRun
+    @State private var session: PuzzleSession?
+    @State private var seen: Set<String> = []
+    @State private var solved = 0
+    @State private var rating = 0
+    @State private var news: PlayerProgress.Payout?
+    /// How many missed puzzles there were at the start.
+    @State private var pile = 0
+    @State private var isDone = false
+    @Environment(PlayerStore.self) private var player
+    @Environment(AppRouter.self) private var router
+
+    /// The bar fills once every ten puzzles, or once through the missed pile.
+    private var lap: Int { run == .missed ? max(1, pile) : 10 }
+
+    var body: some View {
+        ZStack {
+            KPBackdrop()
+            if isDone {
+                SetDoneView(title: "All caught up!", text: run == .missed ? "You went back to every puzzle you missed." : "You've seen every puzzle here.",
+                            stars: nil, payout: PlayerProgress.Payout()) { router.route = nil }
+            } else if let session {
+                PuzzleBoard(title: "\(run.title) · \(solved) solved", session: session,
+                            progress: solved > 0 && solved.isMultiple(of: lap) ? 1 : Double(solved % lap) / Double(lap),
+                            nextTitle: "Next Puzzle", news: news, onClose: { router.route = nil }, onNext: next)
+                    .id(session.puzzle.id)
+            }
         }
-        guard let first = puzzles.first else { return router.route = nil }
-        session = PuzzleSession(puzzle: first)
+        .onAppear {
+            guard session == nil else { return }
+            rating = player.daily.rating
+            pile = player.missedPuzzles.count
+            next()
+        }
+        .onChange(of: session?.status) { _, status in
+            guard status == .solved, let session else { return }
+            solved += 1
+            rating = PuzzleRun.rating(after: rating, firstTry: !session.hadMiss)
+            news = player.update { $0.solveExtra(session.puzzle.id, firstTry: !session.hadMiss) }
+        }
     }
 
     private func next() {
-        if session?.hadMiss == false { clean += 1 }
-        if index + 1 < puzzles.count {
-            index += 1
-            session = PuzzleSession(puzzle: puzzles[index])
-        } else {
-            let stars = RewardCalculator.puzzleSetStars(firstTry: clean, total: puzzles.count)
-            withAnimation(.spring) { payout = player.update { $0.finishNode(node, stars: stars) } }
-            SoundService.shared.play(.win)
+        var random = SystemRandomNumberGenerator()
+        let puzzle = PuzzleCatalog.next(in: run, rating: rating, seen: seen, solved: player.progress.solvedPuzzles,
+                                        missed: player.missedPuzzles, using: &random)
+        guard let puzzle else {
+            if seen.isEmpty { router.route = nil } else { withAnimation(.spring) { isDone = true } }
+            return
         }
+        seen.insert(puzzle.id)
+        news = nil
+        let new = PuzzleSession(puzzle: puzzle, showsLastMove: true)
+        new.onMiss = { player.update { $0.remember(missed: puzzle.id) } }
+        session = new
     }
 }
 
@@ -199,6 +283,9 @@ struct SetDoneView: View {
     var firstStar: Duration = .milliseconds(350)
     var art = "hero-celebrate"
     var buttonTitle = "Continue"
+    /// A second way on, under the main button.
+    var extraTitle: String?
+    var onExtra: () -> Void = {}
     let onDone: () -> Void
 
     var body: some View {
@@ -221,6 +308,7 @@ struct SetDoneView: View {
                 PayoutExtras(payout: payout)
                 Spacer(minLength: 0)
                 Button(buttonTitle, action: onDone).buttonStyle(.kpPrimary)
+                if let extraTitle { Button(extraTitle, action: onExtra).buttonStyle(.kpSecondary) }
             }
             .padding(.horizontal, KPSpacing.lg)
             .padding(.vertical, KPSpacing.md)

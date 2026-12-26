@@ -24,6 +24,11 @@ struct BotGameView: View {
         _isFlipped = State(initialValue: match.playerColor == .black)
     }
 
+    init(boss: BossDefinition) {
+        _match = State(initialValue: BotGameViewModel(boss: boss))
+        _isFlipped = State(initialValue: false)
+    }
+
     var body: some View {
         ZStack {
             KPBackdrop()
@@ -49,7 +54,11 @@ struct BotGameView: View {
         }
         .onChange(of: match.finished) { _, result in
             guard result != nil else { return }
-            if match.mode == .path, payout == nil {
+            if let boss = match.boss, payout == nil {
+                payout = player.update {
+                    $0.finishBoss(boss, won: match.playerWon, accuracy: match.accuracy, hintsUsed: match.hints.used, today: PlayerStore.today)
+                }
+            } else if match.mode == .path, payout == nil {
                 payout = player.update {
                     $0.finishBotGame(bot: match.bot, won: match.playerWon, accuracy: match.accuracy, hintsUsed: match.hints.used,
                                      today: PlayerStore.today)
@@ -90,7 +99,6 @@ struct BotGameView: View {
                     CapturedRow(kinds: match.game.captures(by: them), side: us, lead: -lead)
                 }
                 Spacer(minLength: 0)
-                ClockPill(clock: match.clock, side: them)
             }
             .padding(.horizontal, KPSpacing.md)
             Spacer(minLength: 0)
@@ -110,7 +118,7 @@ struct BotGameView: View {
                     CapturedRow(kinds: match.game.captures(by: us), side: them, lead: lead)
                 }
                 Spacer(minLength: 0)
-                ClockPill(clock: match.clock, side: us)
+                if let left = match.movesLeft { MovesLeftPill(left: left) }
             }
             .padding(.horizontal, KPSpacing.md)
             .overlay(alignment: .top) { coach }
@@ -151,7 +159,7 @@ struct BotGameView: View {
                 }
             }
             .padding(.leading, KPSpacing.sm)
-            .padding(.trailing, note.betterMove == nil ? 118 : KPSpacing.md)
+            .padding(.trailing, KPSpacing.md)
             .background(KPColor.Background.base.opacity(0.96))
             .transition(.move(edge: .leading).combined(with: .opacity))
         }
@@ -185,7 +193,7 @@ struct BotGameView: View {
                 Button("Offer a draw") { sheet = nil; match.offerDraw() }.buttonStyle(.kpSecondary)
                     .disabled(!match.isPlayersTurn)
             }
-            Button(match.mode == .path ? "Save and leave" : "Leave practice") {
+            Button(match.mode == .path ? "Save and leave" : match.mode == .boss ? "Leave the battle" : "Leave practice") {
                 sheet = nil
                 match.leave()
                 router.route = nil

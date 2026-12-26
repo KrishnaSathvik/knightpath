@@ -1,11 +1,12 @@
 import SwiftUI
 
 struct OnboardingView: View {
-    let onDone: () -> Void
+    let onDone: (ChessLevel) -> Void
+    @State private var level = ChessLevel.new
     @State private var page: Int
     @State private var hasMoved = false
 
-    init(page: Int = 0, onDone: @escaping () -> Void) {
+    init(page: Int = 0, onDone: @escaping (ChessLevel) -> Void) {
         _page = State(initialValue: page)
         self.onDone = onDone
     }
@@ -20,6 +21,7 @@ struct OnboardingView: View {
                     switch page {
                     case 0: opponents
                     case 1: rewards
+                    case 2: levels
                     default: FirstMovePage(hasMoved: $hasMoved)
                     }
                 }
@@ -28,20 +30,23 @@ struct OnboardingView: View {
                 dots
                 Button(action: next) {
                     HStack(spacing: 10) {
-                        if page == 2 { Image(systemName: "crown.fill") }
-                        Text(page == 2 ? "Begin your Path" : "Next")
+                        if isLast { Image(systemName: "crown.fill") }
+                        Text(isLast ? "Begin your Path" : "Next")
                     }
                 }
                 .buttonStyle(.kpPrimary)
-                .disabled(page == 2 && !hasMoved)
+                .disabled(isLast && !hasMoved)
             }
             .padding(.horizontal, KPSpacing.lg)
             .padding(.bottom, KPSpacing.md)
         }
     }
 
+    private static let pages = 4
+    private var isLast: Bool { page == Self.pages - 1 }
+
     private var topBar: some View {
-        Text("\(page + 1) of 3")
+        Text("\(page + 1) of \(Self.pages)")
             .kpText(.label, KPColor.Brand.primary)
             .padding(.horizontal, 14)
             .frame(minHeight: 32)
@@ -55,7 +60,7 @@ struct OnboardingView: View {
 
     private var dots: some View {
         HStack(spacing: 14) {
-            ForEach(0..<3, id: \.self) { index in
+            ForEach(0..<Self.pages, id: \.self) { index in
                 Circle().fill(index == page ? KPColor.Brand.primary : KPColor.Brand.mist.opacity(0.6)).frame(width: 11, height: 11)
             }
         }
@@ -63,7 +68,7 @@ struct OnboardingView: View {
     }
 
     private func next() {
-        if page == 2 { onDone() } else { withAnimation(.spring) { page += 1 } }
+        if isLast { onDone(level) } else { withAnimation(.spring) { page += 1 } }
     }
 
     private var opponents: some View {
@@ -98,6 +103,40 @@ struct OnboardingView: View {
         }
     }
 
+    /// One question, so nobody has to sit through what they already know.
+    private var levels: some View {
+        VStack(spacing: KPSpacing.lg) {
+            headline("How much chess\ndo you know?", "You'll start where it gets interesting. You can still go back to any stop you skip.")
+            VStack(spacing: KPSpacing.sm) {
+                ForEach(ChessLevel.allCases, id: \.self) { choice in levelRow(choice) }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private func levelRow(_ choice: ChessLevel) -> some View {
+        let isOn = choice == level
+        return Button {
+            level = choice
+        } label: {
+            HStack(spacing: KPSpacing.sm) {
+                AssetPlaceholder("piece-w-\(choice.piece)", systemIcon: "crown.fill", size: 40)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(choice.title).kpText(.body).fontWeight(.bold)
+                    Text(choice.detail).kpText(.caption, KPColor.Text.secondary)
+                }
+                Spacer(minLength: 0)
+                if isOn { CheckBadge(size: 22) }
+            }
+            .padding(.horizontal, KPSpacing.md)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .kpCard(isOn ? KPColor.Background.lavender : .white, border: isOn ? KPColor.Brand.primary : KPColor.Card.border, lineWidth: isOn ? 2.5 : 1)
+        }
+        .buttonStyle(KPPressStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+    }
+
     private func headline(_ title: String, _ text: String) -> some View {
         VStack(spacing: KPSpacing.xs) {
             Text(title).kpText(.hero).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
@@ -105,6 +144,18 @@ struct OnboardingView: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, KPSpacing.sm)
+    }
+}
+
+private extension ChessLevel {
+    /// The piece beside each answer.
+    var piece: String {
+        switch self {
+        case .new: return "pawn"
+        case .rules: return "knight"
+        case .regular: return "rook"
+        case .strong: return "queen"
+        }
     }
 }
 

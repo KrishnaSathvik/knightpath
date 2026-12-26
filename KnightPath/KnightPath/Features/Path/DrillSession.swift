@@ -21,12 +21,15 @@ final class DrillSession {
     private(set) var hint: BoardHint?
     private(set) var isFindingHint = false
     private(set) var hasUsedHint = false
+    /// The first time through: no clock, no move limit, and an arrow for every move.
+    private(set) var isGuided: Bool
 
     @ObservationIgnored private let engine = MoveEngine()
     @ObservationIgnored private var timer: Task<Void, Never>?
 
-    init(drill: DrillDefinition) {
+    init(drill: DrillDefinition, isGuided: Bool = false) {
         self.drill = drill
+        self.isGuided = isGuided
         secondsLeft = drill.timeLimitSeconds ?? 0
         game = GameViewModel(fen: drill.fen)
         game.playableSides = [.white]
@@ -36,10 +39,10 @@ final class DrillSession {
         game.onEnd = { [weak self] in self?.ended($0) }
     }
 
-    var movesLeft: Int? { drill.moveLimit.map { max(0, $0 - movesUsed) } }
+    var movesLeft: Int? { isGuided ? nil : drill.moveLimit.map { max(0, $0 - movesUsed) } }
 
     var canHint: Bool {
-        outcome == nil && game.phase == .playing && game.currentPlayer == .white && !isFindingHint && hint?.showsMove != true
+        !isGuided && outcome == nil && game.phase == .playing && game.currentPlayer == .white && !isFindingHint && hint?.showsMove != true
     }
 
     func showHint() async {
@@ -48,22 +51,48 @@ final class DrillSession {
             shown.showsMove = true
             hint = shown
         } else {
-            isFindingHint = true
-            defer { isFindingHint = false }
-            let fen = game.gameState.fen
-            let lines = await engine.analyze(fen: fen, limits: SearchLimits(depth: 16, milliseconds: 400), earlier: earlierPositions)
-            guard outcome == nil, game.gameState.fen == fen, let best = lines.first else { return }
-            hint = BoardHint(uci: best.move.uci, showsMove: false)
+            guard await findHint(showsMove: false) else { return }
         }
         hasUsedHint = true
         HapticsService.shared.tick()
-        // Also shows where the piece can go.
-        if let square = hint.flatMap({ Square.fromUCI($0.from) }) { game.select(square) }
+        liftHintedPiece()
+    }
+
+    private func findHint(showsMove: Bool) async -> Bool {
+        isFindingHint = true
+        defer { isFindingHint = false }
+        let fen = game.gameState.fen
+        let lines = await engine.analyze(fen: fen, limits: SearchLimits(depth: 16, milliseconds: 400), earlier: earlierPositions)
+        guard outcome == nil, game.gameState.fen == fen, let best = lines.first else { return false }
+        hint = BoardHint(uci: best.move.uci, showsMove: showsMove)
+        return true
+    }
+
+    /// Also shows where the piece can go.
+    private func liftHintedPiece() {
+        guard game.selectedSquare == nil, let square = hint.flatMap({ Square.fromUCI($0.from) }) else { return }
+        game.select(square)
+    }
+
+    /// Draws the next arrow of the guided run.
+    private func guide() async {
+        guard isGuided, outcome == nil, game.currentPlayer == .white, await findHint(showsMove: true) else { return }
+        liftHintedPiece()
+    }
+
+    /// From the guided run to the real thing.
+    func startForStars() {
+        isGuided = false
+        retry()
     }
 
     private var earlierPositions: [String] { game.gameState.history.map(\.fenBefore) }
 
     func start() {
+        if isGuided {
+            Task { [weak self] in await self?.guide() }
+            return
+        }
         guard drill.timeLimitSeconds != nil, timer == nil, outcome == nil else { return }
         timer = Task { [weak self] in
             while !Task.isCancelled {
@@ -107,7 +136,7 @@ final class DrillSession {
         }
         if game.gameState.result != nil { return }
         if move.color == .white {
-            if let limit = drill.moveLimit, movesUsed >= limit {
+            if !isGuided, let limit = drill.moveLimit, movesUsed >= limit {
                 finish(.failed("Out of moves. One more try?"))
                 return
             }
@@ -117,7 +146,7 @@ final class DrillSession {
 
     /// Three stars are for passing without help, the same as in a match.
     private var stars: Int {
-        min(hasUsedHint ? 2 : 3, DrillCatalog.stars(for: drill, movesUsed: movesUsed, secondsLeft: secondsLeft))
+        isGuided ? 1 : min(hasUsedHint ? 2 : 3, DrillCatalog.stars(for: drill, movesUsed: movesUsed, secondsLeft: secondsLeft))
     }
 
     private func crowns(_ move: PlayedMove) -> Bool { drill.goal == .promote && move.color == .white && move.uci.count == 5 }
@@ -127,6 +156,7 @@ final class DrillSession {
         let lines = await engine.analyze(fen: fen, limits: SearchLimits(depth: 10, milliseconds: 250))
         guard outcome == nil, game.gameState.fen == fen, let best = lines.first else { return }
         game.play(uci: best.move.uci)
+        await guide()
     }
 
     private func ended(_ result: GameResult) {

@@ -7,11 +7,15 @@ import ChessKit
 @Observable
 final class PuzzleSession {
     enum Status: Equatable {
+        /// The opponent's last move is about to be shown.
+        case opening
         case yourMove, correct, wrong, solved
     }
 
     let puzzle: PuzzleDefinition
     let game: GameViewModel
+    /// The first puzzle for a new idea: the arrow is always drawn and nothing counts as a miss.
+    let isGuided: Bool
     private(set) var status = Status.yourMove
     private(set) var hadMiss = false
     /// Goes up on every wrong move, so the board can shake.
@@ -26,19 +30,42 @@ final class PuzzleSession {
     @ObservationIgnored private var replying = false
     @ObservationIgnored private let replyDelay: Duration
 
-    init(puzzle: PuzzleDefinition, replyDelay: Duration = .milliseconds(550)) {
+    /// With `showsLastMove`, the board starts one move earlier, and `begin` plays what the opponent did.
+    init(puzzle: PuzzleDefinition, showsLastMove: Bool = false, isGuided: Bool = false, replyDelay: Duration = .milliseconds(550)) {
         self.puzzle = puzzle
+        self.isGuided = isGuided
         self.replyDelay = replyDelay
-        game = GameViewModel(fen: puzzle.fen)
+        let opening = showsLastMove && puzzle.played != nil ? puzzle.before : nil
+        game = GameViewModel(fen: opening ?? puzzle.fen)
         game.playableSides = [puzzle.playerIsWhite ? .white : .black]
         game.soundForMove = { [weak self] in self?.sound(for: $0, isLast: $1) ?? .forMove($0, isLast: $1) }
         game.onMove = { [weak self] in self?.played($0) }
+        if opening != nil {
+            status = .opening
+            game.isLocked = true
+        } else {
+            guide()
+        }
+    }
+
+    /// Call when the board is on screen.
+    func begin() async {
+        guard status == .opening, let last = puzzle.played else { return }
+        try? await Task.sleep(for: replyDelay * 1.4)
+        guard status == .opening else { return }
+        replying = true
+        game.play(uci: last)
+        replying = false
+        game.isLocked = false
+        status = .yourMove
+        guide()
     }
 
     var isSolved: Bool { status == .solved }
+    var isFirstMove: Bool { step == 0 }
 
     /// After a correct move the next step is the reply, not the player's move.
-    var canHint: Bool { !isSolved && status != .correct && hint?.showsMove != true && puzzle.solution.indices.contains(step) }
+    var canHint: Bool { !isSolved && !isGuided && status != .correct && status != .opening && hint?.showsMove != true && puzzle.solution.indices.contains(step) }
 
     func showHint() {
         guard canHint else { return }
@@ -48,6 +75,13 @@ final class PuzzleSession {
         recordMiss()
     }
 
+    /// Draws the move of a guided puzzle as soon as it's the player's turn.
+    private func guide() {
+        guard isGuided, puzzle.solution.indices.contains(step) else { return }
+        hint = BoardHint(uci: puzzle.solution[step], showsMove: true)
+        liftHintedPiece()
+    }
+
     /// Picks the piece up, so the board also shows where it can go.
     private func liftHintedPiece() {
         guard let hint, let square = Square.fromUCI(hint.from) else { return }
@@ -55,7 +89,7 @@ final class PuzzleSession {
     }
 
     private func recordMiss() {
-        guard !hadMiss else { return }
+        guard !hadMiss, !isGuided else { return }
         hadMiss = true
         onMiss?()
     }
@@ -108,7 +142,12 @@ final class PuzzleSession {
         replying = false
         step += 1
         game.isLocked = false
-        if step >= puzzle.solution.count { solve() } else { status = .yourMove }
+        if step >= puzzle.solution.count {
+            solve()
+        } else {
+            status = .yourMove
+            guide()
+        }
     }
 
     private func solve() {

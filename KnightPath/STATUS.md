@@ -1,4 +1,4 @@
-# Status, December 25, 2026
+# Status, December 26, 2026
 
 Everything is on `main`. The `PHASE_*` files and `IMPLEMENTATION_SUMMARY.md` describe earlier versions and are kept as history.
 
@@ -7,13 +7,17 @@ Everything is on `main`. The `PHASE_*` files and `IMPLEMENTATION_SUMMARY.md` des
 | Rules, clocks, undo, draws | Done, tested against ChessKit |
 | Engine | Our own, no Stockfish. Tested for move counts, mates and tactics |
 | Nine bots | Done. Each one beats the one before in test matches |
-| Path: 3 chapters, 20 stops | Done: matches, puzzle sets, drills, trophies |
-| Daily puzzles, streaks, freezes | Done, 248 puzzles from Lichess (CC0) |
-| Practice with coach notes | Done |
+| Path: 3 chapters, 20 stops | Done: matches, puzzle sets, drills, trophies. Puzzles get harder by chapter, a stop keeps your place, and stronger players start further along |
+| Teaching | Each new idea opens with a guided puzzle. A drill's first run has arrows and no clock |
+| Hints | Puzzles, drills and reviews light the piece, then draw the move. Matches draw it at once |
+| Daily puzzles, streaks, freezes | Done, 735 puzzles from Lichess (CC0). 487 of them show the opponent's last move |
+| More puzzles | Keep Solving, practice by idea, and the ones you missed |
+| Practice with coach notes | Done, with Show me |
+| Game review | Done, with Try again on mistakes |
 | Pass and play | Done |
 | XP, coins, levels, badges | Done, saved on the phone |
 | Screens | Rebuilt to the mockups |
-| Boss Battles | Locked on Home, planned for later |
+| Boss Battles | The Clock and The Hoarder. The Phoenix and The Fog come later |
 
 ## Before release
 

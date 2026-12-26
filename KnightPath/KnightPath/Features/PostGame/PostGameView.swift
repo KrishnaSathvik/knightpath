@@ -52,7 +52,7 @@ struct PostGameView: View {
 
     private var opponent: some View {
         HStack(alignment: .center, spacing: 10) {
-            AssetPlaceholder("bot-\(match.bot.id)-\((won ? BotMood.defeated : isDraw ? .neutral : .taunt).rawValue)", systemIcon: "person.fill",
+            AssetPlaceholder("bot-\(match.bot.artID)-\((won ? BotMood.defeated : isDraw ? .neutral : .taunt).rawValue)", systemIcon: "person.fill",
                              height: 114)
                 .fixedSize()
             KPBubble(text: match.closingLine, role: .label).padding(.top, 20)
@@ -94,11 +94,16 @@ struct PostGameView: View {
     private var extras: some View {
         if let payout { PayoutExtras(payout: payout).padding(.horizontal, KPSpacing.md) }
         if !won {
-            Text(isDraw ? drawText : "Every game teaches something. Have a look below.")
+            Text(isDraw ? drawText : lossText)
                 .kpText(.label, KPColor.Text.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, KPSpacing.lg)
         }
+    }
+
+    private var lossText: String {
+        if case .outOfMoves = result { return "\(match.boss?.moveLimit ?? 30) moves are up. Try attacking a little sooner." }
+        return "Every game teaches something. Have a look below."
     }
 
     private var drawText: String {
@@ -137,12 +142,9 @@ struct PostGameView: View {
             VStack(spacing: KPSpacing.xs) {
                 Button(primaryTitle, action: primary).buttonStyle(.kpPrimary)
                 HStack(spacing: KPSpacing.xs) {
-                    if won, match.mode == .path {
-                        small("Rematch", "arrow.triangle.2.circlepath", onRematch)
-                    } else {
-                        small("Review", "magnifyingglass") { showsReview = true }
-                    }
-                    small("Home", "house.fill") {
+                    small("Review", won ? nil : "magnifyingglass") { showsReview = true }
+                    if won, match.mode == .path { small("Rematch", nil, onRematch) }
+                    small("Home", won ? nil : "house.fill") {
                         router.route = nil
                         router.open(.home)
                     }
@@ -160,18 +162,28 @@ struct PostGameView: View {
     private var nextIsBot: Bool { player.currentNode?.botID != nil }
 
     private var primaryTitle: String {
+        if won, match.mode == .boss { return "More Bosses" }
         guard won, match.mode == .path else { return "Rematch" }
         return nextIsBot ? "Next Opponent" : "Continue Path"
     }
 
     private func primary() {
-        if won, match.mode == .path { router.continuePath(to: player.currentNode) } else { onRematch() }
+        if won, match.mode == .boss {
+            router.route = nil
+            router.tab = .home
+            router.homePage = .bosses
+        } else if won, match.mode == .path {
+            router.continuePath(to: player.currentNode)
+        } else {
+            onRematch()
+        }
     }
 
-    private func small(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
+    /// Three of them share the row after a win, so those go without a picture.
+    private func small(_ title: String, _ icon: String?, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Image(systemName: icon).font(.system(size: 15, weight: .bold))
+                if let icon { Image(systemName: icon).font(.system(size: 15, weight: .bold)) }
                 Text(title).font(.system(size: 16, weight: .bold, design: .rounded))
             }
         }

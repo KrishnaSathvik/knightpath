@@ -14,8 +14,38 @@ struct PuzzleDefinition: Codable, Identifiable, Hashable, Sendable {
     let solution: [String]
     let rating: Int
     let theme: PuzzleTheme
+    /// The position one move earlier, and the opponent's move that led here. Missing for the oldest puzzles.
+    var before: String?
+    var played: String?
 
     var playerIsWhite: Bool { fen.split(separator: " ").dropFirst().first == "w" }
+}
+
+/// Puzzles for as long as the player likes.
+enum PuzzleRun: Hashable, Sendable {
+    case endless
+    case idea(PuzzleTheme)
+    /// The ones that took more than one try.
+    case missed
+
+    var id: String {
+        switch self {
+        case .endless: return "endless"
+        case .idea(let theme): return theme.rawValue
+        case .missed: return "missed"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .endless: return "Keep Solving"
+        case .idea(let theme): return theme.idea
+        case .missed: return "Second Chances"
+        }
+    }
+
+    /// Where the difficulty goes after each puzzle.
+    static func rating(after rating: Int, firstTry: Bool) -> Int { min(1500, max(450, rating + (firstTry ? 40 : -40))) }
 }
 
 enum PuzzleCatalog {
@@ -28,19 +58,53 @@ enum PuzzleCatalog {
         return file.puzzles
     }
 
-    /// `count` puzzles on the given themes, easiest first, leaving out `skipping` while enough remain.
-    static func pick(_ count: Int, themes: [PuzzleTheme], skipping: Set<String> = [],
+    static func puzzle(id: String, from pool: [PuzzleDefinition] = all) -> PuzzleDefinition? { pool.first { $0.id == id } }
+
+    /// How hard the puzzles are in each chapter of the path.
+    static func ratings(chapter: Int) -> ClosedRange<Int> {
+        switch chapter {
+        case ...1: return 400...950
+        case 2: return 750...1150
+        default: return 950...1500
+        }
+    }
+
+    /// `count` puzzles on the given themes, easiest first. Stays inside `ratings` and leaves out `skipping`
+    /// while enough remain, then takes the nearest ones.
+    static func pick(_ count: Int, themes: [PuzzleTheme], ratings: ClosedRange<Int> = 0...4000, skipping: Set<String> = [],
                      from pool: [PuzzleDefinition] = all, using random: inout some RandomNumberGenerator) -> [PuzzleDefinition] {
         let matching = themes.contains(.mixed) ? pool : pool.filter { themes.contains($0.theme) }
         let fresh = matching.filter { !skipping.contains($0.id) }
-        let source = fresh.count >= count ? fresh : matching
-        return Array(source.shuffled(using: &random).prefix(count)).sorted { $0.rating < $1.rating }
+        func gap(_ puzzle: PuzzleDefinition) -> Int {
+            max(0, ratings.lowerBound - puzzle.rating, puzzle.rating - ratings.upperBound)
+        }
+        // Shuffled first, so puzzles that fit equally well come in any order.
+        let ranked = (fresh.count >= count ? fresh : matching).shuffled(using: &random).enumerated().sorted {
+            (gap($0.element), $0.element.before == nil ? 1 : 0, $0.offset) < (gap($1.element), $1.element.before == nil ? 1 : 0, $1.offset)
+        }
+        return ranked.prefix(count).map(\.element).sorted { $0.rating < $1.rating }
+    }
+
+    /// The next puzzle in a run without an end: new ones first, close to the player's level.
+    static func next(in run: PuzzleRun, rating: Int, seen: Set<String>, solved: Set<String>, missed: [String],
+                     from pool: [PuzzleDefinition] = all, using random: inout some RandomNumberGenerator) -> PuzzleDefinition? {
+        let open: [PuzzleDefinition]
+        switch run {
+        case .missed: return missed.first { !seen.contains($0) }.flatMap { puzzle(id: $0, from: pool) }
+        case .endless: open = pool.filter { !seen.contains($0.id) }
+        case .idea(let theme): open = pool.filter { $0.theme == theme && !seen.contains($0.id) }
+        }
+        let fresh = open.filter { !solved.contains($0.id) }
+        let near = (fresh.isEmpty ? open : fresh).sorted { (abs($0.rating - rating), $0.id) < (abs($1.rating - rating), $1.id) }
+        return near.prefix(8).randomElement(using: &random)
     }
 
     /// The same five puzzles for everyone at this level on a given day, easiest first.
     static func daily(day: Int, rating: Int, from pool: [PuzzleDefinition] = all) -> [PuzzleDefinition] {
         var random = SeededGenerator(seed: UInt64(bitPattern: Int64(day)) &* 1_000_003)
-        let sorted = pool.sorted { $0.id < $1.id }
+        // Only puzzles that can show the opponent's last move, where there are plenty.
+        let ready = pool.filter { $0.before != nil }
+        let sorted = (ready.count >= 50 ? ready : pool).sorted { $0.id < $1.id }
         let near = sorted.filter { abs($0.rating - rating) <= 250 }
         var source = (near.count >= 25 ? near : sorted).shuffled(using: &random)
         var picks: [PuzzleDefinition] = []

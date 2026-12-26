@@ -163,7 +163,7 @@ struct PassAndPlayGameView: View {
         switch result {
         case .checkmate: return "Checkmate in \((game.gameState.history.count + 1) / 2) moves"
         case .resignation(let winner): return "\(name(winner.opposite)) resigned"
-        case .timeout(let winner): return "\(name(winner.opposite)) ran out of time"
+        case .timeout(let winner), .outOfMoves(let winner): return "\(name(winner.opposite)) ran out of time"
         case .draw(let reason): return reason.explanation
         }
     }

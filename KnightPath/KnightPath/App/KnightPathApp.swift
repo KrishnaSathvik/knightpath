@@ -14,6 +14,13 @@ struct KnightPathApp: App {
             _showsSplash = State(initialValue: demo == .splash)
             return
         }
+        // A new player who isn't saved, for trying the first screens again.
+        if ProcessInfo.processInfo.arguments.contains("-fresh") {
+            _player = State(initialValue: PlayerStore())
+            _router = State(initialValue: AppRouter())
+            _showsSplash = State(initialValue: true)
+            return
+        }
         #endif
         _player = State(initialValue: PlayerStore.onDisk())
         _router = State(initialValue: AppRouter())
@@ -39,7 +46,8 @@ struct RootView: View {
 
     private var firstPage: Int {
         #if DEBUG
-        if DemoScreen.requested == .onboarding { return 2 }
+        if DemoScreen.requested == .onboarding { return 3 }
+        if DemoScreen.requested == .levels { return 2 }
         #endif
         return 0
     }
@@ -58,7 +66,14 @@ struct RootView: View {
                 }
                     .transition(.opacity)
             } else if !player.progress.hasOnboarded {
-                OnboardingView(page: firstPage) { withAnimation { player.update { $0.hasOnboarded = true } } }
+                OnboardingView(page: firstPage) { level in
+                    withAnimation {
+                        player.update {
+                            $0.begin(as: level, pool: PuzzleCatalog.all)
+                            $0.hasOnboarded = true
+                        }
+                    }
+                }
                     .transition(.opacity)
             } else {
                 MainTabView().transition(.opacity)

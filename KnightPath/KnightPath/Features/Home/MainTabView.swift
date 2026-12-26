@@ -24,6 +24,8 @@ struct MainTabView: View {
             case .puzzleSet(let node): PuzzleSetView(node: node)
             case .drill(let node, let drill): DrillGameView(node: node, drill: drill)
             case .dailyPuzzle(let id): DailyPuzzlePlayer(firstID: id)
+            case .puzzleRun(let run): PuzzleRunView(run: run)
+            case .boss(let boss): BotGameView(boss: boss)
             }
         }
     }

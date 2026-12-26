@@ -9,12 +9,12 @@ struct BotPortrait: View {
     var isRound = false
 
     var body: some View {
-        let frame = PortraitFrame.of(bot.id, mood: isRound ? .neutral : mood)
+        let frame = PortraitFrame.of(bot.artID, mood: isRound ? .neutral : mood)
         let width = size / frame.share
         let shape = RoundedRectangle(cornerRadius: isRound ? size / 2 : size * 0.26, style: isRound ? .circular : .continuous)
         shape.fill(LinearGradient(colors: [.white, Color(hex: 0xE4DEF5)], startPoint: .top, endPoint: .bottom))
             .overlay(alignment: .top) {
-                AssetPlaceholder("bot-\(bot.id)-\(mood.rawValue)", systemIcon: "person.fill", width: width)
+                AssetPlaceholder("bot-\(bot.artID)-\(mood.rawValue)", systemIcon: "person.fill", width: width)
                     .fixedSize()
                     .offset(x: (0.5 - frame.center) * width, y: size * (isRound ? 0.07 : 0.05))
             }
@@ -98,6 +98,25 @@ struct ClockPill: View {
         .kpCard(KPColor.softFill, border: isRunning ? KPColor.Brand.primary : KPColor.Card.border, radius: 16, lineWidth: isRunning ? 2 : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Clock \(clock.text(side))")
+    }
+}
+
+/// What's left of a boss battle's move limit.
+struct MovesLeftPill: View {
+    let left: Int
+
+    var body: some View {
+        let isLow = left <= 5
+        VStack(spacing: -2) {
+            Text("\(left)").kpText(.button, isLow ? KPColor.dangerText : KPColor.Text.primary).monospacedDigit()
+                .contentTransition(.numericText(value: Double(left)))
+            Text(left == 1 ? "move left" : "moves left").kpText(.tiny, isLow ? KPColor.dangerText : KPColor.Text.secondary)
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 52)
+        .kpCard(KPColor.softFill, border: isLow ? KPColor.danger : KPColor.Brand.primary, lineWidth: 2)
+        .animation(.spring, value: left)
+        .accessibilityElement(children: .combine)
     }
 }
 

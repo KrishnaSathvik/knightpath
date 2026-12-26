@@ -18,11 +18,15 @@ final class PuzzleTests: XCTestCase {
     }()
 
     func testEveryPuzzleIsLegalAndEndsOnThePlayersMove() throws {
-        XCTAssertGreaterThan(Self.pool.count, 200)
+        XCTAssertGreaterThan(Self.pool.count, 700)
         XCTAssertEqual(Set(Self.pool.map(\.id)).count, Self.pool.count)
         XCTAssertEqual(Set(Self.pool.map(\.fen)).count, Self.pool.count, "no repeats")
         for puzzle in Self.pool {
             var position = try XCTUnwrap(ChessPosition(fen: puzzle.fen), puzzle.id)
+            if let before = puzzle.before, let played = puzzle.played {
+                let earlier = try XCTUnwrap(ChessPosition(fen: before), puzzle.id)
+                XCTAssertEqual(earlier.playing(uci: played)?.fen.split(separator: " ").prefix(3), puzzle.fen.split(separator: " ").prefix(3), puzzle.id)
+            }
             XCTAssertEqual(puzzle.solution.count % 2, 1, puzzle.id)
             for move in puzzle.solution { position = try XCTUnwrap(position.playing(uci: move), "\(puzzle.id) \(move)") }
             if [.mateIn1, .mateIn2, .backRankMate].contains(puzzle.theme) { XCTAssertTrue(position.isCheckmate, puzzle.id) }
