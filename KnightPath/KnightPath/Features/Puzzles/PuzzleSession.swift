@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ChessKit
 
 /// Plays one puzzle: checks the player's moves against the solution and plays the replies.
 @MainActor
@@ -15,14 +16,17 @@ final class PuzzleSession {
     private(set) var hadMiss = false
     /// Goes up on every wrong move, so the board can shake.
     private(set) var missCount = 0
-    private(set) var hintSquare: String?
+    /// The first press lights the piece, the second shows its move. Stays through wrong moves.
+    private(set) var hint: BoardHint?
+    /// Green or red on the square the player's piece landed on.
+    private(set) var mark: BoardMark?
 
     @ObservationIgnored var onMiss: (() -> Void)?
     @ObservationIgnored private var step = 0
     @ObservationIgnored private var replying = false
     @ObservationIgnored private let replyDelay: Duration
 
-    init(puzzle: PuzzleDefinition, replyDelay: Duration = .milliseconds(450)) {
+    init(puzzle: PuzzleDefinition, replyDelay: Duration = .milliseconds(550)) {
         self.puzzle = puzzle
         self.replyDelay = replyDelay
         game = GameViewModel(fen: puzzle.fen)
@@ -33,12 +37,21 @@ final class PuzzleSession {
 
     var isSolved: Bool { status == .solved }
 
+    /// After a correct move the next step is the reply, not the player's move.
+    var canHint: Bool { !isSolved && status != .correct && hint?.showsMove != true && puzzle.solution.indices.contains(step) }
+
     func showHint() {
-        // After a correct move the next step is the reply, not the player's move.
-        guard !isSolved, status != .correct, puzzle.solution.indices.contains(step) else { return }
+        guard canHint else { return }
         status = .yourMove
-        hintSquare = String(puzzle.solution[step].prefix(2))
+        hint = BoardHint(uci: puzzle.solution[step], showsMove: hint != nil)
+        liftHintedPiece()
         recordMiss()
+    }
+
+    /// Picks the piece up, so the board also shows where it can go.
+    private func liftHintedPiece() {
+        guard let hint, let square = Square.fromUCI(hint.from) else { return }
+        game.select(square)
     }
 
     private func recordMiss() {
@@ -49,7 +62,6 @@ final class PuzzleSession {
 
     private func played(_ move: PlayedMove) {
         guard !replying, !isSolved else { return }
-        hintSquare = nil
         // Any checkmate solves a mating puzzle, even when the book names another.
         let mates = move.notation.hasSuffix("#")
         guard move.uci == puzzle.solution[step] || mates else {
@@ -57,14 +69,17 @@ final class PuzzleSession {
             missCount += 1
             recordMiss()
             HapticsService.shared.rigid()
+            mark = BoardMark(square: move.to.notation, isRight: false)
             game.isLocked = true
             Task { [weak self] in
-                try? await Task.sleep(for: self?.replyDelay ?? .zero)
-                self?.game.apply(.undo)
-                self?.game.isLocked = false
+                // Twice as long as a reply, so the red square can sink in.
+                try? await Task.sleep(for: (self?.replyDelay ?? .zero) * 2)
+                self?.takeBackMiss()
             }
             return
         }
+        hint = nil
+        mark = BoardMark(square: move.to.notation, isRight: true)
         step += 1
         if mates || step >= puzzle.solution.count {
             solve()
@@ -79,7 +94,15 @@ final class PuzzleSession {
         }
     }
 
+    private func takeBackMiss() {
+        mark = nil
+        game.apply(.undo)
+        game.isLocked = false
+        liftHintedPiece()
+    }
+
     private func answer(_ reply: String) {
+        mark = nil
         replying = true
         game.play(uci: reply)
         replying = false

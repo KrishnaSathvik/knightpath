@@ -46,21 +46,34 @@ struct DrillGameView: View {
             Text(session.drill.objective).kpText(.label, KPColor.Text.secondary).multilineTextAlignment(.center).padding(.horizontal, KPSpacing.lg)
             counter
             Spacer(minLength: 0)
-            BoardView(game: session.game, theme: player.progress.boardTheme)
+            BoardView(game: session.game, theme: player.progress.boardTheme, hint: session.hint)
                 .overlay { PromotionPicker(game: session.game) }
                 .padding(.leading, 6)
                 .padding(.trailing, 10)
                 .frame(maxWidth: 620)
             Spacer(minLength: 0)
             HStack(spacing: 6) {
-                AssetPlaceholder("pathy-teach", systemIcon: "figure.wave", height: 92)
-                KPBubble(text: session.drill.tip, role: .label)
+                HStack(spacing: 6) {
+                    AssetPlaceholder(session.hint == nil ? "pathy-teach" : "pathy-think", systemIcon: "figure.wave", height: 92)
+                    KPBubble(text: tip, role: .label)
+                }
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
+                GameToolButton(icon: session.hint == nil ? "lightbulb.max.fill" : "arrow.up.forward",
+                               label: session.hint == nil ? "Hint" : "Show move", isBusy: session.isFindingHint) {
+                    Task { await session.showHint() }
+                }
+                .frame(width: 76)
+                .disabled(!session.canHint)
             }
             .padding(.horizontal, KPSpacing.md)
-            .accessibilityElement(children: .combine)
         }
         .padding(.vertical, KPSpacing.xs)
+    }
+
+    private var tip: String {
+        guard let hint = session.hint else { return session.drill.tip }
+        return hint.showsMove ? "Follow the arrow." : "Look at the glowing piece. Where should it go?"
     }
 
     /// Time or moves left, as a hexagon that empties.

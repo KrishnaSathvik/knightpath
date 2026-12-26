@@ -27,7 +27,8 @@ struct PuzzleBoard: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            BoardView(game: session.game, isFlipped: !session.puzzle.playerIsWhite, theme: player.progress.boardTheme, ringed: session.hintSquare)
+            BoardView(game: session.game, isFlipped: !session.puzzle.playerIsWhite, theme: player.progress.boardTheme,
+                      hint: session.mark == nil ? session.hint : nil, mark: session.mark)
                 .overlay { PromotionPicker(game: session.game) }
                 .modifier(ShakeEffect(count: reduceMotion ? 0 : CGFloat(session.missCount)))
                 .animation(.linear(duration: 0.4), value: session.missCount)
@@ -42,12 +43,12 @@ struct PuzzleBoard: View {
             } else {
                 Button { session.showHint() } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "lightbulb.max.fill")
-                        Text("Hint")
+                        Image(systemName: session.hint == nil ? "lightbulb.max.fill" : "arrow.up.forward")
+                        Text(session.hint == nil ? "Hint" : "Show move")
                     }
                 }
                 .buttonStyle(KPButtonStyle(look: .secondary, height: 54))
-                .disabled(session.hintSquare != nil || session.status == .correct)
+                .disabled(!session.canHint)
                 .padding(.horizontal, KPSpacing.md)
             }
         }
@@ -67,7 +68,7 @@ struct PuzzleBoard: View {
 
     private var pathy: String {
         switch session.status {
-        case .yourMove: return session.hintSquare != nil ? "pathy-think" : "pathy-teach"
+        case .yourMove: return session.hint != nil ? "pathy-think" : "pathy-teach"
         case .correct, .solved: return "pathy-cheer"
         case .wrong: return "pathy-wince"
         }
@@ -75,7 +76,9 @@ struct PuzzleBoard: View {
 
     private var line: String {
         switch session.status {
-        case .yourMove: return session.hintSquare != nil ? "Look at the ringed piece." : "Your move. Take your time."
+        case .yourMove:
+            guard let hint = session.hint else { return "Your move. Take your time." }
+            return hint.showsMove ? "Follow the arrow." : "Look at the glowing piece. Where should it go?"
         case .correct: return "Yes! Now watch the reply."
         case .wrong: return "Not that one. Try again."
         case .solved: return session.hadMiss ? "Got there in the end!" : "Solved on the first try!"

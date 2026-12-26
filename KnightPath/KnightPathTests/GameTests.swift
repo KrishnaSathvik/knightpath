@@ -83,6 +83,20 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(game.pieces.count, 32)
     }
 
+    func testATakenPieceStaysForTheBoardToClear() async {
+        let game = play("e2e4 d7d5 e4d5")
+        XCTAssertEqual(game.fallen?.square, .d5)
+        XCTAssertEqual(game.fallen?.piece.color, .black)
+        XCTAssertEqual(game.pieces.count, 31, "off the board itself at once")
+        game.play(uci: "g8f6")
+        XCTAssertNil(game.fallen)
+        XCTAssertEqual(play("e2e4 a7a6 e4e5 d7d5 e5d6").fallen?.square, .d5, "en passant")
+        let undone = play("e2e4 d7d5 e4d5")
+        undone.apply(.undo)
+        XCTAssertNil(undone.fallen)
+        XCTAssertEqual(undone.pieces.count, 32)
+    }
+
     func testResignAndFlag() async {
         let game = GameViewModel()
         game.apply(.resign(.white))

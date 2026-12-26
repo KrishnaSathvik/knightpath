@@ -28,6 +28,8 @@ final class GameViewModel {
     private(set) var selectedSquare: Square?
     private(set) var legalMoves: [Square] = []
     private(set) var lastMove: (from: Square, to: Square)?
+    /// The piece the last move took, so the board can clear it as the taker lands.
+    private(set) var fallen: BoardPiece?
 
     /// Sides the person holding the phone may move. Both for two players, one against a bot.
     var playableSides: Set<PieceColor> = [.white, .black]
@@ -184,6 +186,7 @@ final class GameViewModel {
         phase = .playing
         promotionFrom = nil
         lastMove = gameState.history.last.map { ($0.from, $0.to) }
+        fallen = nil
         deselect()
         syncPieces()
         HapticsService.shared.tick()
@@ -195,12 +198,16 @@ final class GameViewModel {
         phase = .playing
         promotionFrom = nil
         lastMove = nil
+        fallen = nil
         isLocked = false
         deselect()
         syncPieces()
     }
 
     private func slide(_ move: PlayedMove) {
+        // En passant takes a pawn beside the square the taker lands on.
+        fallen = move.captured == nil ? nil : pieces.first { $0.square == move.to }
+            ?? pieces.first { $0.square.column == move.to.column && $0.square.row == move.from.row }
         pieces.removeAll { $0.square == move.to }
         if let mover = pieces.firstIndex(where: { $0.square == move.from }) { pieces[mover].square = move.to }
         syncPieces()

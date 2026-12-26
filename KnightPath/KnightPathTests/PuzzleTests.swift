@@ -1,3 +1,4 @@
+import ChessKit
 import KnightEngine
 import XCTest
 #if canImport(KnightPathLogic)
@@ -92,7 +93,7 @@ final class PuzzleTests: XCTestCase {
         XCTAssertEqual(session.status, .wrong)
         session.showHint()
         XCTAssertEqual(session.status, .yourMove)
-        XCTAssertEqual(session.hintSquare, String(puzzle.solution[0].prefix(2)))
+        XCTAssertEqual(session.hint?.from, String(puzzle.solution[0].prefix(2)))
     }
 
     @MainActor
@@ -102,10 +103,73 @@ final class PuzzleTests: XCTestCase {
         session.game.play(uci: puzzle.solution[0])
         XCTAssertEqual(session.status, .correct)
         session.showHint()
-        XCTAssertNil(session.hintSquare)
+        XCTAssertNil(session.hint)
         XCTAssertFalse(session.hadMiss)
         try await Task.sleep(for: .milliseconds(80))
         session.showHint()
-        XCTAssertEqual(session.hintSquare, String(puzzle.solution[2].prefix(2)), "hints work again on the player's move")
+        XCTAssertEqual(session.hint?.from, String(puzzle.solution[2].prefix(2)), "hints work again on the player's move")
+    }
+
+    @MainActor
+    func testHintsShowThePieceThenItsMove() async throws {
+        let puzzle = try XCTUnwrap(Self.pool.first { $0.solution.count == 3 && $0.theme == .fork })
+        let session = PuzzleSession(puzzle: puzzle, replyDelay: .milliseconds(5))
+        var misses = 0
+        session.onMiss = { misses += 1 }
+        XCTAssertTrue(session.canHint)
+        session.showHint()
+        XCTAssertEqual(session.hint?.showsMove, false)
+        XCTAssertEqual(session.game.selectedSquare?.notation, String(puzzle.solution[0].prefix(2)), "lifted, so its moves show")
+        XCTAssertTrue(session.canHint, "the second press is still to come")
+        session.showHint()
+        XCTAssertEqual(session.hint, BoardHint(uci: puzzle.solution[0], showsMove: true))
+        XCTAssertFalse(session.canHint)
+        XCTAssertEqual(misses, 1, "two presses, one miss")
+        session.game.play(uci: puzzle.solution[0])
+        XCTAssertNil(session.hint, "gone once the move is played")
+    }
+
+    /// Nobody gets stuck: two presses a move always reach the end.
+    @MainActor
+    func testHintsAloneSolveEveryKindOfPuzzle() async throws {
+        for theme in [PuzzleTheme.fork, .pin, .skewer, .mateIn1, .mateIn2, .backRankMate, .discoveredAttack, .endgame] {
+            let puzzle = try XCTUnwrap(Self.pool.first { $0.theme == theme })
+            let session = PuzzleSession(puzzle: puzzle, replyDelay: .milliseconds(2))
+            for _ in 0..<8 where !session.isSolved {
+                session.showHint()
+                session.showHint()
+                let hint = try XCTUnwrap(session.hint, puzzle.id)
+                let from = try XCTUnwrap(Square.fromUCI(hint.from)), to = try XCTUnwrap(Square.fromUCI(hint.to))
+                session.game.tap(to) // The first hint already picked the piece up.
+                if session.game.phase.isPromotion { session.game.choosePromotion(.queen) }
+                XCTAssertNil(session.game.gameState.piece(at: from), puzzle.id)
+                for _ in 0..<100 where session.status == .correct { try await Task.sleep(for: .milliseconds(5)) }
+            }
+            XCTAssertTrue(session.isSolved, puzzle.id)
+        }
+    }
+
+    @MainActor
+    func testMovesAreMarkedAndHintsOutlastAMiss() async throws {
+        let puzzle = try XCTUnwrap(Self.pool.first { $0.solution.count == 3 && $0.theme == .fork })
+        let position = try XCTUnwrap(ChessPosition(fen: puzzle.fen))
+        let wrong = try XCTUnwrap(position.legalMoves().first {
+            $0.uci.prefix(2) != puzzle.solution[0].prefix(2) && !(position.playing($0)?.isCheckmate ?? true)
+        })
+        let session = PuzzleSession(puzzle: puzzle, replyDelay: .milliseconds(20))
+        session.showHint()
+        session.game.play(uci: wrong.uci)
+        XCTAssertEqual(session.mark, BoardMark(square: String(wrong.uci.dropFirst(2).prefix(2)), isRight: false))
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertNil(session.mark)
+        XCTAssertNotNil(session.hint, "still there to help")
+        XCTAssertEqual(session.game.selectedSquare?.notation, String(puzzle.solution[0].prefix(2)))
+        session.game.play(uci: puzzle.solution[0])
+        XCTAssertEqual(session.mark, BoardMark(square: String(puzzle.solution[0].dropFirst(2).prefix(2)), isRight: true))
+        try await Task.sleep(for: .milliseconds(120))
+        XCTAssertNil(session.mark, "cleared for the reply")
+        session.game.play(uci: puzzle.solution[2])
+        XCTAssertEqual(session.mark?.isRight, true)
+        XCTAssertFalse(session.canHint)
     }
 }

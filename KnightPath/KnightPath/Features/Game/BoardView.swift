@@ -6,11 +6,13 @@ struct BoardView: View {
     let game: GameViewModel
     var isFlipped = false
     var theme = BoardTheme.meadow
-    var hint: HintSystem.Hint?
-    /// One square to ring, for puzzle hints.
-    var ringed: String?
+    var hint: BoardHint?
+    /// Green or red on a square, for a move that was right or wrong.
+    var mark: BoardMark?
 
     @State private var drag: Drag?
+    /// How many moves had been played after the last dragged one, whose piece needs no slide.
+    @State private var droppedAt: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Drag: Equatable {
@@ -45,8 +47,15 @@ struct BoardView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .shadow(color: KPColor.Brand.deep.opacity(0.15), radius: 4, y: 2)
             highlights(cell)
-            if let hint { hintArrow(hint, cell) }
+            if let fallen = game.fallen, !reduceMotion {
+                FallenPiece(piece: fallen.piece, wait: droppedAt == game.gameState.history.count ? 0 : 0.2)
+                    .frame(width: cell * 0.95, height: cell * 0.95)
+                    .position(center(fallen.square, cell))
+                    .id(fallen.id)
+            }
             ForEach(game.pieces) { item in piece(item, cell) }
+            if let hint, hint.showsMove { hintArrow(hint, cell).zIndex(1.5) }
+            if let mark { badge(mark, cell).zIndex(3) }
             touchTargets(cell)
         }
         .contentShape(Rectangle())
@@ -68,7 +77,14 @@ struct BoardView: View {
                 .frame(width: cell, height: cell)
                 .position(center(king.square, cell))
         }
+        if let hinted = hint.flatMap({ Square.fromUCI($0.from) }) {
+            HintGlow().frame(width: cell, height: cell).position(center(hinted, cell))
+        }
+        if let mark, let square = Square.fromUCI(mark.square) {
+            tint(mark.isRight ? KPColor.success : KPColor.danger, at: square, cell)
+        }
         if let selected = game.selectedSquare {
+            if hint?.from != selected.notation { tint(KPColor.Board.selected, at: selected, cell) }
             Ellipse()
                 .fill(KPColor.primaryFill)
                 .overlay { Ellipse().strokeBorder(.white, lineWidth: 2) }
@@ -79,32 +95,58 @@ struct BoardView: View {
         ForEach(game.legalMoves, id: \.self) { target in
             if game.gameState.piece(at: target) == nil {
                 Circle().fill(KPColor.primaryFill)
-                    .frame(width: cell * 0.2, height: cell * 0.2)
+                    .frame(width: cell * 0.28, height: cell * 0.28)
                     .position(center(target, cell))
             } else {
-                ring(KPColor.Accent.gold, at: target, cell)
+                // A piece you can take.
+                Circle()
+                    .strokeBorder(KPColor.primaryFill, lineWidth: max(3.5, cell * 0.09))
+                    .frame(width: cell * 0.98, height: cell * 0.98)
+                    .position(center(target, cell))
             }
         }
-        if let over = hovered(cell) { ring(KPColor.Accent.gold, at: over, cell) }
-        if let ringed = ringed.flatMap({ Square.fromUCI($0) }) { ring(KPColor.Brand.primary, at: ringed, cell) }
+        if let over = hovered(cell) { tint(KPColor.Board.selected, at: over, cell) }
     }
 
-    private func ring(_ color: Color, at square: Square, _ cell: CGFloat) -> some View {
-        Circle()
-            .strokeBorder(color, lineWidth: 3)
-            .frame(width: cell * 0.94, height: cell * 0.94)
+    private func tint(_ color: Color, at square: Square, _ cell: CGFloat) -> some View {
+        Rectangle().fill(color.opacity(0.8))
+            .frame(width: cell, height: cell)
             .position(center(square, cell))
     }
 
-    private func hintArrow(_ hint: HintSystem.Hint, _ cell: CGFloat) -> some View {
-        ZStack(alignment: .topLeading) {
-            if let from = Square.fromUCI(hint.from), let to = Square.fromUCI(hint.to) {
-                ArrowShape(from: center(from, cell), to: center(to, cell), width: cell * 0.16)
-                    .fill(KPColor.Accent.gold.opacity(0.9))
-                ring(KPColor.Accent.gold, at: to, cell)
-            }
+    /// Over the pieces, starting at the edge of the one to move so its face stays clear.
+    @ViewBuilder
+    private func hintArrow(_ hint: BoardHint, _ cell: CGFloat) -> some View {
+        if let from = Square.fromUCI(hint.from), let to = Square.fromUCI(hint.to) {
+            let start = center(from, cell), end = center(to, cell)
+            let length = max(1, hypot(end.x - start.x, end.y - start.y)), gap = cell * 0.36 / length
+            let tail = CGPoint(x: start.x + (end.x - start.x) * gap, y: start.y + (end.y - start.y) * gap)
+            let arrow = ArrowShape(from: tail, to: end, width: cell * 0.22)
+            arrow.fill(KPColor.Board.hint.opacity(0.92))
+                .overlay { arrow.stroke(KPColor.Board.hintEdge.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round)) }
+                .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                .transition(.opacity)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
-        .transition(.opacity)
+    }
+
+    /// A check or a cross on the corner of the square.
+    @ViewBuilder
+    private func badge(_ mark: BoardMark, _ cell: CGFloat) -> some View {
+        if let square = Square.fromUCI(mark.square) {
+            let middle = center(square, cell)
+            Image(systemName: mark.isRight ? "checkmark" : "xmark")
+                .font(.system(size: cell * 0.24, weight: .black))
+                .foregroundStyle(.white)
+                .frame(width: cell * 0.44, height: cell * 0.44)
+                .background(Circle().fill(mark.isRight ? KPColor.successText : KPColor.danger))
+                .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }
+                .position(x: middle.x + cell * 0.32, y: middle.y - cell * 0.32)
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     private func piece(_ item: BoardPiece, _ cell: CGFloat) -> some View {
@@ -116,7 +158,8 @@ struct BoardView: View {
             .scaleEffect(isDragged ? 1.35 : isLifted ? 1.12 : 1, anchor: .bottom)
             .shadow(color: .black.opacity(isLifted ? 0.35 : 0.2), radius: isLifted ? 5 : 1, y: isLifted ? 5 : 1)
             .position(isDragged ? CGPoint(x: drag?.location.x ?? home.x, y: (drag?.location.y ?? home.y) - cell * 0.5) : home)
-            .zIndex(isLifted ? 2 : 0)
+            // The piece on the move slides over the others.
+            .zIndex(isLifted ? 2 : item.square == game.lastMove?.to ? 1 : 0)
             .animation(isDragged || reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.8), value: item.square)
             .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.7), value: isLifted)
             .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
@@ -151,6 +194,7 @@ struct BoardView: View {
                 }
                 if held.hasMoved {
                     if let target, game.legalMoves.contains(target) {
+                        droppedAt = game.gameState.history.count + 1
                         game.apply(.play(from: held.from, to: target))
                     } else if target != held.from {
                         game.deselect()
@@ -185,6 +229,11 @@ struct BoardView: View {
         var words = square.notation
         if let piece = game.gameState.piece(at: square) { words += ", \(piece.side.name) \(piece.kind.spokenName)" }
         if game.legalMoves.contains(square) { words += ", can move here" }
+        if let hint {
+            if hint.from == square.notation { words += ", hint: move this piece" }
+            if hint.showsMove, hint.to == square.notation { words += ", hint: move here" }
+        }
+        if let mark, mark.square == square.notation { words += mark.isRight ? ", right move" : ", wrong move" }
         return words
     }
 
@@ -214,6 +263,40 @@ struct BoardView: View {
         .font(.system(size: 11, weight: .medium, design: .rounded))
         .foregroundStyle(KPColor.Text.primary)
         .accessibilityHidden(true)
+    }
+}
+
+/// The square to look at, breathing in gold.
+private struct HintGlow: View {
+    @State private var isBright = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Rectangle()
+            .fill(KPColor.Board.hint.opacity(reduceMotion || isBright ? 0.95 : 0.6))
+            .overlay { Rectangle().strokeBorder(KPColor.Board.hintEdge.opacity(0.55), lineWidth: 2) }
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { isBright = true }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// A taken piece. It holds still until the taker lands, then pops.
+private struct FallenPiece: View {
+    let piece: Piece
+    /// Seconds until the taker arrives. None when it was dropped there by hand.
+    let wait: Double
+    @State private var isGone = false
+
+    var body: some View {
+        PieceImage(piece: piece)
+            .scaleEffect(isGone ? 0.4 : 1)
+            .opacity(isGone ? 0 : 1)
+            .onAppear { withAnimation(.easeIn(duration: 0.14).delay(wait)) { isGone = true } }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

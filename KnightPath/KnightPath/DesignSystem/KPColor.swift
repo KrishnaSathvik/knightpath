@@ -48,6 +48,11 @@ enum KPColor {
 
     enum Board {
         static let lastMove = Color(hex: 0xF4F05A)
+        /// Under the piece you picked up, and the square you're about to drop it on.
+        static let selected = Color(hex: 0xB9A0FF)
+        /// Gold on the board always means a hint.
+        static let hint = Color(hex: 0xFFB21A)
+        static let hintEdge = Color(hex: 0x7A4300)
     }
 
     static let primaryFill = LinearGradient(colors: [Color(hex: 0x7F37F6), Color(hex: 0x5C1BDB)], startPoint: .top, endPoint: .bottom)

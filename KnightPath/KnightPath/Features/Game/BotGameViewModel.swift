@@ -13,6 +13,8 @@ enum BotGameMode: Equatable, Sendable {
 struct CoachNote: Equatable {
     let text: String
     let verdict: MoveVerdict
+    /// The stronger move, in long form, for the board to show.
+    var betterMove: String?
 }
 
 /// Runs a game against a bot: the bot's turns, hints, move reviews, speech and saving.
@@ -86,14 +88,11 @@ final class BotGameViewModel {
         outlook?.cancel()
         clock.pause()
         hasStarted = false
-        guard mode == .path else { return }
         let moves = game.gameState.history.map(\.uci)
-        if game.phase.isOver || moves.count < 2 {
-            SavedGame.clear()
-        } else {
-            SavedGame(botID: bot.id, playerColor: playerColor, moves: moves, hintsUsed: hints.used, reviews: reviews,
-                      secondsUsed: [clock.used[.white] ?? 0, clock.used[.black] ?? 0]).save()
-        }
+        // Practice and games that never got going leave an earlier saved game alone.
+        guard mode == .path, !game.phase.isOver, moves.count >= 2 else { return }
+        SavedGame(botID: bot.id, playerColor: playerColor, moves: moves, hintsUsed: hints.used, reviews: reviews,
+                  secondsUsed: [clock.used[.white] ?? 0, clock.used[.black] ?? 0]).save()
     }
 
     func resign() { game.apply(.resign(playerColor)) }
@@ -142,13 +141,30 @@ final class BotGameViewModel {
         nextTurn()
     }
 
+    /// Practice only: goes back to before the last move and draws the one Pathy liked better.
+    func showBetterMove() {
+        guard mode == .practice, let better = coach?.betterMove else { return }
+        takeBack()
+        hints.show(uci: better)
+        HapticsService.shared.tick()
+    }
+
+    /// Whether a hint would show something new right now. Says nothing about having one left.
+    var canAskForHint: Bool {
+        isPlayersTurn && !isThinking && !isFindingHint && game.phase == .playing && hints.current == nil
+    }
+
     func hint() async {
-        guard hints.canUse, isPlayersTurn, !isThinking, !game.phase.isOver, hints.current == nil else { return }
+        guard hints.canUse, canAskForHint else { return }
         isFindingHint = true
         defer { isFindingHint = false }
-        let ply = game.gameState.history.count
-        let lines = await outlook?.value ?? []
-        guard ply == game.gameState.history.count, let best = lines.first else { return }
+        let fen = game.gameState.fen
+        var lines = await outlook?.value ?? []
+        if lines.isEmpty {
+            // The study of this position was cut short, so look again.
+            lines = await engine.analyze(fen: fen, limits: SearchLimits(depth: 14, milliseconds: 600), earlier: earlierPositions)
+        }
+        guard fen == game.gameState.fen, game.phase == .playing, let best = lines.first else { return }
         hints.show(uci: best.move.uci)
         HapticsService.shared.tick()
     }
@@ -195,7 +211,7 @@ final class BotGameViewModel {
 
     private func ended(_ result: GameResult) {
         clock.pause()
-        SavedGame.clear()
+        if mode == .path { SavedGame.clear() }
         if let cue = SoundCue.forEnding(result, player: playerColor) { SoundService.shared.playEnding(cue) }
         if result.winner == nil {
             closingLine = "A draw. Same time tomorrow?"
@@ -268,10 +284,10 @@ final class BotGameViewModel {
         case .best: text = ["Lovely. I'd play that too.", "Spot on!", "That's the one."].randomElement() ?? "Spot on!"
         case .good: return nil
         case .inaccuracy: text = "Not bad. \(review.bestNotation) was a touch stronger."
-        case .mistake: text = "Careful. \(review.bestNotation) kept more of your lead."
-        case .blunder: text = "Ouch, that one hurts. Take it back and look at \(review.bestNotation)."
+        case .mistake: text = "Careful. \(review.bestNotation) was stronger."
+        case .blunder: text = "Ouch, that one hurts. \(review.bestNotation) was much stronger."
         }
-        return CoachNote(text: text, verdict: review.verdict)
+        return CoachNote(text: text, verdict: review.verdict, betterMove: review.verdict == .best ? nil : review.bestUCI)
     }
 
     // MARK: - Speech

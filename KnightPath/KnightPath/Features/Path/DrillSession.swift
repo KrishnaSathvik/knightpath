@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ChessKit
 import KnightEngine
 
 /// Runs a drill: the clock, the move allowance and a stubborn defender.
@@ -16,6 +17,10 @@ final class DrillSession {
     private(set) var movesUsed = 0
     private(set) var secondsLeft: Int
     private(set) var outcome: Outcome?
+    /// The first press lights the piece, the second shows its move.
+    private(set) var hint: BoardHint?
+    private(set) var isFindingHint = false
+    private(set) var hasUsedHint = false
 
     @ObservationIgnored private let engine = MoveEngine()
     @ObservationIgnored private var timer: Task<Void, Never>?
@@ -32,6 +37,31 @@ final class DrillSession {
     }
 
     var movesLeft: Int? { drill.moveLimit.map { max(0, $0 - movesUsed) } }
+
+    var canHint: Bool {
+        outcome == nil && game.phase == .playing && game.currentPlayer == .white && !isFindingHint && hint?.showsMove != true
+    }
+
+    func showHint() async {
+        guard canHint else { return }
+        if var shown = hint {
+            shown.showsMove = true
+            hint = shown
+        } else {
+            isFindingHint = true
+            defer { isFindingHint = false }
+            let fen = game.gameState.fen
+            let lines = await engine.analyze(fen: fen, limits: SearchLimits(depth: 16, milliseconds: 400), earlier: earlierPositions)
+            guard outcome == nil, game.gameState.fen == fen, let best = lines.first else { return }
+            hint = BoardHint(uci: best.move.uci, showsMove: false)
+        }
+        hasUsedHint = true
+        HapticsService.shared.tick()
+        // Also shows where the piece can go.
+        if let square = hint.flatMap({ Square.fromUCI($0.from) }) { game.select(square) }
+    }
+
+    private var earlierPositions: [String] { game.gameState.history.map(\.fenBefore) }
 
     func start() {
         guard drill.timeLimitSeconds != nil, timer == nil, outcome == nil else { return }
@@ -54,6 +84,8 @@ final class DrillSession {
         outcome = nil
         movesUsed = 0
         secondsLeft = drill.timeLimitSeconds ?? 0
+        hint = nil
+        hasUsedHint = false
         game.apply(.reset())
         start()
     }
@@ -67,9 +99,10 @@ final class DrillSession {
 
     private func moved(_ move: PlayedMove) {
         guard outcome == nil else { return }
+        hint = nil
         if move.color == .white { movesUsed += 1 }
         if crowns(move) {
-            finish(.passed(stars: DrillCatalog.stars(for: drill, movesUsed: movesUsed, secondsLeft: secondsLeft)))
+            finish(.passed(stars: stars))
             return
         }
         if game.gameState.result != nil { return }
@@ -80,6 +113,11 @@ final class DrillSession {
             }
             Task { [weak self] in await self?.reply() }
         }
+    }
+
+    /// Three stars are for passing without help, the same as in a match.
+    private var stars: Int {
+        min(hasUsedHint ? 2 : 3, DrillCatalog.stars(for: drill, movesUsed: movesUsed, secondsLeft: secondsLeft))
     }
 
     private func crowns(_ move: PlayedMove) -> Bool { drill.goal == .promote && move.color == .white && move.uci.count == 5 }
@@ -95,7 +133,7 @@ final class DrillSession {
         guard outcome == nil else { return }
         switch result {
         case .checkmate(winner: .white):
-            finish(.passed(stars: DrillCatalog.stars(for: drill, movesUsed: movesUsed, secondsLeft: secondsLeft)))
+            finish(.passed(stars: stars))
         case .draw(.stalemate):
             finish(.failed("Stalemate! Leave the king a square until you're ready."))
         default:

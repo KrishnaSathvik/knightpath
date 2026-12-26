@@ -143,12 +143,17 @@ struct BotGameView: View {
                 AssetPlaceholder(note.verdict.pathy, systemIcon: "figure.wave", height: 78)
                 KPBubble(text: note.text, role: .label)
                 Spacer(minLength: 0)
+                if note.betterMove != nil {
+                    Button("Show me") { match.showBetterMove() }
+                        .buttonStyle(KPButtonStyle(look: .secondary, height: 44, fillsWidth: false))
+                        .fixedSize()
+                        .accessibilityHint("Takes your move back and shows the stronger one")
+                }
             }
             .padding(.leading, KPSpacing.sm)
-            .padding(.trailing, 118)
+            .padding(.trailing, note.betterMove == nil ? 118 : KPSpacing.md)
             .background(KPColor.Background.base.opacity(0.96))
             .transition(.move(edge: .leading).combined(with: .opacity))
-            .accessibilityElement(children: .combine)
         }
     }
 
@@ -157,6 +162,7 @@ struct BotGameView: View {
             GameToolButton(icon: "lightbulb.max.fill", label: "Hint", badge: match.hints.left.map(String.init), isBusy: match.isFindingHint) {
                 if match.hints.canUse { Task { await match.hint() } } else { offersHint = true }
             }
+            .disabled(!match.canAskForHint)
             if match.mode == .practice {
                 GameToolButton(icon: "arrow.uturn.backward", label: "Take Back") { match.takeBack() }
             } else {
@@ -200,7 +206,8 @@ struct BotGameView: View {
     // MARK: - Actions
 
     private func buyHint() {
-        guard player.update({ $0.buyHint() }) else { return }
+        // Never charge for a hint that couldn't show.
+        guard match.canAskForHint, player.update({ $0.buyHint() }) else { return }
         match.hints.addOne()
         Task { await match.hint() }
     }

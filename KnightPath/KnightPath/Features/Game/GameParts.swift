@@ -108,12 +108,13 @@ struct GameToolButton: View {
     var badge: String?
     var isBusy = false
     let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
                 KPCircleIcon(systemName: icon, size: 60)
-                    .opacity(isBusy ? 0.4 : 1)
+                    .opacity(isBusy || !isEnabled ? 0.4 : 1)
                     .overlay { if isBusy { ProgressView() } }
                     .overlay(alignment: .topTrailing) {
                         if let badge {
