@@ -1,0 +1,9 @@
+home 3 home
+path 3 path
+game 3 game
+puzzles 3 puzzles
+puzzle 3 puzzle
+practice 3 practice
+drill 3 drill
+victory 7 victory
+defeat 7 defeat

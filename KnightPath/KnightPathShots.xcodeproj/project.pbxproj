@@ -1,0 +1,34 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		5A0000000000000000000001 = { isa = PBXProject; attributes = { LastUpgradeCheck = 2600; }; buildConfigurationList = 5A0000000000000000000091; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = 5A0000000000000000000002; preferredProjectObjectVersion = 77; productRefGroup = 5A0000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (5A0000000000000000000030); };
+		5A0000000000000000000002 = { isa = PBXGroup; children = (5A0000000000000000000007, 5A0000000000000000000003); sourceTree = "<group>"; };
+		5A0000000000000000000003 = { isa = PBXGroup; children = (5A0000000000000000000031); name = Products; sourceTree = "<group>"; };
+		5A0000000000000000000007 = { isa = PBXFileSystemSynchronizedRootGroup; path = "SimulatorShots/UITests"; sourceTree = "<group>"; };
+		5A0000000000000000000031 = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A0000000000000000000030 = { isa = PBXNativeTarget; buildConfigurationList = 5A0000000000000000000097; buildPhases = (5A0000000000000000000032); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (5A0000000000000000000007); name = ShotTests; productName = ShotTests; productReference = 5A0000000000000000000031; productType = "com.apple.product-type.bundle.ui-testing"; };
+		5A0000000000000000000032 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5A0000000000000000000090 = { isa = XCBuildConfiguration; buildSettings = {
+			SDKROOT = iphoneos;
+			IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+			SWIFT_VERSION = 5.0;
+			TARGETED_DEVICE_FAMILY = 1;
+			CODE_SIGN_IDENTITY = "-";
+			CODE_SIGN_STYLE = Manual;
+			ONLY_ACTIVE_ARCH = YES;
+			GENERATE_INFOPLIST_FILE = YES;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+		}; name = Debug; };
+		5A0000000000000000000091 = { isa = XCConfigurationList; buildConfigurations = (5A0000000000000000000090); defaultConfigurationName = Debug; };
+		5A0000000000000000000096 = { isa = XCBuildConfiguration; buildSettings = {
+			PRODUCT_BUNDLE_IDENTIFIER = com.knightpath.app.shots;
+		}; name = Debug; };
+		5A0000000000000000000097 = { isa = XCConfigurationList; buildConfigurations = (5A0000000000000000000096); defaultConfigurationName = Debug; };
+	};
+	rootObject = 5A0000000000000000000001;
+}

@@ -1,0 +1,41 @@
+# Test branch only: builds the app, runs its tests, photographs screens, plays it by tapping,
+# and commits the pictures and logs to this same test branch. Never on main.
+name: Simulator check
+on:
+  push:
+    branches: [claude/project-thread-mp8yo1]
+    paths-ignore: ['simulator-results/**']
+permissions:
+  contents: write
+concurrency:
+  group: sim-check
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { size: large, phone: 'iPhone 17 Pro' }
+          - { size: small, phone: 'iPhone SE (3rd generation)' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          OUT="$GITHUB_WORKSPACE/simulator-results/${{ matrix.size }}"; rm -rf "$OUT"; mkdir -p "$OUT"; cd KnightPath; python3 SimulatorShots/make_project.py
+          (git log -1 --format='%H %s'; xcodebuild -version) > "$OUT/build-info.txt"
+          xcodebuild build-for-testing -project KnightPath.xcodeproj -scheme KnightPath -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ARCHS=arm64 -IDEBuildingContinueBuildingAfterErrors=YES > /tmp/build.txt 2>&1 && OK=1 || OK=0
+          grep -E "(error|warning):" /tmp/build.txt | grep -v "appintents\|SourcePackages" | sed "s#$PWD/##" | sort -u > "$OUT/build-problems.txt" || true
+          cat "$OUT"/*.txt | cut -c1-600; tail -4 /tmp/build.txt | cut -c1-300
+          [ $OK = 1 ]
+      - name: Pictures and play
+        if: ${{ !contains(github.event.head_commit.message, '[build only]') }}
+        run: bash KnightPath/SimulatorShots/shoot.sh "${{ matrix.phone }}" ${{ matrix.size }}
+      - name: Save results
+        if: ${{ !cancelled() }}
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A "simulator-results/${{ matrix.size }}"; git commit -qm "Simulator results: ${{ matrix.size }} [skip ci]"; git stash -qu || true
+          for k in 1 2 3 4 5; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 5; done
