@@ -33,7 +33,9 @@ final class PuzzleSession {
     var isSolved: Bool { status == .solved }
 
     func showHint() {
-        guard !isSolved, puzzle.solution.indices.contains(step) else { return }
+        // After a correct move the next step is the reply, not the player's move.
+        guard !isSolved, status != .correct, puzzle.solution.indices.contains(step) else { return }
+        status = .yourMove
         hintSquare = String(puzzle.solution[step].prefix(2))
         recordMiss()
     }

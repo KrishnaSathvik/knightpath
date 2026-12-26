@@ -47,7 +47,7 @@ struct PuzzleBoard: View {
                     }
                 }
                 .buttonStyle(KPButtonStyle(look: .secondary, height: 54))
-                .disabled(session.hintSquare != nil)
+                .disabled(session.hintSquare != nil || session.status == .correct)
                 .padding(.horizontal, KPSpacing.md)
             }
         }

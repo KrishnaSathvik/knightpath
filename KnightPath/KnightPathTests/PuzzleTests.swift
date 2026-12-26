@@ -78,4 +78,34 @@ final class PuzzleTests: XCTestCase {
         session.game.play(uci: puzzle.solution[0])
         XCTAssertEqual(session.status, puzzle.solution.count == 1 ? .solved : .correct)
     }
+
+    @MainActor
+    func testAHintAfterAWrongMoveClearsTheWrongMessage() async throws {
+        let puzzle = try XCTUnwrap(Self.pool.first { $0.theme == .fork })
+        let position = try XCTUnwrap(ChessPosition(fen: puzzle.fen))
+        let wrong = try XCTUnwrap(position.legalMoves().first {
+            $0.uci != puzzle.solution[0] && !(position.playing($0)?.isCheckmate ?? true)
+        })
+        let session = PuzzleSession(puzzle: puzzle, replyDelay: .milliseconds(5))
+        session.game.play(uci: wrong.uci)
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(session.status, .wrong)
+        session.showHint()
+        XCTAssertEqual(session.status, .yourMove)
+        XCTAssertEqual(session.hintSquare, String(puzzle.solution[0].prefix(2)))
+    }
+
+    @MainActor
+    func testNoHintWhileTheReplyIsComing() async throws {
+        let puzzle = try XCTUnwrap(Self.pool.first { $0.solution.count == 3 })
+        let session = PuzzleSession(puzzle: puzzle, replyDelay: .milliseconds(5))
+        session.game.play(uci: puzzle.solution[0])
+        XCTAssertEqual(session.status, .correct)
+        session.showHint()
+        XCTAssertNil(session.hintSquare)
+        XCTAssertFalse(session.hadMiss)
+        try await Task.sleep(for: .milliseconds(80))
+        session.showHint()
+        XCTAssertEqual(session.hintSquare, String(puzzle.solution[2].prefix(2)), "hints work again on the player's move")
+    }
 }
