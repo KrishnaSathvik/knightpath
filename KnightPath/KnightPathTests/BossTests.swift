@@ -9,13 +9,14 @@ import XCTest
 /// Boss battles, another go at a mistake, and the squares a king can't step on.
 @MainActor
 final class BossTests: XCTestCase {
+    private let shelf = GameShelf.forTest()
     private func wait(until done: () -> Bool) async throws {
         for _ in 0..<1200 where !done() { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(done())
     }
 
     func testTheHoarderHasAnExtraKnight() async throws {
-        let match = BotGameViewModel(boss: BossRoster.theHoarder)
+        let match = BotGameViewModel(boss: BossRoster.theHoarder, shelf: shelf)
         let knights = match.game.pieces.filter { $0.piece.kind == .knight }
         XCTAssertEqual(knights.filter { $0.piece.side == .black }.count, 3)
         XCTAssertEqual(knights.filter { $0.piece.side == .white }.count, 2)
@@ -31,7 +32,7 @@ final class BossTests: XCTestCase {
 
     func testTheClockEndsTheBattleAtItsLimit() async throws {
         let quick = BossDefinition(id: "quick", bot: BossRoster.theClock.bot, rule: "", stopsNeeded: 0, moveLimit: 2, prize: Rewards(xp: 1))
-        let match = BotGameViewModel(boss: quick)
+        let match = BotGameViewModel(boss: quick, shelf: shelf)
         match.start()
         XCTAssertEqual(match.movesLeft, 2)
         match.game.play(uci: "a2a3")
@@ -48,7 +49,7 @@ final class BossTests: XCTestCase {
     func testMateOnTheLastMoveWins() async throws {
         let quick = BossDefinition(id: "quick", bot: BossRoster.theClock.bot, rule: "", stopsNeeded: 0, moveLimit: 1,
                                    startFEN: "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", prize: Rewards(xp: 1))
-        let match = BotGameViewModel(boss: quick)
+        let match = BotGameViewModel(boss: quick, shelf: shelf)
         match.start()
         match.game.play(uci: "a1a8")
         XCTAssertEqual(match.game.result, .checkmate(winner: .white))
@@ -57,15 +58,14 @@ final class BossTests: XCTestCase {
     }
 
     func testABossBattleLeavesTheSavedGameAlone() async throws {
-        SavedGame(botID: "ryan", playerColor: .white, moves: ["e2e4", "e7e5"], hintsUsed: 0, reviews: [], secondsUsed: [1, 1]).save()
-        defer { SavedGame.clear() }
-        let match = BotGameViewModel(boss: BossRoster.theHoarder)
+        shelf.save(SavedGame(botID: "ryan", playerColor: .white, moves: ["e2e4", "e7e5"], hintsUsed: 0, reviews: [], secondsUsed: [1, 1]))
+        let match = BotGameViewModel(boss: BossRoster.theHoarder, shelf: shelf)
         match.start()
         match.game.play(uci: "e2e4")
         try await wait { match.game.gameState.history.count == 2 }
         match.resign()
         match.leave()
-        XCTAssertEqual(SavedGame.load()?.botID, "ryan")
+        XCTAssertEqual(shelf.load(.path)?.botID, "ryan")
     }
 
     func testThePrizeComesOnce() async {

@@ -50,7 +50,11 @@ enum NodeType: Equatable, Sendable {
 
 enum NodeState: Equatable, Sendable {
     case locked
+    /// The one stop to play next, on the map and on Home.
     case current
+    /// Reached already, but an earlier stop is up first. Happens when the player picks an easier level later on.
+    case open
+    /// Finished, or skipped at the start, which leaves no stars.
     case done(stars: Int)
 
     var isOpen: Bool { self != .locked }
@@ -120,6 +124,11 @@ enum PathData {
     /// The player has White against everyone in chapter 1, and learns the other side from chapter 2.
     static func playerColor(against botID: String) -> PieceColor { ["gwen", "sofia"].contains(botID) ? .black : .white }
 
+    static func node(withId id: String) -> PathNode? { allNodes.first { $0.id == id } }
+
+    /// How far along the path a stop is. No stop means the very beginning.
+    static func index(of id: String?) -> Int { id.flatMap { id in allNodes.firstIndex { $0.id == id } } ?? 0 }
+
     static func nodeID(forBot botID: String) -> String? {
         allNodes.first { $0.botID == botID }?.id
     }
@@ -181,46 +190,41 @@ enum ChessLevel: String, CaseIterable, Codable, Sendable {
     }
 }
 
-/// Which stops are open. One rule: finish a stop to open the next, across chapters.
-/// Stops before `start` were skipped: open, with no stars yet.
+/// Which stops are open, and which one is next. Every screen asks here, so Home and the map always agree.
+/// One rule: finish a stop to open the next, across chapters. Stops before `start` were skipped: open, with no stars yet.
+/// `from` is where to look for the next stop, when the player has gone back to an easier level.
 enum PathRules {
-    static func states(stars: [String: Int], start: String? = nil, chapters: [Chapter] = PathData.chapters) -> [String: NodeState] {
+    static func states(stars: [String: Int], start: String? = nil, from: String? = nil) -> [String: NodeState] {
+        let nodes = PathData.allNodes
+        let skipped = PathData.index(of: start)
+        func isFinished(_ index: Int) -> Bool { (stars[nodes[index].id] ?? 0) > 0 }
+        // The furthest stop that's open, and the one to play next, which is never past it.
+        let furthest = nodes.indices.first { $0 >= skipped && !isFinished($0) }
+        let next = nodes.indices.first { $0 >= min(PathData.index(of: from ?? start), skipped) && !isFinished($0) }
         var states: [String: NodeState] = [:]
-        var open = true
-        let nodes = chapters.flatMap(\.nodes)
-        let skipped = start.flatMap { id in nodes.firstIndex { $0.id == id } } ?? 0
         for (index, node) in nodes.enumerated() {
-            if let earned = stars[node.id], earned > 0 {
-                states[node.id] = .done(stars: earned)
+            if isFinished(index) {
+                states[node.id] = .done(stars: stars[node.id] ?? 0)
+            } else if index == next {
+                states[node.id] = .current
             } else if index < skipped {
                 states[node.id] = .done(stars: 0)
             } else {
-                states[node.id] = open ? .current : .locked
-                open = false
+                states[node.id] = index == furthest ? .open : .locked
             }
         }
         return states
     }
 
-    static func currentNode(stars: [String: Int], start: String? = nil) -> PathNode? {
-        let states = states(stars: stars, start: start)
+    static func currentNode(stars: [String: Int], start: String? = nil, from: String? = nil) -> PathNode? {
+        let states = states(stars: stars, start: start, from: from)
         return PathData.allNodes.first { states[$0.id] == .current }
     }
 
     /// Stops behind the player, which is what opens the bosses.
     static func stopsPassed(stars: [String: Int], start: String? = nil) -> Int {
-        states(stars: stars, start: start).values.filter { if case .done = $0 { return true } else { return false } }.count
-    }
-
-    /// The next opponent to face, or the last one when the path is finished.
-    static func nextBot(stars: [String: Int], start: String? = nil) -> BotDefinition {
-        let states = states(stars: stars, start: start)
-        let node = PathData.allNodes.first { node in
-            guard node.botID != nil else { return false }
-            if case .done = states[node.id] { return false }
-            return true
-        }
-        return node?.botID.flatMap(BotRoster.bot(withId:)) ?? BotRoster.theGrandmaster
+        let skipped = PathData.index(of: start)
+        return PathData.allNodes.enumerated().filter { $0.offset < skipped || (stars[$0.element.id] ?? 0) > 0 }.count
     }
 
     /// Opponents open for practice: everyone met so far, plus the one you're facing.

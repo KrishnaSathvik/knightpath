@@ -1,33 +1,28 @@
 import SwiftUI
 
-struct PassAndPlaySetup: Equatable {
-    var white = "Player One"
-    var black = "Player Two"
-    /// Minutes per side; nil means no clock.
-    var minutes: Int? = 10
-    var flipsEachTurn = true
-}
-
 struct PassAndPlaySetupView: View {
+    @Environment(PlayerStore.self) private var player
     @Environment(AppRouter.self) private var router
     @State private var setup = PassAndPlaySetup()
     @FocusState private var editing: PieceColor?
 
     var body: some View {
         GeometryReader { proxy in page(isShort: proxy.size.height < 640) }
+            // The same two friends as last time.
+            .onAppear { setup = player.progress.passAndPlay }
     }
 
     /// On short phones the start button stays at the bottom instead of scrolling away.
     private func page(isShort: Bool) -> some View {
         ScrollView {
             VStack(spacing: 9) {
-                PageTitle(title: "Pass & Play", subtitle: "Challenge a friend on the same device.") { router.homePage = .main }
+                PageTitle(title: "Pass & Play", subtitle: "A friendly game on one phone. No XP or coins.") { router.homePage = .main }
+                if let game = router.saved(.passAndPlay) { ResumeBanner(game: game) }
                 playerCard(.white, $setup.white)
                 versus
                 playerCard(.black, $setup.black)
                 timer
                 flip
-                pay
                 if !isShort { startButton }
                 goodLuck
             }
@@ -47,7 +42,7 @@ struct PassAndPlaySetupView: View {
     }
 
     private var startButton: some View {
-        Button { editing = nil; router.route = .passAndPlay(cleaned) } label: {
+        Button(action: begin) {
             HStack(spacing: 22) {
                 rays
                 Text("Start Match")
@@ -57,13 +52,11 @@ struct PassAndPlaySetupView: View {
         .buttonStyle(.kpPrimary)
     }
 
-    private var cleaned: PassAndPlaySetup {
-        var copy = setup
-        copy.white = copy.white.trimmingCharacters(in: .whitespaces)
-        copy.black = copy.black.trimmingCharacters(in: .whitespaces)
-        if copy.white.isEmpty { copy.white = "Player One" }
-        if copy.black.isEmpty { copy.black = "Player Two" }
-        return copy
+    private func begin() {
+        editing = nil
+        let ready = setup.cleaned
+        player.update { $0.passAndPlay = ready }
+        router.start(.passAndPlay(ready, resuming: nil))
     }
 
     private func playerCard(_ side: PieceColor, _ name: Binding<String>) -> some View {
@@ -82,6 +75,7 @@ struct PassAndPlaySetupView: View {
                 Text(isWhite ? "PLAYER 1" : "PLAYER 2").kpText(.caption, ink).fontWeight(.heavy)
                 TextField("Name", text: name)
                     .kpText(.title)
+                    .minimumScaleFactor(0.6)
                     .focused($editing, equals: side)
                     .submitLabel(.done)
                     .autocorrectionDisabled()
@@ -158,28 +152,6 @@ struct PassAndPlaySetupView: View {
         .kpCard()
     }
 
-    private var pay: some View {
-        HStack(spacing: 0) {
-            share("+\(RewardCalculator.passAndPlay.xp) XP", "each", KPColor.Brand.dark) { XPBadge(size: 40) }
-            Rectangle().fill(KPColor.Card.border).frame(width: 1, height: 34)
-            share("+\(RewardCalculator.passAndPlay.coins)", "coins each", KPColor.Accent.goldText) { CoinView(size: 38) }
-        }
-        .padding(.vertical, 8)
-        .kpCard(KPColor.softFill)
-    }
-
-    private func share(_ amount: String, _ unit: String, _ color: Color, @ViewBuilder icon: () -> some View) -> some View {
-        HStack(spacing: 10) {
-            icon()
-            VStack(alignment: .leading, spacing: -1) {
-                Text(amount).kpText(.body, color).fontWeight(.heavy)
-                Text(unit).kpText(.caption, KPColor.Text.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-    }
-
     private var rays: some View {
         VStack(spacing: 4) {
             Capsule().frame(width: 13, height: 3).rotationEffect(.degrees(28))
@@ -211,11 +183,11 @@ struct PageTitle: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 SparkleView(size: 20)
-                Text(title).kpText(.hero).lineLimit(1).minimumScaleFactor(0.7)
+                Text(title).kpText(.hero).lineLimit(1).minimumScaleFactor(0.55)
                 SparkleView(size: 20, delay: 0.5)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
-            .padding(.horizontal, 48)
+            .padding(.horizontal, 46)
             .overlay(alignment: .leading) { KPIconButton(systemName: "chevron.left", label: "Back", action: onBack) }
             .accessibilityAddTraits(.isHeader)
             if let subtitle { Text(subtitle).kpText(.caption, KPColor.Text.secondary) }

@@ -20,6 +20,8 @@ struct PlayerProgress: Codable, Equatable, Sendable {
 
     /// Where the path began, when the player skipped ahead at the start.
     var startNode: String?
+    /// The latest answer to "How much chess do you know?". Missing in saves from before it could be changed.
+    var chessLevel: ChessLevel?
     /// Every puzzle solved anywhere, so the path and practice bring new ones.
     var solvedPuzzles: Set<String> = []
     /// Puzzles that took a hint or more than one try, oldest first.
@@ -27,6 +29,10 @@ struct PlayerProgress: Codable, Equatable, Sendable {
     /// Puzzle stops left halfway.
     var puzzleStops: [String: PuzzleStop] = [:]
     var beatenBosses: Set<String> = []
+    /// Where each run of extra puzzles was left, by run.
+    var puzzleRuns: [String: PuzzleRunPlace] = [:]
+    /// Names and choices from the last two-player match.
+    var passAndPlay = PassAndPlaySetup()
 
     var hasOnboarded = false
     var soundOn = true
@@ -56,10 +62,13 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         daily = read(.daily, daily)
         lastWinDay = read(.lastWinDay, lastWinDay)
         startNode = (try? saved.decodeIfPresent(String.self, forKey: .startNode)) ?? nil
+        chessLevel = (try? saved.decodeIfPresent(ChessLevel.self, forKey: .chessLevel)) ?? nil
         solvedPuzzles = read(.solvedPuzzles, solvedPuzzles)
         missedPuzzles = read(.missedPuzzles, missedPuzzles)
         puzzleStops = read(.puzzleStops, puzzleStops)
         beatenBosses = read(.beatenBosses, beatenBosses)
+        puzzleRuns = read(.puzzleRuns, puzzleRuns)
+        passAndPlay = read(.passAndPlay, passAndPlay)
         hasOnboarded = read(.hasOnboarded, hasOnboarded)
         soundOn = read(.soundOn, soundOn)
         hapticsOn = read(.hapticsOn, hapticsOn)
@@ -77,9 +86,30 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         var isPerfectDay = false
     }
 
+    // MARK: - The path
+
+    var pathStates: [String: NodeState] { PathRules.states(stars: nodeStars, start: startNode, from: recommendedStart) }
+    /// The stop to play next, or nil when the path is finished.
+    var currentNode: PathNode? { PathRules.currentNode(stars: nodeStars, start: startNode, from: recommendedStart) }
+    var stopsPassed: Int { PathRules.stopsPassed(stars: nodeStars, start: startNode) }
+
+    func isOpen(_ node: PathNode) -> Bool { pathStates[node.id]?.isOpen ?? false }
+
+    func canChallenge(_ bot: BotDefinition) -> Bool { PathData.nodeID(forBot: bot.id).flatMap { pathStates[$0]?.isOpen } ?? false }
+
+    func canBattle(_ boss: BossDefinition) -> Bool { stopsPassed >= boss.stopsNeeded }
+
+    /// The level in use, worked out from the start of the path in older saves.
+    var knownLevel: ChessLevel { chessLevel ?? ChessLevel.allCases.first { $0.startNode == startNode } ?? .new }
+
+    private var recommendedStart: String? { PathData.allNodes[PathData.index(of: knownLevel.startNode)].id }
+
     // MARK: - Events
 
-    mutating func finishBotGame(bot: BotDefinition, won: Bool, accuracy: Double, hintsUsed: Int, today: Int) -> Payout {
+    /// `resigned` games don't pay, and ones given up in the first moves don't count at all.
+    mutating func finishBotGame(bot: BotDefinition, won: Bool, accuracy: Double, hintsUsed: Int, today: Int,
+                                resigned: Bool = false, movesPlayed: Int = .max) -> Payout {
+        if resigned { return giveUp(accuracy: accuracy, movesPlayed: movesPlayed) }
         let node = PathData.nodeID(forBot: bot.id)
         gamesPlayed += 1
         recentAccuracy = (recentAccuracy + [accuracy]).suffix(12)
@@ -97,7 +127,9 @@ struct PlayerProgress: Codable, Equatable, Sendable {
     }
 
     /// Boss battles pay one big prize, then a little for each win after it.
-    mutating func finishBoss(_ boss: BossDefinition, won: Bool, accuracy: Double, hintsUsed: Int, today: Int) -> Payout {
+    mutating func finishBoss(_ boss: BossDefinition, won: Bool, accuracy: Double, hintsUsed: Int, today: Int,
+                             resigned: Bool = false, movesPlayed: Int = .max) -> Payout {
+        if resigned { return giveUp(accuracy: accuracy, movesPlayed: movesPlayed) }
         gamesPlayed += 1
         recentAccuracy = (recentAccuracy + [accuracy]).suffix(12)
         let rewards = RewardCalculator.boss(boss, won: won, alreadyBeaten: beatenBosses.contains(boss.id), accuracy: accuracy,
@@ -108,6 +140,15 @@ struct PlayerProgress: Codable, Equatable, Sendable {
             beatenBosses.insert(boss.id)
         }
         return pay(rewards)
+    }
+
+    /// A resigned game is a loss in the numbers once it was a real game, and never pays.
+    private mutating func giveUp(accuracy: Double, movesPlayed: Int) -> Payout {
+        if movesPlayed >= RewardCalculator.movesToCount {
+            gamesPlayed += 1
+            recentAccuracy = (recentAccuracy + [accuracy]).suffix(12)
+        }
+        return Payout()
     }
 
     // MARK: - Puzzles
@@ -161,6 +202,23 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         missedPuzzles = (missedPuzzles + [id]).suffix(60)
     }
 
+    /// Keeps the puzzle on the board of a run, so closing it doesn't skip it or wipe out a miss.
+    mutating func openRunPuzzle(_ id: String, in run: PuzzleRun, rating: Int) {
+        puzzleRuns[run.id] = PuzzleRunPlace(puzzleID: id, rating: rating)
+    }
+
+    mutating func missInRun(_ run: PuzzleRun) {
+        guard let id = puzzleRuns[run.id]?.puzzleID else { return }
+        puzzleRuns[run.id]?.hasMissed = true
+        remember(missed: id)
+    }
+
+    /// The puzzle on the board of a run is solved.
+    mutating func solveInRun(_ run: PuzzleRun) -> Payout {
+        guard let place = puzzleRuns.removeValue(forKey: run.id) else { return Payout() }
+        return solveExtra(place.puzzleID, firstTry: !place.hasMissed)
+    }
+
     /// A puzzle from practice or Keep Solving. New ones pay; one solved cleanly leaves the missed pile.
     mutating func solveExtra(_ id: String, firstTry: Bool) -> Payout {
         if firstTry { missedPuzzles.removeAll { $0 == id } }
@@ -171,7 +229,17 @@ struct PlayerProgress: Codable, Equatable, Sendable {
 
     /// The answer to "How much chess do you know?".
     mutating func begin(as level: ChessLevel, pool: [PuzzleDefinition]) {
+        chessLevel = level
         startNode = level.startNode
+        daily.begin(rating: level.puzzleRating, pool: pool)
+    }
+
+    /// The same question, answered again later. Stars, rewards and open stops all stay:
+    /// a higher level opens more of the path, and a lower one only moves the next stop back.
+    mutating func change(level: ChessLevel, pool: [PuzzleDefinition]) {
+        guard level != knownLevel else { return }
+        chessLevel = level
+        if PathData.index(of: level.startNode) > PathData.index(of: startNode) { startNode = level.startNode }
         daily.begin(rating: level.puzzleRating, pool: pool)
     }
 
@@ -215,11 +283,6 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         payout.streakBonus = bonus
         payout.isPerfectDay = perfect
         return payout
-    }
-
-    /// Both players share the phone, so both shares land here.
-    mutating func finishPassAndPlay() -> Payout {
-        pay(RewardCalculator.passAndPlay + RewardCalculator.passAndPlay)
     }
 
     mutating func buyFreeze() -> Bool {

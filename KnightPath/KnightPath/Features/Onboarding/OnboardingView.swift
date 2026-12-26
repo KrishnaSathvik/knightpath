@@ -2,11 +2,15 @@ import SwiftUI
 
 struct OnboardingView: View {
     let onDone: (ChessLevel) -> Void
-    @State private var level = ChessLevel.new
+    /// Set when it's shown again from Settings, so there's a way out.
+    let onClose: (() -> Void)?
+    @State private var level: ChessLevel
     @State private var page: Int
     @State private var hasMoved = false
 
-    init(page: Int = 0, onDone: @escaping (ChessLevel) -> Void) {
+    init(page: Int = 0, level: ChessLevel = .new, onClose: (() -> Void)? = nil, onDone: @escaping (ChessLevel) -> Void) {
+        _level = State(initialValue: level)
+        self.onClose = onClose
         _page = State(initialValue: page)
         self.onDone = onDone
     }
@@ -31,7 +35,7 @@ struct OnboardingView: View {
                 Button(action: next) {
                     HStack(spacing: 10) {
                         if isLast { Image(systemName: "crown.fill") }
-                        Text(isLast ? "Begin your Path" : "Next")
+                        Text(isLast ? onClose == nil ? "Begin your Path" : "Back to Settings" : "Next")
                     }
                 }
                 .buttonStyle(.kpPrimary)
@@ -54,6 +58,9 @@ struct OnboardingView: View {
             .frame(maxWidth: .infinity, minHeight: 44)
             .overlay(alignment: .leading) {
                 if page > 0 { KPIconButton(systemName: "chevron.left", label: "Back") { withAnimation(.spring) { page -= 1 } } }
+            }
+            .overlay(alignment: .trailing) {
+                if let onClose { KPIconButton(systemName: "xmark", label: "Close", action: onClose) }
             }
             .padding(.top, KPSpacing.xs)
     }
@@ -88,7 +95,7 @@ struct OnboardingView: View {
 
     private var rewards: some View {
         VStack(spacing: KPSpacing.lg) {
-            headline("Every game\npays you back", "Win or lose, you earn XP and coins. No timers and no energy. Play as much as you like.")
+            headline("Every game\npays you back", "Finish a game, win or lose, and you earn XP and coins. No timers and no energy. Play as much as you like.")
             VStack(spacing: KPSpacing.lg) {
                 AssetPlaceholder("icon-chest", systemIcon: "shippingbox.fill", width: 210)
                 HStack(spacing: KPSpacing.lg) {
@@ -108,22 +115,37 @@ struct OnboardingView: View {
         VStack(spacing: KPSpacing.lg) {
             headline("How much chess\ndo you know?", "You'll start where it gets interesting. You can still go back to any stop you skip.")
             VStack(spacing: KPSpacing.sm) {
-                ForEach(ChessLevel.allCases, id: \.self) { choice in levelRow(choice) }
+                ForEach(ChessLevel.allCases, id: \.self) { choice in
+                    LevelRow(level: choice, isOn: choice == level) { level = choice }
+                }
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
     }
 
-    private func levelRow(_ choice: ChessLevel) -> some View {
-        let isOn = choice == level
-        return Button {
-            level = choice
-        } label: {
+    private func headline(_ title: String, _ text: String) -> some View {
+        VStack(spacing: KPSpacing.xs) {
+            Text(title).kpText(.hero).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+            Text(text).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, KPSpacing.sm)
+    }
+}
+
+/// One answer to "How much chess do you know?".
+struct LevelRow: View {
+    let level: ChessLevel
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
             HStack(spacing: KPSpacing.sm) {
-                AssetPlaceholder("piece-w-\(choice.piece)", systemIcon: "crown.fill", size: 40)
+                AssetPlaceholder("piece-w-\(level.piece)", systemIcon: "crown.fill", size: 40)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(choice.title).kpText(.body).fontWeight(.bold)
-                    Text(choice.detail).kpText(.caption, KPColor.Text.secondary)
+                    Text(level.title).kpText(.body).fontWeight(.bold)
+                    Text(level.detail).kpText(.caption, KPColor.Text.secondary)
                 }
                 Spacer(minLength: 0)
                 if isOn { CheckBadge(size: 22) }
@@ -135,15 +157,6 @@ struct OnboardingView: View {
         .buttonStyle(KPPressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
-    }
-
-    private func headline(_ title: String, _ text: String) -> some View {
-        VStack(spacing: KPSpacing.xs) {
-            Text(title).kpText(.hero).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
-            Text(text).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.top, KPSpacing.sm)
     }
 }
 

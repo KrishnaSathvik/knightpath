@@ -11,10 +11,11 @@ Xcode downloads one package, ChessKit. The engine is a local package in `Package
 | `KnightPath/Engine`, `Bots` | Move reviews, hints, and the nine characters that choose among the engine's moves |
 | `KnightPath/Economy`, `Persistence` | XP, coins, levels, badges, streaks. `PlayerProgress` holds the rules, `PlayerStore` saves them |
 | `KnightPath/Features` | One folder per screen |
-| `KnightPath/DesignSystem` | Colors, type, buttons, drawn icons and effects |
+| `KnightPath/DesignSystem` | Colors, type, buttons, pop-up cards, drawn icons and effects |
 | `KnightPathTests` | Tests for everything above except the screens |
 
-Run the tests in Xcode, or without a simulator: `swift test` in this folder.
+Run the tests in Xcode, or without a simulator: `swift test` in this folder (or `swift test --parallel`).
+Tests that save a game use their own `GameShelf.forTest()`, never `UserDefaults.standard`, so they can run side by side.
 
 Swap a picture by replacing the file behind its name in `Assets.xcassets`. No code changes.
 

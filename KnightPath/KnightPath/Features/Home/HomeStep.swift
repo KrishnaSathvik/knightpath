@@ -1,0 +1,59 @@
+import Foundation
+
+/// The one thing Home offers to play. Works from the same path rules as the map, so the two always agree.
+enum HomeStep: Equatable {
+    case resume(SavedGame)
+    case rival(PathNode, BotDefinition)
+    /// A puzzle stop that opens with a guided puzzle for a new idea.
+    case lesson(PathNode)
+    case puzzles(PathNode, solved: Int, total: Int)
+    case drill(PathNode)
+    /// The path is finished, and this stop still has stars to win.
+    case replay(PathNode, stars: Int)
+    /// The path is finished with every star.
+    case practice
+
+    static func next(for player: PlayerProgress, saved: [SavedGame]) -> HomeStep {
+        if let game = saved.first { return .resume(game) }
+        guard let node = player.currentNode else {
+            let weakest = PathData.allNodes.map { ($0, player.nodeStars[$0.id] ?? 0) }.min { $0.1 < $1.1 }
+            if let (node, stars) = weakest, stars < 3 { return .replay(node, stars: stars) }
+            return .practice
+        }
+        switch node.type {
+        case .bot(let id): return BotRoster.bot(withId: id).map { .rival(node, $0) } ?? .practice
+        case .drill: return .drill(node)
+        case .trophy: return puzzles(node, count: 5, player)
+        case .puzzles(_, let themes, let count):
+            let hasLesson = player.puzzleStops[node.id].map { !$0.lessons.isEmpty }
+                ?? themes.contains { theme in PuzzleLesson.all.contains { $0.theme == theme } }
+            return hasLesson ? .lesson(node) : puzzles(node, count: count, player)
+        }
+    }
+
+    private static func puzzles(_ node: PathNode, count: Int, _ player: PlayerProgress) -> HomeStep {
+        let stop = player.puzzleStops[node.id]
+        return .puzzles(node, solved: stop?.index ?? 0, total: stop.map(\.ids.count).flatMap { $0 > 0 ? $0 : nil } ?? count)
+    }
+
+    /// The stop this step opens, when it's one on the path.
+    var node: PathNode? {
+        switch self {
+        case .rival(let node, _), .lesson(let node), .puzzles(let node, _, _), .drill(let node), .replay(let node, _): return node
+        case .resume, .practice: return nil
+        }
+    }
+
+    /// The words on the button.
+    var action: String {
+        switch self {
+        case .resume: return "Resume Game"
+        case .rival(_, let bot): return "Play \(bot.shortName)"
+        case .lesson: return "Start Lesson"
+        case .puzzles: return "Solve Puzzles"
+        case .drill: return "Start Practice"
+        case .replay: return "Replay for Stars"
+        case .practice: return "Spar with a Rival"
+        }
+    }
+}

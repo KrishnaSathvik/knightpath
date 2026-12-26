@@ -30,7 +30,7 @@ struct PathMapView: View {
     private func isInView(_ id: String, height: CGFloat) -> Bool {
         guard let first = PathData.chapters.first else { return true }
         guard let index = first.nodes.firstIndex(where: { $0.id == id }), index < ChapterMap.spots.count else { return false }
-        return ChapterMap.spots[index].y + 270 < height
+        return ChapterMap.spots[index].y + 250 < height
     }
 }
 
@@ -39,6 +39,7 @@ private struct ChapterMap: View {
     let chapter: Chapter
     let states: [String: NodeState]
     let currentID: String?
+    @Environment(PlayerStore.self) private var player
     @Environment(AppRouter.self) private var router
     @State private var nudged: String?
     @State private var nudges: CGFloat = 0
@@ -82,7 +83,7 @@ private struct ChapterMap: View {
 
     private func press(_ node: PathNode) {
         if states[node.id]?.isOpen == true {
-            router.open(node)
+            router.open(node, for: player)
         } else {
             nudged = node.id
             HapticsService.shared.rigid()
@@ -270,7 +271,7 @@ private struct PathStop: View {
         // Skipped at the start, so there's nothing to tick off yet.
         case .done(stars: 0): EmptyView()
         case .done: CheckBadge(size: 24, color: KPColor.Brand.primary).overlay { Circle().strokeBorder(.white, lineWidth: 2) }
-        case .current: EmptyView()
+        case .current, .open: EmptyView()
         }
     }
 }
@@ -334,7 +335,7 @@ private struct ChapterTrophy: View {
         case .done(stars: 0): return "Chapter \(chapter)\nTrophy"
         case .done: return "Chapter \(chapter)\nComplete!"
         case .current: return "Win the\ntrophy"
-        case .locked: return "Chapter \(chapter)\nTrophy"
+        case .locked, .open: return "Chapter \(chapter)\nTrophy"
         }
     }
 

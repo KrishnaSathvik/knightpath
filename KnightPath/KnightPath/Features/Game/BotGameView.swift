@@ -3,30 +3,24 @@ import SwiftUI
 /// A game against a bot, on the path or in practice.
 struct BotGameView: View {
     @State private var match: BotGameViewModel
-    @State private var isFlipped: Bool
-    @State private var sheet: Sheet?
-    @State private var payout: PlayerProgress.Payout?
+    @State private var showsMoves = false
+    @State private var question: Question?
     @State private var showsReport = false
-    @State private var offersHint = false
-    @State private var confirmsResign = false
     @Environment(PlayerStore.self) private var player
     @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
 
-    private enum Sheet: String, Identifiable {
-        case moves, menu
+    private enum Question: String, Identifiable {
+        case menu, hint, restart, abandon, resign
         var id: String { rawValue }
     }
 
     init(bot: BotDefinition, mode: BotGameMode, color: PieceColor = .white, resuming saved: SavedGame? = nil) {
-        let match = BotGameViewModel(bot: bot, playerColor: color, mode: mode, resuming: saved)
-        _match = State(initialValue: match)
-        _isFlipped = State(initialValue: match.playerColor == .black)
+        _match = State(initialValue: BotGameViewModel(bot: bot, playerColor: color, mode: mode, resuming: saved))
     }
 
-    init(boss: BossDefinition) {
-        _match = State(initialValue: BotGameViewModel(boss: boss))
-        _isFlipped = State(initialValue: false)
+    init(boss: BossDefinition, resuming saved: SavedGame? = nil) {
+        _match = State(initialValue: BotGameViewModel(boss: boss, resuming: saved))
     }
 
     var body: some View {
@@ -34,12 +28,13 @@ struct BotGameView: View {
             KPBackdrop()
             table
             if showsReport, let result = match.finished {
-                PostGameView(match: match, result: result, payout: payout, onRematch: rematch)
+                PostGameView(match: match, result: result, payout: match.payout, onRematch: rematch)
                     .transition(.opacity)
             }
         }
         .onAppear {
             match.speechEnabled = player.progress.tauntsOn
+            match.settle = { [player] in BotGameView.settle($0, $1, for: player) }
             match.start()
             #if DEBUG
             if DemoScreen.requested == .game, DemoScreen.bot == nil, let knight = DemoScreen.posedSquare {
@@ -54,34 +49,14 @@ struct BotGameView: View {
         }
         .onChange(of: match.finished) { _, result in
             guard result != nil else { return }
-            if let boss = match.boss, payout == nil {
-                payout = player.update {
-                    $0.finishBoss(boss, won: match.playerWon, accuracy: match.accuracy, hintsUsed: match.hints.used, today: PlayerStore.today)
-                }
-            } else if match.mode == .path, payout == nil {
-                payout = player.update {
-                    $0.finishBotGame(bot: match.bot, won: match.playerWon, accuracy: match.accuracy, hintsUsed: match.hints.used,
-                                     today: PlayerStore.today)
-                }
-            }
+            showsMoves = false
+            question = nil
             withAnimation(.easeInOut(duration: 0.35)) { showsReport = true }
         }
-        .sheet(item: $sheet) { which in
-            switch which {
-            case .moves: MoveListSheet(history: match.game.gameState.history, reviews: match.mode == .practice ? match.reviews : [])
-            case .menu: menu
-            }
+        .sheet(isPresented: $showsMoves) {
+            MoveListSheet(history: match.game.gameState.history, reviews: match.mode == .practice ? match.reviews : [])
         }
-        .alert("Out of hints", isPresented: $offersHint) {
-            if player.coins >= RewardCalculator.extraHintPrice {
-                Button("Buy one for \(RewardCalculator.extraHintPrice) coins") { buyHint() }
-            }
-            Button("Not now", role: .cancel) {}
-        } message: {
-            Text(player.coins >= RewardCalculator.extraHintPrice
-                 ? "You have \(player.coins) coins."
-                 : "One more costs \(RewardCalculator.extraHintPrice) coins, and you have \(player.coins).")
-        }
+        .kpDialog(item: $question, dialog)
     }
 
     // MARK: - Table
@@ -105,7 +80,7 @@ struct BotGameView: View {
             if player.progress.evalBarOn || match.mode == .practice {
                 EvalBar(whiteChance: match.whiteChance).padding(.horizontal, KPSpacing.md)
             }
-            BoardView(game: match.game, isFlipped: isFlipped, theme: player.progress.boardTheme, hint: match.hints.current)
+            BoardView(game: match.game, isFlipped: match.isFlipped, theme: player.progress.boardTheme, hint: match.hints.current)
                 .overlay { PromotionPicker(game: match.game) }
                 .padding(.leading, 5)
                 .padding(.trailing, 9)
@@ -168,47 +143,77 @@ struct BotGameView: View {
     private var tools: some View {
         HStack(alignment: .top, spacing: 0) {
             GameToolButton(icon: "lightbulb.max.fill", label: "Hint", badge: match.hints.left.map(String.init), isBusy: match.isFindingHint) {
-                if match.hints.canUse { Task { await match.hint() } } else { offersHint = true }
+                if match.hints.canUse { Task { await match.hint() } } else { question = .hint }
             }
             .disabled(!match.canAskForHint)
             if match.mode == .practice {
                 GameToolButton(icon: "arrow.uturn.backward", label: "Take Back") { match.takeBack() }
             } else {
-                GameToolButton(icon: "arrow.triangle.2.circlepath", label: "Flip Board") { isFlipped.toggle() }
+                GameToolButton(icon: "arrow.triangle.2.circlepath", label: "Flip Board") { match.isFlipped.toggle() }
             }
-            GameToolButton(icon: "list.bullet", label: "Move List") { sheet = .moves }
-            GameToolButton(icon: "line.3.horizontal", label: "Menu") { sheet = .menu }
+            GameToolButton(icon: "list.bullet", label: "Move List") { showsMoves = true }
+            GameToolButton(icon: "line.3.horizontal", label: "Menu") { question = .menu }
         }
         .padding(.horizontal, KPSpacing.xs)
     }
 
-    private var menu: some View {
-        VStack(spacing: KPSpacing.sm) {
-            Text(match.bot.name).kpText(.heading).padding(.top, KPSpacing.lg)
-            Button("Keep playing") { sheet = nil }.buttonStyle(.kpPrimary)
-            if match.mode == .practice {
-                Button("Flip board") { sheet = nil; isFlipped.toggle() }.buttonStyle(.kpSecondary)
-                Button("Start over") { sheet = nil; rematch() }.buttonStyle(.kpSecondary)
-            } else {
-                Button("Offer a draw") { sheet = nil; match.offerDraw() }.buttonStyle(.kpSecondary)
-                    .disabled(!match.isPlayersTurn)
-            }
-            Button(match.mode == .path ? "Save and leave" : match.mode == .boss ? "Leave the battle" : "Leave practice") {
-                sheet = nil
-                match.leave()
-                router.route = nil
-            }
-            .buttonStyle(.kpSecondary)
-            Button("Resign") { confirmsResign = true }.buttonStyle(.kpDanger)
-                .confirmationDialog("Resign this game?", isPresented: $confirmsResign, titleVisibility: .visible) {
-                    Button("Resign", role: .destructive) { sheet = nil; match.resign() }
+    // MARK: - Dialogs
+
+    private func dialog(_ question: Question) -> KPDialog {
+        switch question {
+        case .menu: menu
+        case .hint: moreHints
+        case .restart:
+            KPDialog(art: .picture("pathy-think"), title: "Start this game over?", message: "The moves so far are lost.", choices: [
+                .init("Keep playing", look: .primary),
+                .init("Start over", look: .danger, action: rematch)
+            ])
+        case .abandon:
+            KPDialog(art: .picture("pathy-think"), title: "Abandon this game?",
+                     message: "It won't be saved, and you can't go back to it.", choices: [
+                .init("Keep playing", look: .primary),
+                .init("Abandon Game", look: .danger) {
+                    match.abandon()
+                    router.route = nil
                 }
-            Spacer(minLength: 0)
+            ])
+        case .resign:
+            KPDialog(art: .picture("pathy-wince"), title: "Resign this game?",
+                     message: "It ends here as a loss, and resigned games don't pay XP or coins.", choices: [
+                .init("Keep playing", look: .primary),
+                .init("Resign", look: .danger) { match.resign() }
+            ])
         }
-        .padding(.horizontal, KPSpacing.lg)
-        .presentationDetents([.height(400), .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(.white)
+    }
+
+    private var menu: KPDialog {
+        var choices: [KPDialog.Choice] = [.init("Keep playing", look: .primary)]
+        if match.mode == .practice {
+            choices.append(.init("Flip board") { match.isFlipped.toggle() })
+            choices.append(.init("Start over", isEnabled: hasBegun) { question = .restart })
+        } else {
+            choices.append(.init("Offer a draw", isEnabled: match.isPlayersTurn) { match.offerDraw() })
+        }
+        // With no moves yet there's nothing to save.
+        choices.append(.init(hasBegun ? "Save & Exit" : "Exit") {
+            match.leave()
+            router.route = nil
+        })
+        if match.mode != .practice {
+            choices.append(.init("Resign", look: .danger) { question = .resign })
+        } else if hasBegun {
+            choices.append(.init("Abandon Game", look: .danger) { question = .abandon })
+        }
+        return KPDialog(art: .rival(match.bot), title: match.bot.name, choices: choices)
+    }
+
+    private var moreHints: KPDialog {
+        let price = RewardCalculator.extraHintPrice
+        let canBuy = player.coins >= price
+        return KPDialog(art: .symbol("lightbulb.max.fill"), title: "Out of hints",
+                        message: canBuy ? "You have \(player.coins.formatted()) coins." : "One more costs \(price) coins, and you have \(player.coins.formatted()).",
+                        choices: canBuy ? [.init("Buy one for \(price) coins", look: .primary, action: buyHint), .init("Not now")]
+                                        : [.init("Not now", look: .primary)])
     }
 
     // MARK: - Actions
@@ -216,14 +221,32 @@ struct BotGameView: View {
     private func buyHint() {
         // Never charge for a hint that couldn't show.
         guard match.canAskForHint, player.update({ $0.buyHint() }) else { return }
-        match.hints.addOne()
+        match.addHint()
         Task { await match.hint() }
     }
 
     private func rematch() {
-        payout = nil
         withAnimation { showsReport = false }
         match.restart()
+    }
+
+    /// The same rule as saving: before both sides have moved, there is no game to lose.
+    private var hasBegun: Bool { match.game.gameState.history.count >= 2 }
+
+    /// Records a finished game and pays for it. Practice does neither.
+    private static func settle(_ match: BotGameViewModel, _ result: GameResult, for player: PlayerStore) -> PlayerProgress.Payout? {
+        let won = result.winner == match.playerColor
+        var resigned = false
+        if case .resignation = result { resigned = true }
+        return player.update { progress -> PlayerProgress.Payout? in
+            if let boss = match.boss {
+                return progress.finishBoss(boss, won: won, accuracy: match.accuracy, hintsUsed: match.hints.used, today: PlayerStore.today,
+                                           resigned: resigned, movesPlayed: match.movesPlayed)
+            }
+            guard match.mode == .path else { return nil }
+            return progress.finishBotGame(bot: match.bot, won: won, accuracy: match.accuracy, hintsUsed: match.hints.used,
+                                          today: PlayerStore.today, resigned: resigned, movesPlayed: match.movesPlayed)
+        }
     }
 }
 

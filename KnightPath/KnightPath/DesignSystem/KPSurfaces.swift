@@ -159,32 +159,37 @@ struct KPBubble: View {
     }
 }
 
-/// Avatar, logo and counts across the top of Home, Path and the victory screen.
+/// Who's playing and what they've earned, in one row across the top of Home, Path and the game report.
 struct KPHeader: View {
+    var showsSettings = false
     @Environment(PlayerStore.self) private var player
 
     var body: some View {
-        ZStack(alignment: .top) {
-            HStack(alignment: .top) {
-                KPAvatarRing(level: player.level, progress: player.levelProgress)
-                Spacer()
-                VStack(alignment: .trailing, spacing: 8) {
-                    KPPill(value: player.coins, label: "coins") { CoinView(size: 24) }
-                    KPPill(value: player.streak, label: "day streak") { FlameView(size: 24) }
-                }
-            }
-            VStack(spacing: 0) {
-                AssetPlaceholder("logo-shield", systemIcon: "shield.fill", height: 68)
-                Text("KnightPath").kpText(.wordmark).padding(.top, -4)
-                HStack(spacing: 4) {
-                    Text("Your chess adventure awaits").kpText(.caption, KPColor.Text.secondary).fixedSize()
-                    SparkleView(size: 19)
-                }
-            }
-            .padding(.top, 2)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
+        HStack(spacing: KPSpacing.xs) {
+            KPAvatarRing(level: player.level, progress: player.levelProgress, size: 56)
+            Spacer(minLength: 0)
+            KPPill(value: player.streak, label: "day streak") { FlameView(size: 24, isLit: player.streak > 0) }
+            KPPill(value: player.coins, label: "coins") { CoinView(size: 24) }
+            if showsSettings { SettingsButton() }
         }
         .padding(.horizontal, KPSpacing.md)
+    }
+}
+
+/// The gear. Opens Settings.
+struct SettingsButton: View {
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        Button { router.showsSettings = true } label: {
+            Image(systemName: "gearshape.fill")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(KPColor.Brand.primary)
+                .frame(width: 38, height: 38)
+                .kpCard(KPColor.softFill, radius: 11)
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(KPPressStyle())
+        .accessibilityLabel("Settings")
     }
 }

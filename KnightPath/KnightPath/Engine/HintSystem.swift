@@ -26,9 +26,10 @@ final class HintSystem {
     private(set) var extra = 0
     private(set) var current: BoardHint?
 
-    init(limit: Int?, used: Int = 0) {
+    init(limit: Int?, used: Int = 0, extra: Int = 0) {
         self.limit = limit
         self.used = used
+        self.extra = extra
     }
 
     var left: Int? { limit.map { max(0, $0 + extra - used) } }

@@ -48,8 +48,22 @@ enum PuzzleRun: Hashable, Sendable {
     static func rating(after rating: Int, firstTry: Bool) -> Int { min(1500, max(450, rating + (firstTry ? 40 : -40))) }
 }
 
+/// Where a run was left: the puzzle on the board, and whether it had already taken a hint or a wrong move.
+struct PuzzleRunPlace: Codable, Equatable, Sendable {
+    var puzzleID: String
+    var hasMissed = false
+    var rating: Int
+}
+
 enum PuzzleCatalog {
     static let all: [PuzzleDefinition] = load()
+
+    /// How many puzzles there are on each theme.
+    static let counts: [PuzzleTheme: Int] = all.reduce(into: [:]) { $0[$1.theme, default: 0] += 1 }
+
+    static func solvedCount(_ theme: PuzzleTheme, solved: Set<String>, from pool: [PuzzleDefinition] = all) -> Int {
+        pool.reduce(0) { $0 + ($1.theme == theme && solved.contains($1.id) ? 1 : 0) }
+    }
 
     static func load(from bundle: Bundle = .main) -> [PuzzleDefinition] {
         guard let url = bundle.url(forResource: "puzzles", withExtension: "json"),

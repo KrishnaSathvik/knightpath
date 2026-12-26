@@ -7,6 +7,7 @@ import XCTest
 #endif
 
 final class BotTests: XCTestCase {
+    private let shelf = GameShelf.forTest()
     func testOpeningBookIsLegal() throws {
         for line in OpeningBook.allLines {
             var position = ChessPosition()
@@ -57,7 +58,7 @@ final class BotTests: XCTestCase {
 
     @MainActor
     func testAFullTurnAgainstABot() async throws {
-        let model = BotGameViewModel(bot: BotRoster.rookieRyan)
+        let model = BotGameViewModel(bot: BotRoster.rookieRyan, shelf: shelf)
         model.start()
         try await Task.sleep(for: .milliseconds(100))
         model.game.play(uci: "e2e4")
@@ -69,11 +70,10 @@ final class BotTests: XCTestCase {
         XCTAssertNotNil(model.hints.current)
         XCTAssertEqual(model.hints.left, 2)
         model.leave()
-        let saved = try XCTUnwrap(SavedGame.load())
-        let resumed = BotGameViewModel(bot: BotRoster.rookieRyan, resuming: saved)
+        let saved = try XCTUnwrap(shelf.load(.path))
+        let resumed = BotGameViewModel(bot: BotRoster.rookieRyan, resuming: saved, shelf: shelf)
         XCTAssertEqual(resumed.game.gameState.fen, model.game.gameState.fen)
         XCTAssertEqual(resumed.hints.left, 2)
-        SavedGame.clear()
     }
 
     @MainActor
@@ -81,7 +81,7 @@ final class BotTests: XCTestCase {
         let scholarsMate = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"]
         for (color, face) in [(PieceColor.white, BotMood.defeated), (.black, .taunt)] {
             let saved = SavedGame(botID: "greg", playerColor: color, moves: scholarsMate, hintsUsed: 0, reviews: [], secondsUsed: [])
-            let model = BotGameViewModel(bot: BotRoster.greedyGreg, resuming: saved)
+            let model = BotGameViewModel(bot: BotRoster.greedyGreg, resuming: saved, shelf: shelf)
             XCTAssertEqual(model.mood, .neutral)
             model.speechEnabled = false
             model.start()

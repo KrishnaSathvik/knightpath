@@ -20,6 +20,8 @@ struct DailyPuzzles: Codable, Equatable, Sendable {
     static let count = 5
 
     var isFinished: Bool { !puzzleIDs.isEmpty && solved.count >= puzzleIDs.count }
+    /// Puzzles still to solve today.
+    var left: Int { max(0, puzzleIDs.count - solved.count) }
     var isPerfect: Bool { isFinished && missed.isEmpty }
 
     static func day(for date: Date, calendar: Calendar = .current) -> Int {
@@ -29,7 +31,9 @@ struct DailyPuzzles: Codable, Equatable, Sendable {
     /// Starts a new day when the date has moved on. Safe to call often.
     mutating func refresh(today: Int, pool: [PuzzleDefinition]) {
         let known = Set(pool.map(\.id))
-        guard today != day || puzzleIDs.isEmpty || !puzzleIDs.allSatisfy(known.contains) else { return }
+        // Flying west can put the date back a day. That isn't a new day, or its puzzles would count twice.
+        let isNewDay = today != day && today != day - 1
+        guard isNewDay || puzzleIDs.isEmpty || !puzzleIDs.allSatisfy(known.contains) else { return }
         if day != 0, today > day { settle(today: today) }
         day = today
         puzzleIDs = PuzzleCatalog.daily(day: today, rating: rating, from: pool).map(\.id)

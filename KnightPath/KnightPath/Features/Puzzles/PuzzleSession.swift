@@ -17,7 +17,7 @@ final class PuzzleSession {
     /// The first puzzle for a new idea: the arrow is always drawn and nothing counts as a miss.
     let isGuided: Bool
     private(set) var status = Status.yourMove
-    private(set) var hadMiss = false
+    private(set) var hadMiss: Bool
     /// Goes up on every wrong move, so the board can shake.
     private(set) var missCount = 0
     /// The first press lights the piece, the second shows its move. Stays through wrong moves.
@@ -31,7 +31,10 @@ final class PuzzleSession {
     @ObservationIgnored private let replyDelay: Duration
 
     /// With `showsLastMove`, the board starts one move earlier, and `begin` plays what the opponent did.
-    init(puzzle: PuzzleDefinition, showsLastMove: Bool = false, isGuided: Bool = false, replyDelay: Duration = .milliseconds(550)) {
+    /// `hadMiss` is true for a puzzle that was closed after a hint or a wrong move, so opening it again isn't a clean start.
+    init(puzzle: PuzzleDefinition, showsLastMove: Bool = false, isGuided: Bool = false, hadMiss: Bool = false,
+         replyDelay: Duration = .milliseconds(550)) {
+        self.hadMiss = hadMiss
         self.puzzle = puzzle
         self.isGuided = isGuided
         self.replyDelay = replyDelay

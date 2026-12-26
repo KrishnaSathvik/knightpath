@@ -6,7 +6,8 @@ import SwiftUI
 /// `xcrun simctl launch booted <bundle id> -demo victory`. Not in release builds.
 enum DemoScreen: String, CaseIterable {
     case splash, onboarding, home, path, opponent, game, victory, puzzles, puzzle, passplay, match, practice, profile, drill, defeat, cast,
-         levels, lesson, bosses, clock, hoarder, review, run, alldone, clockwon, clocklost, hoarderwon, kingwalk
+         levels, lesson, bosses, clock, hoarder, review, run, alldone, clockwon, clocklost, hoarderwon, kingwalk,
+         settings, resume, finished
 
     @MainActor static var requested: DemoScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -41,10 +42,11 @@ enum DemoScreen: String, CaseIterable {
             ["c1-ryan": 3, "c1-puzzle1": 3, "c1-fiona": 3, "c1-drill1": 3]
         }
         sample.nodeStars = finished
+        if self == .finished { PathData.allNodes.forEach { sample.nodeStars[$0.id] = $0.id == "c2-gwen" ? 2 : 3 } }
         if self == .lesson { ["c1-greg", "c1-puzzle2", "c1-trophy", "c2-castle"].forEach { sample.nodeStars[$0] = 2 } }
         // Not played yet, so it opens with the practice run.
         if self == .drill { sample.nodeStars["c1-drill1"] = nil }
-        if self == .practice { sample.missedPuzzles = PuzzleCatalog.all.prefix(3).map(\.id) }
+        if self == .practice || self == .puzzles || self == .alldone { sample.missedPuzzles = PuzzleCatalog.all.prefix(3).map(\.id) }
         sample.beatenBots = Set(finished.keys.compactMap { id in PathData.allNodes.first { $0.id == id }?.botID })
         sample.badges = [.firstVictory, .weekStreak, .chapterOne]
         if self == .victory || self == .defeat {
@@ -63,21 +65,25 @@ enum DemoScreen: String, CaseIterable {
     }
 
     @MainActor var router: AppRouter {
-        let router = AppRouter()
+        let shelf = GameShelf.standard
+        GameMode.allCases.forEach(shelf.clear)
+        if self == .resume { shelf.save(Self.midGame) }
+        let router = AppRouter(shelf: shelf)
         let bot = Self.bot ?? BotRoster.greedyGreg
         switch self {
-        case .splash, .onboarding, .home, .cast, .levels: break
-        case .kingwalk: router.route = .boss(Self.staged(BossRoster.theHoarder, moves: nil, fen: "4k3/8/8/8/8/8/r7/4K2R w - - 0 1"))
+        case .splash, .onboarding, .home, .cast, .levels, .resume, .finished: break
+        case .settings: router.showsSettings = true
+        case .kingwalk: router.route = .boss(Self.staged(BossRoster.theHoarder, moves: nil, fen: "4k3/8/8/8/8/8/r7/4K2R w - - 0 1"), resuming: nil)
         case .lesson:
             router.tab = .path
-            if let node = PathData.allNodes.first(where: { $0.id == "c2-puzzle1" }) { router.open(node) }
+            if let node = PathData.allNodes.first(where: { $0.id == "c2-puzzle1" }) { router.open(node, for: player) }
         case .bosses: router.homePage = .bosses
-        case .clock: router.route = .boss(BossRoster.theClock)
-        case .hoarder: router.route = .boss(BossRoster.theHoarder)
+        case .clock: router.route = .boss(BossRoster.theClock, resuming: nil)
+        case .hoarder: router.route = .boss(BossRoster.theHoarder, resuming: nil)
         case .alldone: router.tab = .puzzles
-        case .clockwon: router.route = .boss(Self.staged(BossRoster.theClock, moves: 1))
-        case .clocklost: router.route = .boss(Self.staged(BossRoster.theClock, moves: 1))
-        case .hoarderwon: router.route = .boss(Self.staged(BossRoster.theHoarder, moves: nil))
+        case .clockwon: router.route = .boss(Self.staged(BossRoster.theClock, moves: 1), resuming: nil)
+        case .clocklost: router.route = .boss(Self.staged(BossRoster.theClock, moves: 1), resuming: nil)
+        case .hoarderwon: router.route = .boss(Self.staged(BossRoster.theHoarder, moves: nil), resuming: nil)
         case .run: router.route = .puzzleRun(.idea(.fork))
         case .review: router.route = .botGame(bot, mode: .path, color: .white, resuming: Self.won)
         case .path: router.tab = .path
@@ -92,10 +98,10 @@ enum DemoScreen: String, CaseIterable {
             router.tab = .puzzles
             if let id = player.daily.puzzleIDs.dropFirst(3).first { router.route = .dailyPuzzle(id: id) }
         case .passplay: router.homePage = .passAndPlay
-        case .match: router.route = .passAndPlay(PassAndPlaySetup())
-        case .practice: router.homePage = .practice
+        case .match: router.route = .passAndPlay(PassAndPlaySetup(), resuming: nil)
+        case .practice: router.homePage = .sparring
         case .profile: router.tab = .profile
-        case .drill: if let node = PathData.allNodes.first(where: { $0.id == "c1-drill1" }) { router.open(node) }
+        case .drill: if let node = PathData.allNodes.first(where: { $0.id == "c1-drill1" }) { router.open(node, for: player) }
         }
         return router
     }

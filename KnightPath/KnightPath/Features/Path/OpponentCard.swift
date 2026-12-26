@@ -38,7 +38,7 @@ struct OpponentCard: View {
             }
             Text(bot.flavor).kpText(.caption, KPColor.Text.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 7) {
-                row("Difficulty") { difficulty }
+                row("Difficulty") { DifficultyPawns(tier: bot.tier) }
                 weakness
                 row("Best result") { StarRow(stars: player.stars(for: bot), size: 22, spacing: 8) }
                 HStack(spacing: 8) {
@@ -47,7 +47,11 @@ struct OpponentCard: View {
                 }
             }
             .padding(.vertical, 4)
-            Button("Challenge \(bot.shortName)") { router.challenge(bot) }.buttonStyle(.kpPrimary)
+            if let game = router.saved(.path), game.botID == bot.id {
+                Button("Resume, move \(game.moveNumber)") { router.resume(game) }.buttonStyle(.kpPrimary)
+            } else {
+                Button("Challenge \(bot.shortName)") { router.challenge(bot, for: player) }.buttonStyle(.kpPrimary)
+            }
             Button("Not yet") { close() }
                 .font(.system(size: 16, weight: .semibold, design: .rounded))
                 .foregroundStyle(KPColor.Brand.dark)
@@ -58,20 +62,6 @@ struct OpponentCard: View {
         .padding(.bottom, 6)
         .kpCard(KPColor.softFill, radius: 20)
         .overlay(alignment: .topTrailing) { KPIconButton(systemName: "xmark", label: "Close", size: 36, action: close).padding(10) }
-    }
-
-    /// Five dots as in the design. The last boss, a tier above, turns them gold.
-    private var difficulty: some View {
-        HStack(spacing: 9) {
-            ForEach(0..<5, id: \.self) { index in
-                Circle()
-                    .fill(index < bot.tier ? AnyShapeStyle(bot.tier > 5 ? KPColor.goldFill : KPColor.primaryFill) : AnyShapeStyle(Color.white))
-                    .overlay { Circle().strokeBorder(index < bot.tier ? .clear : KPColor.Card.border, lineWidth: 1.5) }
-                    .frame(width: 14, height: 14)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Level \(bot.tier) of 6")
     }
 
     private var weakness: some View {

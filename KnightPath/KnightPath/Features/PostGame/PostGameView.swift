@@ -30,7 +30,7 @@ struct PostGameView: View {
                             StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 70, coins: payout?.rewards.coins ?? 0)
                                 .padding(.top, -12)
                         }
-                        payRow
+                        if earned != nil || !match.reviews.isEmpty { payRow }
                         extras
                         highlights
                     }
@@ -62,12 +62,19 @@ struct PostGameView: View {
 
     // MARK: - Pay
 
+    /// Nil when the game paid nothing: practice, and games the player gave up.
+    private var earned: Rewards? { payout.flatMap { $0.rewards.xp > 0 || $0.rewards.coins > 0 ? $0.rewards : nil } }
+    private var hasResigned: Bool {
+        if case .resignation = result { return true }
+        return false
+    }
+
     private var payRow: some View {
         HStack(spacing: 0) {
-            if let payout {
-                pay(payout.rewards.xp, "XP", KPColor.Brand.dark) { XPBadge(size: 46) }
+            if let earned {
+                pay(earned.xp, "XP", KPColor.Brand.dark) { XPBadge(size: 46) }
                 divider
-                pay(payout.rewards.coins, "coins", KPColor.Accent.goldText) { CoinView(size: 42) }
+                pay(earned.coins, "coins", KPColor.Accent.goldText) { CoinView(size: 42) }
                 divider
             }
             AccuracyRing(value: match.accuracy).frame(maxWidth: .infinity)
@@ -103,7 +110,11 @@ struct PostGameView: View {
 
     private var lossText: String {
         if case .outOfMoves = result { return "\(match.boss?.moveLimit ?? 30) moves are up. Try attacking a little sooner." }
-        return "Every game teaches something. Have a look below."
+        if hasResigned {
+            return match.mode == .practice ? "No harm done. Practice is for trying things."
+                : "Resigned games don't pay. Play to the end, win or lose, and you'll earn XP and coins."
+        }
+        return match.reviews.isEmpty ? "Every game teaches something." : "Every game teaches something. Have a look below."
     }
 
     private var drawText: String {
@@ -173,7 +184,7 @@ struct PostGameView: View {
             router.tab = .home
             router.homePage = .bosses
         } else if won, match.mode == .path {
-            router.continuePath(to: player.currentNode)
+            router.continuePath(for: player)
         } else {
             onRematch()
         }

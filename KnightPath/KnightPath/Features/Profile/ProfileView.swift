@@ -2,13 +2,11 @@ import SwiftUI
 
 struct ProfileView: View {
     @Environment(PlayerStore.self) private var player
-    @State private var picksTheme = false
-    @State private var showsAbout = false
     @State private var badge: BadgeKind?
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 9) {
+            VStack(spacing: KPSpacing.md) {
                 HStack(spacing: 7) {
                     AssetPlaceholder("logo-shield", systemIcon: "shield.fill", height: 40)
                     Text("KnightPath").kpText(.wordmark)
@@ -17,33 +15,17 @@ struct ProfileView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(alignment: .trailing) { gear }
+                .overlay(alignment: .trailing) { SettingsButton() }
                 identity
                 stats
                 badges
-                settings
             }
             .padding(.horizontal, KPSpacing.md)
             .padding(.top, 2)
             .padding(.bottom, KPSpacing.xs)
         }
         .scrollIndicators(.hidden)
-        .sheet(isPresented: $picksTheme) { ThemePicker() }
-        .sheet(isPresented: $showsAbout) { AboutSheet() }
         .sheet(item: $badge) { BadgeSheet(badge: $0, isEarned: player.progress.badges.contains($0)) }
-    }
-
-    private var gear: some View {
-        Button { showsAbout = true } label: {
-            Image(systemName: "gearshape")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(KPColor.Brand.primary)
-                .frame(width: 38, height: 38)
-                .kpCard(KPColor.softFill, radius: 11)
-                .frame(width: 44, height: 44)
-        }
-        .buttonStyle(KPPressStyle())
-        .accessibilityLabel("About KnightPath")
     }
 
     private var identity: some View {
@@ -125,58 +107,6 @@ struct ProfileView: View {
         }
         .padding(KPSpacing.sm)
         .kpCard(LinearGradient(colors: [Color(hex: 0xF2ECFF), Color(hex: 0xFBF9FF)], startPoint: .top, endPoint: .bottom))
-    }
-
-    // MARK: - Settings
-
-    private var settings: some View {
-        VStack(spacing: 0) {
-            toggle("Sound", "speaker.wave.2.fill", \.soundOn)
-            Divider()
-            toggle("Haptics", "iphone.radiowaves.left.and.right", \.hapticsOn)
-            Divider()
-            toggle("Eval bar", "chart.bar.fill", \.evalBarOn)
-            Divider()
-            toggle("Bot taunts", "robot", \.tauntsOn)
-            Divider()
-            Button { picksTheme = true } label: {
-                HStack(spacing: KPSpacing.sm) {
-                    label("Board theme", "paintpalette.fill")
-                    Spacer()
-                    BoardSquares(columns: 5, rows: 3, theme: player.progress.boardTheme)
-                        .frame(width: 45, height: 27)
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
-                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(KPColor.Brand.primary)
-                }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Board theme, \(player.progress.boardTheme.name)")
-            .accessibilityAddTraits(.isButton)
-        }
-        .padding(.horizontal, KPSpacing.sm)
-        .kpCard()
-    }
-
-    private func toggle(_ title: String, _ icon: String, _ key: WritableKeyPath<PlayerProgress, Bool>) -> some View {
-        Toggle(isOn: Binding(get: { player.progress[keyPath: key] }, set: { new in player.update { $0[keyPath: key] = new } })) {
-            label(title, icon)
-        }
-        .toggleStyle(KPToggleStyle())
-        .frame(minHeight: 44)
-    }
-
-    private func label(_ title: String, _ icon: String) -> some View {
-        HStack(spacing: KPSpacing.sm) {
-            Group {
-                if icon == "robot" { RobotIcon() } else { Image(systemName: icon).font(.system(size: 16, weight: .bold)) }
-            }
-            .foregroundStyle(KPColor.Brand.primary)
-            .frame(width: 26)
-            Text(title).kpText(.label)
-        }
     }
 }
 
@@ -265,7 +195,7 @@ private struct BadgeSheet: View {
     }
 }
 
-private struct ThemePicker: View {
+struct ThemePicker: View {
     @Environment(PlayerStore.self) private var player
 
     var body: some View {

@@ -165,7 +165,6 @@ final class PathAndPracticeTests: XCTestCase {
         let states = PathRules.states(stars: [:], start: "c2-castle")
         XCTAssertEqual(states["c1-ryan"], .done(stars: 0), "open to go back to, with no stars yet")
         XCTAssertEqual(states["c2-puzzle1"], .locked)
-        XCTAssertEqual(PathRules.nextBot(stars: [:], start: "c2-castle").id, "castle-king")
         XCTAssertEqual(PathRules.practiceBots(stars: [:], start: "c2-castle").count, 4)
         XCTAssertEqual(PathRules.stopsPassed(stars: [:], start: "c2-castle"), 7)
         for level in ChessLevel.allCases {

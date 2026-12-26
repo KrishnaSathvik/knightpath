@@ -19,7 +19,6 @@ final class ProgressTests: XCTestCase {
         let states = PathRules.states(stars: stars)
         XCTAssertEqual(states["c1-trophy"], .done(stars: 2))
         XCTAssertEqual(states["c2-castle"], .current)
-        XCTAssertEqual(PathRules.nextBot(stars: stars).id, "castle-king")
         XCTAssertEqual(PathRules.practiceBots(stars: stars).map(\.id), ["ryan", "fiona", "greg", "castle-king"])
     }
 

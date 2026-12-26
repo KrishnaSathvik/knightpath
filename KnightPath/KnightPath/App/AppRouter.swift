@@ -1,7 +1,8 @@
 import Observation
 import SwiftUI
 
-/// Where the player is. Screens ask it to open things, so any button can reach any place.
+/// Where the player is. Screens ask it to open things, so any button can reach any place,
+/// and it checks that the place is open first.
 @MainActor
 @Observable
 final class AppRouter {
@@ -11,17 +12,17 @@ final class AppRouter {
     }
 
     /// Setup pages that sit inside the Home tab.
-    enum HomePage { case main, passAndPlay, practice, bosses }
+    enum HomePage { case main, passAndPlay, sparring, bosses }
 
     /// Things that take over the whole screen.
     enum Route: Identifiable {
         case botGame(BotDefinition, mode: BotGameMode, color: PieceColor, resuming: SavedGame?)
-        case passAndPlay(PassAndPlaySetup)
+        case passAndPlay(PassAndPlaySetup, resuming: SavedGame?)
         case puzzleSet(PathNode)
         case drill(PathNode, DrillDefinition)
         case dailyPuzzle(id: String)
         case puzzleRun(PuzzleRun)
-        case boss(BossDefinition)
+        case boss(BossDefinition, resuming: SavedGame?)
 
         var id: String {
             switch self {
@@ -30,50 +31,107 @@ final class AppRouter {
             case .puzzleSet(let node), .drill(let node, _): return node.id
             case .dailyPuzzle(let id): return "daily-\(id)"
             case .puzzleRun(let run): return "run-\(run.id)"
-            case .boss(let boss): return boss.id
+            case .boss(let boss, _): return boss.id
+            }
+        }
+
+        /// The kind of saved game this one would take the place of.
+        var saveMode: GameMode? {
+            switch self {
+            case .botGame(_, let mode, _, _): return mode.saveMode
+            case .passAndPlay: return .passAndPlay
+            case .boss: return .boss
+            case .puzzleSet, .drill, .dailyPuzzle, .puzzleRun: return nil
             }
         }
     }
 
     var tab = Tab.home
     var homePage = HomePage.main
-    var route: Route?
+    var route: Route? {
+        didSet { if route == nil { refreshSaves() } }
+    }
     /// The opponent card floating over the path.
     var opponent: BotDefinition?
+    var showsSettings = false
+
+    private let shelf: GameShelf
+
+    init(shelf: GameShelf = .standard) {
+        self.shelf = shelf
+        refreshSaves()
+    }
 
     func open(_ tab: Tab) {
         if tab == .home { homePage = .main }
         self.tab = tab
     }
 
-    /// A new path game that would take the place of a saved one, waiting for the player's word.
-    struct Replacement {
-        let newBot: BotDefinition
-        let saved: SavedGame
-        let savedBot: BotDefinition
-    }
-    var replacement: Replacement?
+    // MARK: - Unfinished games
 
-    func challenge(_ bot: BotDefinition) {
-        if let saved = SavedGame.load(), let savedBot = BotRoster.bot(withId: saved.botID) {
-            replacement = Replacement(newBot: bot, saved: saved, savedBot: savedBot)
-        } else {
-            begin(bot)
+    /// Every unfinished game, the latest first.
+    private(set) var saved: [SavedGame] = []
+
+    func saved(_ mode: GameMode) -> SavedGame? { saved.first { $0.mode == mode } }
+
+    /// Games save themselves as they go, so the list is read again whenever one closes.
+    func refreshSaves() { saved = shelf.games }
+
+    func abandon(_ game: SavedGame) {
+        shelf.clear(game.mode)
+        refreshSaves()
+    }
+
+    func resume(_ game: SavedGame) {
+        opponent = nil
+        replacement = nil
+        switch game.mode {
+        case .passAndPlay:
+            if let setup = game.setup { route = .passAndPlay(setup, resuming: game) }
+        case .boss:
+            if let boss = game.boss { route = .boss(boss, resuming: game) }
+        case .path, .practice:
+            if let bot = game.bot { route = .botGame(bot, mode: game.mode == .path ? .path : .practice, color: game.playerColor, resuming: game) }
         }
     }
 
-    func begin(_ bot: BotDefinition) {
-        opponent = nil
-        route = .botGame(bot, mode: .path, color: PathData.playerColor(against: bot.id), resuming: nil)
+    /// A new game that would take the place of a saved one, waiting for the player's word.
+    struct Replacement: Identifiable {
+        let id = UUID()
+        let route: Route
+        let saved: SavedGame
+    }
+    var replacement: Replacement?
+
+    /// Starts a new game, or asks first when an unfinished one of its kind is waiting.
+    func start(_ new: Route) {
+        if let mode = new.saveMode, let game = saved(mode) {
+            replacement = Replacement(route: new, saved: game)
+        } else {
+            begin(new)
+        }
     }
 
-    func resume(_ saved: SavedGame, with bot: BotDefinition) {
+    func begin(_ new: Route) {
         opponent = nil
-        route = .botGame(bot, mode: .path, color: saved.playerColor, resuming: saved)
+        route = new
     }
 
-    /// Opens a stop on the path.
-    func open(_ node: PathNode) {
+    // MARK: - The path
+
+    func challenge(_ bot: BotDefinition, for player: PlayerStore) {
+        guard player.progress.canChallenge(bot) else { return }
+        start(.botGame(bot, mode: .path, color: PathData.playerColor(against: bot.id), resuming: nil))
+    }
+
+    func battle(_ boss: BossDefinition, for player: PlayerStore) {
+        guard player.progress.canBattle(boss) else { return }
+        start(.boss(boss, resuming: nil))
+    }
+
+    /// Opens a stop on the path. Locked ones stay shut, wherever they were asked for.
+    func open(_ node: PathNode, for player: PlayerStore) {
+        guard player.progress.isOpen(node) else { return }
         switch node.type {
         case .bot(let id): opponent = BotRoster.bot(withId: id)
         case .puzzles, .trophy: route = .puzzleSet(node)
@@ -82,13 +140,14 @@ final class AppRouter {
     }
 
     /// Back to the path from a finished stop. Shows the next opponent if one is up.
-    func continuePath(to node: PathNode?) {
+    func continuePath(for player: PlayerStore) {
         route = nil
         open(.path)
-        guard let node, node.botID != nil else { return }
+        guard let node = player.currentNode, node.botID != nil else { return }
         Task {
             try? await Task.sleep(for: .milliseconds(650))
-            open(node)
+            guard tab == .path, route == nil else { return }
+            open(node, for: player)
         }
     }
 }

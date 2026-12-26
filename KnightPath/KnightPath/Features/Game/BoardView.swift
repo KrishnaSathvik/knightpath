@@ -205,7 +205,8 @@ struct BoardView: View {
                     } else if target != held.from {
                         game.deselect()
                     }
-                } else if held.wasSelected {
+                } else if held.wasSelected, hint?.from != held.from.notation {
+                    // A hint has already picked its piece up, and pressing it shouldn't put it down.
                     game.deselect()
                 }
             }
@@ -224,7 +225,7 @@ struct BoardView: View {
                 .accessibilityElement()
                 .accessibilityLabel(spoken(square))
                 .accessibilityAddTraits(game.selectedSquare == square ? [.isButton, .isSelected] : .isButton)
-                .accessibilityAction { game.tap(square) }
+                .accessibilityAction { if game.selectedSquare != square || hint?.from != square.notation { game.tap(square) } }
                 // Last, so each square reports its own place and not the whole board.
                 .position(center(square, cell))
         }

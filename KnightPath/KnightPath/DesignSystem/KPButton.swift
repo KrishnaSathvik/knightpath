@@ -10,6 +10,7 @@ struct KPButtonStyle: ButtonStyle {
     var height: CGFloat = 54
     var fillsWidth = true
     var sidePadding = KPSpacing.md
+    var lines = 1
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -18,9 +19,11 @@ struct KPButtonStyle: ButtonStyle {
         let shape = RoundedRectangle(cornerRadius: KPRadius.button, style: .continuous)
         configuration.label
             .kpText(.button, ink)
-            .lineLimit(1)
+            .lineLimit(lines)
             .minimumScaleFactor(0.7)
+            .multilineTextAlignment(.center)
             .padding(.horizontal, sidePadding)
+            .padding(.vertical, lines > 1 ? KPSpacing.xs : 0)
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: height)
             .background { face(shape) }
             .offset(y: drop)

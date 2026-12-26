@@ -10,15 +10,15 @@ struct Rewards: Equatable, Sendable {
     }
 }
 
-/// What every event pays. The numbers are the earning table in the product spec, section 4.5.
+/// What every event pays. Practice and two-player matches don't. The numbers are the earning table in the product spec, section 4.5.
 enum RewardCalculator {
     static let puzzle = Rewards(xp: 10, coins: 5)
     static let drill = Rewards(xp: 30, coins: 20)
     static let trophy = Rewards(xp: 150, coins: 100)
     static let perfectDay = Rewards(xp: 50, coins: 50)
     static let firstWinOfDay = Rewards(xp: 50, coins: 25)
-    /// Per player. Both players share one phone, so the profile gets it twice.
-    static let passAndPlay = Rewards(xp: 15, coins: 5)
+    /// The player's own moves before a resigned game counts in the statistics. Resigned games never pay.
+    static let movesToCount = 10
 
     static let streakFreezePrice = 50
     static let extraHintPrice = 20

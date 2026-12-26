@@ -9,8 +9,7 @@ struct BossesView: View {
         ScrollView {
             VStack(spacing: KPSpacing.sm) {
                 PageTitle(title: "Boss Battles", subtitle: "One rule is different. The prize is big.") { router.homePage = .main }
-                ForEach(BossRoster.all) { boss in card(boss, isOpen: player.stopsPassed >= boss.stopsNeeded) }
-                Text("More bosses are on their way.").kpText(.label, KPColor.Text.secondary).padding(.vertical, KPSpacing.sm)
+                ForEach(BossRoster.all) { boss in card(boss, isOpen: player.progress.canBattle(boss)) }
             }
             .padding(.horizontal, KPSpacing.md)
             .padding(.vertical, KPSpacing.xs)
@@ -58,7 +57,11 @@ struct BossesView: View {
             }
             .accessibilityElement(children: .combine)
             if isOpen {
-                Button(isBeaten ? "Battle again" : "Battle \(boss.bot.shortName)") { router.route = .boss(boss) }.buttonStyle(.kpPrimary)
+                if let game = router.saved(.boss), game.botID == boss.id {
+                    ResumeBanner(game: game)
+                } else {
+                    Button(isBeaten ? "Battle again" : "Battle \(boss.bot.shortName)") { router.battle(boss, for: player) }.buttonStyle(.kpPrimary)
+                }
             } else {
                 HStack(spacing: 8) {
                     LockBadge(size: 28)

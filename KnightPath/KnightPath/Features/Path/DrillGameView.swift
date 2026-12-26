@@ -23,7 +23,7 @@ struct DrillGameView: View {
             KPBackdrop()
             if let payout {
                 SetDoneView(title: "Drill passed!", text: session.drill.title, stars: payout.rewards.stars, payout: payout) {
-                    router.continuePath(to: player.currentNode)
+                    router.continuePath(for: player)
                 }
             } else {
                 table

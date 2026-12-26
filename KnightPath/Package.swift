@@ -27,6 +27,8 @@ let package = Package(
                 "Engine",
                 "Features/Game/BotGameViewModel.swift",
                 "Features/Game/GameClock.swift",
+                "Features/Home/HomeStep.swift",
+                "Features/PassAndPlay/PassAndPlayMatch.swift",
                 "Features/Path/DrillCatalog.swift",
                 "Features/Path/DrillSession.swift",
                 "Features/Path/PathNode.swift",

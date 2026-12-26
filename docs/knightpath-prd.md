@@ -1,6 +1,7 @@
 # KnightPath — Product Requirements Document
 
-**Version:** 1.2 · **Platform:** iOS 17+ (SwiftUI) · **Status:** Draft for v1 build
+**Version:** 1.3 · **Platform:** iOS 17+ (SwiftUI) · **Status:** Draft for v1 build
+**v1.3 changes (December 2026):** Home is one card for what to play next plus three other ways to play. Daily puzzles, themes and missed puzzles all live in the Puzzles tab. Resigned games and Pass & Play don't pay. Every kind of game saves itself. Settings has its own screen.
 **v1.2 changes:** Design direction pivoted from dark "Nocturne Arcade" to light **"Daylight Kingdom"** (Duolingo-style bright game energy, royal purple + gold identity, classic green board for proven readability) — validated via Stitch/AI mockups of all 10 screens. Added asset production plan (three-bucket implementation model, ~75-asset inventory) — full details in companion doc *knightpath-asset-implementation-guide.md*.
 **v1.1 changes:** Mixed-node Path, mini-match drills, Pathy mascot/coach, competitive positioning — informed by Duolingo Chess analysis (their chess course is Duolingo's fastest-growing; validates the gamified-chess market)
 
@@ -124,7 +125,7 @@ One friendly character owns every *supportive* touchpoint (bots are opponents; P
 | Accuracy bonus (≥85%) | +50 | +25 |
 | No-hint bonus | +25 | +10 |
 | Path replay win | 20 | 15 |
-| Pass & Play (per player) | 15 | 5 |
+| Resigned game, sparring, Pass & Play | 0 | 0 |
 | Puzzle solved | 10 | 5 |
 | Drill node cleared | 30 | 20 |
 | Trophy node (chapter review) | 150 | 100 + chest |
@@ -191,10 +192,10 @@ celebrations: Lottie (confetti-burst, star-pop, level-up-ring, coin-rain, flame)
 **S2 Onboarding (3 pages)** — bright pages with illustrated heroes (bots-lineup, rewards burst); page 3 is a live 4×4 mini-board where the user drags a knight to a pulsing purple target square (Pathy points and coaches via speech bubble) → confetti burst → "Begin your Path" CTA activates.
 
 **S3 Home Hub**
-- Top bar: avatar + purple XP level ring, gold coin pill, streak flame; centered logo + "Your chess adventure awaits" strapline
-- Hero card (lavender bg.soft): "Continue Your Path" — next bot portrait, name, difficulty pips, chunky purple 3D "Challenge" CTA
-- Mode grid (2-col outlined cards, 3D icon per card): Pass & Play · Daily Puzzles (progress chip) · Practice · Boss Battles (locked, "Coming soon")
-- Bottom tab bar: Home · Path · Puzzles · Profile (purple active state)
+- Top bar: avatar + purple XP level ring, streak flame, gold coin pill, Settings gear
+- One card with one button for what's next: an unfinished game, a rival, a lesson, puzzles or a drill, or a replay once the path is finished
+- "Play your way": Spar with a Rival · Pass & Play · Boss Battles
+- Bottom tab bar: Home · Path · Puzzles · Profile (purple active state). Puzzles shows how many of today's are left
 
 **S4 The Path** — vertical scroll map on white/soft-lavender, dotted purple trail connecting **mixed nodes** (bot ⚔ / puzzle 🧩 / drill ⏱ / trophy 🏆, each visually distinct: bots = circular portraits, puzzles = purple square tiles, drills = stopwatch hexes, trophies = gold pedestal). Completed nodes show stars + green check, current node raised with purple glow ring, locked nodes are pale silhouettes ("???"). Chapter ribbon banner at top ("Chapter 1 — First Steps"); background decorated with faint lavender castle/flag/tree doodles and oversized ghost chess pieces — the "kingdom world" feel. Pathy idles near the current node, points at it on scroll-to. Tap bot node → intro card (portrait, flavor line, difficulty pips, weakness hint, best result, reward preview) → "Challenge" CTA; tap puzzle/drill → objective card → "Start."
 

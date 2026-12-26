@@ -10,13 +10,8 @@ import XCTest
 /// Hints in matches, practice and drills, and the saved game they must not disturb.
 @MainActor
 final class HintTests: XCTestCase {
+    private let shelf = GameShelf.forTest()
     private let ryansGame = SavedGame(botID: "ryan", playerColor: .white, moves: ["e2e4", "e7e5", "g1f3"], hintsUsed: 1, reviews: [], secondsUsed: [9, 4])
-
-    override func setUp() async throws {
-        let earlier = SavedGame.load()
-        addTeardownBlock { if let earlier { earlier.save() } else { SavedGame.clear() } }
-        SavedGame.clear()
-    }
 
     private func wait(_ tries: Int = 80, until isTrue: () -> Bool) async throws {
         for _ in 0..<tries where !isTrue() { try await Task.sleep(for: .milliseconds(50)) }
@@ -25,7 +20,7 @@ final class HintTests: XCTestCase {
     // MARK: - Matches
 
     func testAHintIsOnlyOfferedWhenItCanShow() async throws {
-        let model = BotGameViewModel(bot: BotRoster.rookieRyan)
+        let model = BotGameViewModel(bot: BotRoster.rookieRyan, shelf: shelf)
         model.start()
         XCTAssertTrue(model.canAskForHint)
         await model.hint()
@@ -47,7 +42,7 @@ final class HintTests: XCTestCase {
 
     func testAHintAfterComingBackAndAfterRunningOut() async throws {
         let model = BotGameViewModel(bot: BotRoster.rookieRyan, resuming: SavedGame(
-            botID: "ryan", playerColor: .white, moves: ["e2e4", "e7e5"], hintsUsed: 3, reviews: [], secondsUsed: []))
+            botID: "ryan", playerColor: .white, moves: ["e2e4", "e7e5"], hintsUsed: 3, reviews: [], secondsUsed: []), shelf: shelf)
         model.start()
         model.leave()
         model.start()
@@ -61,7 +56,7 @@ final class HintTests: XCTestCase {
     }
 
     func testAHintStillComesWhenTheStudyNeverRan() async {
-        let model = BotGameViewModel(bot: BotRoster.rookieRyan)
+        let model = BotGameViewModel(bot: BotRoster.rookieRyan, shelf: shelf)
         await model.hint()
         XCTAssertNotNil(model.hints.current)
     }
@@ -70,7 +65,7 @@ final class HintTests: XCTestCase {
 
     func testShowMeTakesTheMoveBackAndDrawsTheBetterOne() async throws {
         let model = BotGameViewModel(bot: BotRoster.rookieRyan, mode: .practice, resuming: SavedGame(
-            botID: "ryan", playerColor: .white, moves: ["e2e4", "e7e5", "d1h5", "b8c6"], hintsUsed: 0, reviews: [], secondsUsed: []))
+            botID: "ryan", playerColor: .white, moves: ["e2e4", "e7e5", "d1h5", "b8c6"], hintsUsed: 0, reviews: [], secondsUsed: []), shelf: shelf)
         model.start()
         let before = model.game.gameState.fen
         model.game.play(uci: "h5f7") // Loses the queen for a pawn.
@@ -147,36 +142,38 @@ final class HintTests: XCTestCase {
     // MARK: - The saved game
 
     func testPracticeLeavesTheSavedGameAlone() async {
-        ryansGame.save()
-        let resigned = BotGameViewModel(bot: BotRoster.fastFiona, mode: .practice)
+        shelf.save(ryansGame)
+        let stored = shelf.load(.path)
+        let resigned = BotGameViewModel(bot: BotRoster.fastFiona, mode: .practice, shelf: shelf)
         resigned.start()
         resigned.resign()
         resigned.leave()
-        XCTAssertEqual(SavedGame.load(), ryansGame)
-        let left = BotGameViewModel(bot: BotRoster.fastFiona, mode: .practice)
+        XCTAssertEqual(shelf.load(.path), stored)
+        let left = BotGameViewModel(bot: BotRoster.fastFiona, mode: .practice, shelf: shelf)
         left.start()
         left.game.play(uci: "e2e4")
         left.leave()
-        XCTAssertEqual(SavedGame.load(), ryansGame)
+        XCTAssertEqual(shelf.load(.path), stored)
     }
 
     func testAPathGameThatNeverStartedLeavesTheSavedGameAlone() async {
-        ryansGame.save()
-        let peek = BotGameViewModel(bot: BotRoster.fastFiona)
+        shelf.save(ryansGame)
+        let stored = shelf.load(.path)
+        let peek = BotGameViewModel(bot: BotRoster.fastFiona, shelf: shelf)
         peek.start()
         peek.leave()
-        XCTAssertEqual(SavedGame.load(), ryansGame)
+        XCTAssertEqual(shelf.load(.path), stored)
     }
 
     func testAFinishedPathGameIsNoLongerSaved() async throws {
-        ryansGame.save()
-        let resumed = BotGameViewModel(bot: BotRoster.rookieRyan, resuming: ryansGame)
+        shelf.save(ryansGame)
+        let resumed = BotGameViewModel(bot: BotRoster.rookieRyan, resuming: ryansGame, shelf: shelf)
         resumed.start()
         resumed.leave()
-        XCTAssertEqual(SavedGame.load()?.moves, ryansGame.moves, "kept while it's still on")
+        XCTAssertEqual(shelf.load(.path)?.moves, ryansGame.moves, "kept while it's still on")
         resumed.start()
         resumed.resign()
         resumed.leave()
-        XCTAssertNil(SavedGame.load())
+        XCTAssertNil(shelf.load(.path))
     }
 }

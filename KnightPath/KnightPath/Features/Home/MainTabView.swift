@@ -9,29 +9,28 @@ struct MainTabView: View {
             screen(sink: min(20, proxy.safeAreaInsets.bottom * 0.6))
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: router.opponent)
-        .alert("You have an unfinished game", isPresented: asksToReplace, presenting: router.replacement) { choice in
-            Button("Resume with \(choice.savedBot.shortName)") { router.resume(choice.saved, with: choice.savedBot) }
-            Button("Start a new game", role: .destructive) { router.begin(choice.newBot) }
-            Button("Not now", role: .cancel) {}
-        } message: { choice in
-            Text("You're on move \(choice.saved.moves.count / 2 + 1) against \(choice.savedBot.name). A new game takes its place.")
-        }
         .fullScreenCover(item: $router.route) { route in
             switch route {
             case .botGame(let bot, let mode, let color, let saved):
                 BotGameView(bot: bot, mode: mode, color: color, resuming: saved)
-            case .passAndPlay(let setup): PassAndPlayGameView(setup: setup)
+            case .passAndPlay(let setup, let saved): PassAndPlayGameView(setup: setup, resuming: saved)
             case .puzzleSet(let node): PuzzleSetView(node: node)
             case .drill(let node, let drill): DrillGameView(node: node, drill: drill)
             case .dailyPuzzle(let id): DailyPuzzlePlayer(firstID: id)
             case .puzzleRun(let run): PuzzleRunView(run: run)
-            case .boss(let boss): BotGameView(boss: boss)
+            case .boss(let boss, let saved): BotGameView(boss: boss, resuming: saved)
             }
         }
-    }
-
-    private var asksToReplace: Binding<Bool> {
-        Binding { router.replacement != nil } set: { if !$0 { router.replacement = nil } }
+        .sheet(isPresented: $router.showsSettings) { SettingsView() }
+        .kpDialog(item: $router.replacement) { choice in
+            KPDialog(art: choice.saved.bot.map { .rival($0) } ?? .picture("pathy-think"),
+                     title: "You have an unfinished game",
+                     message: "\(choice.saved.title), move \(choice.saved.moveNumber). A new game takes its place.", choices: [
+                .init("Resume Game", look: .primary) { router.resume(choice.saved) },
+                .init("Not now"),
+                .init("Abandon it and start new", look: .danger) { router.begin(choice.route) }
+            ])
+        }
     }
 
     /// `sink` is how far the tab bar settles into the strip around the home indicator.
@@ -42,7 +41,7 @@ struct MainTabView: View {
                 switch router.tab {
                 case .home: HomeView()
                 case .path: PathMapView()
-                case .puzzles: DailyPuzzlesView()
+                case .puzzles: PuzzlesView()
                 case .profile: ProfileView()
                 }
             }
@@ -64,7 +63,11 @@ struct MainTabView: View {
 
 struct KPTabBar: View {
     var sink: CGFloat = 0
+    @Environment(PlayerStore.self) private var player
     @Environment(AppRouter.self) private var router
+
+    /// Daily puzzles still to solve, shown on the Puzzles tab until they're done.
+    private var puzzlesLeft: Int { player.daily.left }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -74,7 +77,7 @@ struct KPTabBar: View {
                     HapticsService.shared.tick()
                 } label: { item(tab, isOn: router.tab == tab) }
                 .buttonStyle(.plain)
-                .accessibilityLabel(tab.title)
+                .accessibilityLabel(tab == .puzzles && puzzlesLeft > 0 ? "Puzzles, \(puzzlesLeft) left today" : tab.title)
                 .accessibilityAddTraits(router.tab == tab ? .isSelected : [])
             }
         }
@@ -96,6 +99,14 @@ struct KPTabBar: View {
         let ink = isOn ? KPColor.Brand.dark : KPColor.Text.faded
         return VStack(spacing: 3) {
             icon(tab).frame(height: 27)
+                .overlay(alignment: .topTrailing) {
+                    if tab == .puzzles, puzzlesLeft > 0 {
+                        Text("\(puzzlesLeft)").font(.system(size: 12, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                            .frame(width: 19, height: 19)
+                            .background { Circle().fill(KPColor.dangerText).overlay { Circle().strokeBorder(.white, lineWidth: 1.5).padding(-1.5) } }
+                            .offset(x: 13, y: -4)
+                    }
+                }
             Text(tab.title).kpText(.tiny, isOn ? KPColor.Brand.dark : KPColor.Text.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
         .foregroundStyle(ink)

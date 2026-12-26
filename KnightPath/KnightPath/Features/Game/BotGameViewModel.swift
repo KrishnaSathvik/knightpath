@@ -7,8 +7,17 @@ enum BotGameMode: Equatable, Sendable {
     case path
     /// Free play: unlimited hints and take-backs, with Pathy commenting.
     case practice
-    /// A boss battle: a path match with one rule bent, played in one sitting.
+    /// A boss battle: a path match with one rule bent.
     case boss
+
+    /// Where an unfinished one is kept.
+    var saveMode: GameMode {
+        switch self {
+        case .path: return .path
+        case .practice: return .practice
+        case .boss: return .boss
+        }
+    }
 }
 
 /// Pathy's note after a practice move.
@@ -44,8 +53,17 @@ final class BotGameViewModel {
     private(set) var isFindingHint = false
     /// Set once the game is over and its last move has been judged.
     private(set) var finished: GameResult?
+    /// What the game paid. Nil in practice, which doesn't pay.
+    private(set) var payout: PlayerProgress.Payout?
+    var isFlipped: Bool
 
     @ObservationIgnored var speechEnabled = true
+    /// Records the result and pays for it. Asked once per game, even if the screen has closed by then.
+    @ObservationIgnored var settle: ((BotGameViewModel, GameResult) -> PlayerProgress.Payout?)?
+    @ObservationIgnored private let shelf: GameShelf
+    /// Whether the saved game of this mode is this one, and not an earlier one.
+    @ObservationIgnored private var ownsSave: Bool
+    @ObservationIgnored private var isAbandoned = false
     @ObservationIgnored private let engine = MoveEngine()
     @ObservationIgnored private var turn: Task<Void, Never>?
     @ObservationIgnored private var speechTask: Task<Void, Never>?
@@ -53,22 +71,30 @@ final class BotGameViewModel {
     @ObservationIgnored private var outlook: Task<[EngineLine], Never>?
     @ObservationIgnored private var hasStarted = false
 
-    convenience init(boss: BossDefinition) { self.init(bot: boss.bot, mode: .boss, boss: boss) }
+    convenience init(boss: BossDefinition, resuming saved: SavedGame? = nil, shelf: GameShelf = .standard) {
+        self.init(bot: boss.bot, mode: .boss, resuming: saved, boss: boss, shelf: shelf)
+    }
 
     init(bot: BotDefinition, playerColor: PieceColor = .white, mode: BotGameMode = .path, resuming saved: SavedGame? = nil,
-         boss: BossDefinition? = nil) {
+         boss: BossDefinition? = nil, shelf: GameShelf = .standard) {
         self.bot = bot
         self.boss = boss
-        self.playerColor = saved?.playerColor ?? playerColor
+        let side = saved?.playerColor ?? playerColor
+        self.playerColor = side
         self.mode = mode
+        self.shelf = shelf
+        ownsSave = saved != nil
+        isFlipped = saved?.isFlipped ?? (side == .black)
         game = GameViewModel(fen: boss?.startFEN)
-        hints = HintSystem(limit: mode == .practice ? nil : 3, used: saved?.hintsUsed ?? 0)
+        hints = HintSystem(limit: mode == .practice ? nil : 3, used: saved?.hintsUsed ?? 0, extra: saved?.extraHints ?? 0)
         clock = GameClock(limit: nil, used: saved?.secondsUsed ?? [])
         if let saved {
             game.isSilent = true
             saved.moves.forEach { game.play(uci: $0) }
             game.isSilent = false
             reviews = saved.reviews
+            // The evaluation bar picks up where it was.
+            if let last = reviews.last { whiteChance = side == .white ? last.chanceAfter : 100 - last.chanceAfter }
         }
         game.playableSides = [self.playerColor]
         game.onMove = { [weak self] in self?.moved($0) }
@@ -80,12 +106,15 @@ final class BotGameViewModel {
     var playerWon: Bool { finished?.winner == playerColor }
     /// Moves the player has left to win, in a battle that counts them.
     var movesLeft: Int? {
-        boss?.moveLimit.map { limit in max(0, limit - game.gameState.history.filter { $0.color == playerColor }.count) }
+        boss?.moveLimit.map { max(0, $0 - movesPlayed) }
     }
+
+    /// The player's own moves so far.
+    var movesPlayed: Int { game.gameState.history.filter { $0.color == playerColor }.count }
 
     /// Call when the screen appears.
     func start() {
-        guard !hasStarted, finished == nil else { return }
+        guard !hasStarted, finished == nil, !isAbandoned else { return }
         hasStarted = true
         if let result = game.result { return ended(result) }
         if game.gameState.history.isEmpty { say(.start) }
@@ -93,17 +122,39 @@ final class BotGameViewModel {
         nextTurn()
     }
 
-    /// Call when the screen goes away. Keeps an unfinished path game for later.
+    /// Call when the screen or the app goes away. Keeps an unfinished game for later.
     func leave() {
         turn?.cancel()
         outlook?.cancel()
         clock.pause()
         hasStarted = false
+        save()
+    }
+
+    /// Throws an unfinished game away, with nothing won or lost.
+    func abandon() {
+        isAbandoned = true
+        leave()
+        forgetSave()
+    }
+
+    /// Runs after every move too, so a phone that dies keeps the game.
+    private func save() {
+        guard !game.phase.isOver, !isAbandoned else { return }
         let moves = game.gameState.history.map(\.uci)
-        // Practice and games that never got going leave an earlier saved game alone.
-        guard mode == .path, !game.phase.isOver, moves.count >= 2 else { return }
-        SavedGame(botID: bot.id, playerColor: playerColor, moves: moves, hintsUsed: hints.used, reviews: reviews,
-                  secondsUsed: [clock.used[.white] ?? 0, clock.used[.black] ?? 0]).save()
+        guard moves.count >= 2 else {
+            // A game that never got going leaves an earlier saved one alone.
+            return forgetSave()
+        }
+        ownsSave = true
+        shelf.save(SavedGame(mode: mode.saveMode, botID: boss?.id ?? bot.id, playerColor: playerColor, moves: moves, hintsUsed: hints.used,
+                             extraHints: hints.extra, reviews: reviews,
+                             secondsUsed: [clock.used[.white] ?? 0, clock.used[.black] ?? 0], isFlipped: isFlipped))
+    }
+
+    private func forgetSave() {
+        if ownsSave { shelf.clear(mode.saveMode) }
+        ownsSave = false
     }
 
     func resign() { game.apply(.resign(playerColor)) }
@@ -122,6 +173,8 @@ final class BotGameViewModel {
     func restart() {
         turn?.cancel()
         outlook?.cancel()
+        forgetSave()
+        payout = nil
         game.apply(.reset())
         hints.reset()
         clock.reset()
@@ -149,6 +202,7 @@ final class BotGameViewModel {
         hints.clear()
         coach = nil
         clock.start(game.currentPlayer)
+        save()
         nextTurn()
     }
 
@@ -177,7 +231,14 @@ final class BotGameViewModel {
         }
         guard fen == game.gameState.fen, game.phase == .playing, let best = lines.first else { return }
         hints.show(uci: best.move.uci)
+        save()
         HapticsService.shared.tick()
+    }
+
+    /// A hint bought with coins. Saved with the game, so leaving can't lose it.
+    func addHint() {
+        hints.addOne()
+        save()
     }
 
     // MARK: - Turns
@@ -203,6 +264,7 @@ final class BotGameViewModel {
     private func moved(_ move: PlayedMove) {
         hints.clear()
         clock.start(move.color.opposite)
+        if game.gameState.result == nil { save() }
         if move.color == playerColor {
             coach = nil
             let study = outlook
@@ -224,7 +286,7 @@ final class BotGameViewModel {
 
     private func ended(_ result: GameResult) {
         clock.pause()
-        if mode == .path { SavedGame.clear() }
+        forgetSave()
         if let cue = SoundCue.forEnding(result, player: playerColor) { SoundService.shared.playEnding(cue) }
         if result.winner == nil {
             closingLine = "A draw. Same time tomorrow?"
@@ -236,11 +298,16 @@ final class BotGameViewModel {
         speechTask?.cancel()
         mood = result.winner == nil ? .neutral : result.winner == playerColor ? .defeated : .taunt
         let pending = turn
-        Task { [weak self] in
+        let round = game.gameState
+        // Holds on to the match until it's settled, so closing the screen can't lose a result.
+        Task {
             // Let the last move be judged before the report opens.
             await pending?.value
+            guard round === game.gameState, finished == nil else { return }
+            if payout == nil { payout = settle?(self, result) }
             try? await Task.sleep(for: .milliseconds(700))
-            self?.finished = result
+            guard round === game.gameState, game.phase.isOver else { return }
+            finished = result
         }
     }
 
@@ -273,6 +340,7 @@ final class BotGameViewModel {
             wasCheckmate: mates
         )
         reviews.append(review)
+        save()
         whiteChance = playerColor == .white ? chanceAfter : 100 - chanceAfter
         if mode == .practice, !game.phase.isOver { coach = BotGameViewModel.note(for: review) }
     }

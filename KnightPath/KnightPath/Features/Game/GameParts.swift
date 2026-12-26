@@ -145,7 +145,7 @@ struct GameToolButton: View {
                                 .offset(x: 4, y: -2)
                         }
                     }
-                Text(label).kpText(.caption, KPColor.Text.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                Text(label).kpText(.caption, KPColor.Text.secondary).lineLimit(1).minimumScaleFactor(0.6)
             }
             .frame(maxWidth: .infinity)
         }

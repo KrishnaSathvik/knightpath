@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Version and the thanks the app owes, behind the gear on Profile.
+/// Version and the thanks the app owes, inside Settings.
 struct AboutSheet: View {
     var body: some View {
         ScrollView {
@@ -8,7 +8,7 @@ struct AboutSheet: View {
                 AssetPlaceholder("logo-shield", systemIcon: "shield.fill", height: 84)
                 VStack(spacing: 2) {
                     Text("KnightPath").kpText(.wordmark).accessibilityAddTraits(.isHeader)
-                    Text("Version \(version)").kpText(.caption, KPColor.Text.secondary)
+                    Text("Version \(Self.version)").kpText(.caption, KPColor.Text.secondary)
                 }
                 credit("Puzzles", "From the Lichess puzzle database, free for everyone under CC0.")
                 credit("Chess rules", "Checked by ChessKit.\n\n" + Self.chessKitLicense)
@@ -20,7 +20,7 @@ struct AboutSheet: View {
         .presentationBackground(.white)
     }
 
-    private var version: String {
+    static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
     }
 

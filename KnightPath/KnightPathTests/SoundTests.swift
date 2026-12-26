@@ -10,6 +10,7 @@ import XCTest
 /// Which sound each event gets. Nothing here listens to audio.
 @MainActor
 final class SoundTests: XCTestCase {
+    private let shelf = GameShelf.forTest()
     private final class Ear {
         var cues: [SoundCue] = []
         var files: [String] = []
@@ -80,18 +81,18 @@ final class SoundTests: XCTestCase {
         let scholarsMate = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6"]
         for (color, ending) in [(PieceColor.white, SoundCue.win), (.black, .loss)] {
             let saved = SavedGame(botID: "greg", playerColor: color, moves: scholarsMate, hintsUsed: 0, reviews: [], secondsUsed: [])
-            let model = BotGameViewModel(bot: BotRoster.greedyGreg, resuming: saved)
+            let model = BotGameViewModel(bot: BotRoster.greedyGreg, resuming: saved, shelf: shelf)
             let ear = listen()
             model.game.play(uci: "h5f7")
             try await afterEnding()
             XCTAssertEqual(ear.cues, [.capture, ending])
         }
         let ear = listen()
-        let resigned = BotGameViewModel(bot: BotRoster.greedyGreg)
+        let resigned = BotGameViewModel(bot: BotRoster.greedyGreg, shelf: shelf)
         resigned.resign()
         try await afterEnding()
         XCTAssertEqual(ear.cues, [.loss])
-        let drawn = BotGameViewModel(bot: BotRoster.greedyGreg)
+        let drawn = BotGameViewModel(bot: BotRoster.greedyGreg, shelf: shelf)
         drawn.game.apply(.agreeDraw)
         try await afterEnding()
         XCTAssertEqual(ear.cues, [.loss], "draws end quietly")

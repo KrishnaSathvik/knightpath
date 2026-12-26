@@ -140,7 +140,7 @@ struct DailyPuzzlePlayer: View {
 
     private func open(_ id: String) {
         guard let puzzle = player.dailyPuzzles.first(where: { $0.id == id }) else { return router.route = nil }
-        let new = PuzzleSession(puzzle: puzzle, showsLastMove: true)
+        let new = PuzzleSession(puzzle: puzzle, showsLastMove: true, hadMiss: player.daily.missed.contains(id))
         new.onMiss = { player.update { $0.missDaily(id) } }
         session = new
     }
@@ -173,7 +173,7 @@ struct PuzzleSetView: View {
             if let payout {
                 SetDoneView(title: isTrophy ? "Chapter complete!" : "\(node.title) done!",
                             text: "\(firstTries) of \(total) solved on the first try.", stars: payout.rewards.stars, payout: payout,
-                            firstStar: .seconds(1), art: isTrophy ? "icon-trophy-shield" : "hero-celebrate") { router.continuePath(to: player.currentNode) }
+                            firstStar: .seconds(1), art: isTrophy ? "icon-trophy-shield" : "hero-celebrate") { router.continuePath(for: player) }
             } else if let session {
                 PuzzleBoard(title: lesson == nil ? "\(node.title), \(index + 1) of \(total)" : "New idea",
                             session: session,
@@ -201,7 +201,7 @@ struct PuzzleSetView: View {
         if stop.isFinished { return finish() }
         lesson = stop.lessons.first.flatMap { PuzzleLesson.lesson(for: $0) }
         guard let id = lesson?.puzzleID ?? stop.currentID, let puzzle = PuzzleCatalog.puzzle(id: id) else { return router.route = nil }
-        let new = PuzzleSession(puzzle: puzzle, showsLastMove: true, isGuided: lesson != nil)
+        let new = PuzzleSession(puzzle: puzzle, showsLastMove: true, isGuided: lesson != nil, hadMiss: lesson == nil && stop.hasMissed)
         new.onMiss = { player.update { $0.missInStop(node.id) } }
         session = new
     }
@@ -247,13 +247,18 @@ struct PuzzleRunView: View {
             guard session == nil else { return }
             rating = player.daily.rating
             pile = player.missedPuzzles.count
-            next()
+            if let place = player.progress.puzzleRuns[run.id], let puzzle = PuzzleCatalog.puzzle(id: place.puzzleID) {
+                rating = place.rating
+                show(puzzle, hadMiss: place.hasMissed)
+            } else {
+                next()
+            }
         }
         .onChange(of: session?.status) { _, status in
             guard status == .solved, let session else { return }
             solved += 1
             rating = PuzzleRun.rating(after: rating, firstTry: !session.hadMiss)
-            news = player.update { $0.solveExtra(session.puzzle.id, firstTry: !session.hadMiss) }
+            news = player.update { $0.solveInRun(run) }
         }
     }
 
@@ -265,10 +270,15 @@ struct PuzzleRunView: View {
             if seen.isEmpty { router.route = nil } else { withAnimation(.spring) { isDone = true } }
             return
         }
+        player.update { $0.openRunPuzzle(puzzle.id, in: run, rating: rating) }
+        show(puzzle, hadMiss: false)
+    }
+
+    private func show(_ puzzle: PuzzleDefinition, hadMiss: Bool) {
         seen.insert(puzzle.id)
         news = nil
-        let new = PuzzleSession(puzzle: puzzle, showsLastMove: true)
-        new.onMiss = { player.update { $0.remember(missed: puzzle.id) } }
+        let new = PuzzleSession(puzzle: puzzle, showsLastMove: true, hadMiss: hadMiss)
+        new.onMiss = { player.update { $0.missInRun(run) } }
         session = new
     }
 }
