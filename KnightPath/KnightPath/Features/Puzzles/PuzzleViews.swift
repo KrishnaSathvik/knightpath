@@ -294,7 +294,8 @@ struct SetDoneView: View {
                 Spacer(minLength: 0)
                 AssetPlaceholder(art, systemIcon: "trophy.fill", height: 190)
                     .background { StarBurst(size: 170).opacity(0.6) }
-                Text(title).kpText(.hero).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                Text(title).kpText(.hero).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                 Text(text).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
                 if let stars {
                     StarReveal(stars: stars, size: 58, firstStar: firstStar, coins: payout.rewards.coins).padding(.vertical, KPSpacing.xs)

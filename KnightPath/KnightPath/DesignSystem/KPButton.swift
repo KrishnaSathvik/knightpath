@@ -9,6 +9,7 @@ struct KPButtonStyle: ButtonStyle {
     var look: Look = .primary
     var height: CGFloat = 54
     var fillsWidth = true
+    var sidePadding = KPSpacing.md
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -19,7 +20,7 @@ struct KPButtonStyle: ButtonStyle {
             .kpText(.button, ink)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .padding(.horizontal, KPSpacing.md)
+            .padding(.horizontal, sidePadding)
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: height)
             .background { face(shape) }
             .offset(y: drop)

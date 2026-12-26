@@ -187,7 +187,7 @@ struct PostGameView: View {
                 Text(title).font(.system(size: 16, weight: .bold, design: .rounded))
             }
         }
-        .buttonStyle(.kpSecondary)
+        .buttonStyle(KPButtonStyle(look: .secondary, height: 46, sidePadding: icon == nil ? KPSpacing.xxs : KPSpacing.md))
     }
 }
 
