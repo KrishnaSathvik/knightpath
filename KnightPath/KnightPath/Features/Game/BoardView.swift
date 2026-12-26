@@ -107,8 +107,8 @@ struct BoardView: View {
         }
         ForEach(game.unsafeSquares, id: \.self) { square in
             Image(systemName: "xmark")
-                .font(.system(size: cell * 0.26, weight: .black))
-                .foregroundStyle(KPColor.danger.opacity(0.75))
+                .font(.system(size: cell * 0.34, weight: .black))
+                .foregroundStyle(KPColor.danger.opacity(0.85))
                 .position(center(square, cell))
         }
         if let over = hovered(cell) { tint(KPColor.Board.selected, at: over, cell) }

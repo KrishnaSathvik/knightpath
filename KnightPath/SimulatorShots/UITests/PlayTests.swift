@@ -169,7 +169,7 @@ final class PlayTests: XCTestCase {
     private func turn(_ a: String, _ b: String) { move(a, b, pause: 1_500_000); flipped.toggle() }
 
     private func openTwoPlayer() {
-        app.launch(); sleep(5)
+        app.launchArguments = ["-demo", "home"]; app.launch(); sleep(5)
         press("Pass & Play", contains: true); sleep(1); snap("11-two-player-setup")
         press("Start Match", contains: true); sleep(1); _ = waitForBoard()
     }
@@ -231,7 +231,7 @@ final class PlayTests: XCTestCase {
         note("guided skewer solved = \(solve("23-skewer-lesson"))"); snap("23-skewer-why")
         press("My turn"); snap("24-before-their-move"); sleep(2)
         note("puzzle 1 solved = \(solve("25-puzzle", firstWrong: true))"); snap("25-puzzle-solved")
-        press("Close"); sleep(1); press("Pins & Skewers"); sleep(3); snap("26-back-in-the-stop")
+        press("Close"); sleep(2); snap("25c-path"); press("Pins & Skewers"); sleep(3); snap("26-back-in-the-stop")
         note("the stop kept its place = \(shows("2 of 3"))")
         note("puzzle 2 solved = \(solve("27-puzzle"))"); press("Next Puzzle"); sleep(2)
         note("puzzle 3 solved = \(solve("28-puzzle"))"); press("Finish"); sleep(4); snap("29-stop-done")

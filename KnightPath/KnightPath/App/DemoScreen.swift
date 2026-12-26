@@ -41,6 +41,7 @@ enum DemoScreen: String, CaseIterable {
             ["c1-ryan": 3, "c1-puzzle1": 3, "c1-fiona": 3, "c1-drill1": 3]
         }
         sample.nodeStars = finished
+        if self == .lesson { ["c1-greg", "c1-puzzle2", "c1-trophy", "c2-castle"].forEach { sample.nodeStars[$0] = 2 } }
         // Not played yet, so it opens with the practice run.
         if self == .drill { sample.nodeStars["c1-drill1"] = nil }
         if self == .practice { sample.missedPuzzles = PuzzleCatalog.all.prefix(3).map(\.id) }

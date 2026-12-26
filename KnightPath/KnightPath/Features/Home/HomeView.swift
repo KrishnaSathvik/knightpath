@@ -169,6 +169,7 @@ struct HomeView: View {
             .frame(minWidth: 48, minHeight: 44)
             Button("Resume") { router.resume(game, with: bot) }
                 .buttonStyle(KPButtonStyle(height: 38, fillsWidth: false))
+                .fixedSize()
         }
         .padding(KPSpacing.sm)
         .kpCard(KPColor.Background.gold, border: KPColor.Card.goldBorder)
