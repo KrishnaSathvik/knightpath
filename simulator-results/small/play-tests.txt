@@ -1,0 +1,10 @@
+Test Case '-[ShotTests.PlayTests test0NewPlayerPathGameAndPractice]' passed (168.107 seconds).
+Test Case '-[ShotTests.PlayTests test1bSkipAhead]' passed (36.789 seconds).
+Test Case '-[ShotTests.PlayTests test2TwoPlayerMate]' passed (32.458 seconds).
+Test Case '-[ShotTests.PlayTests test3TwoPlayerPromotion]' passed (37.151 seconds).
+Test Case '-[ShotTests.PlayTests test4ProfileGear]' passed (14.010 seconds).
+Test Case '-[ShotTests.PlayTests test5PuzzleStop]' passed (145.598 seconds).
+Test Case '-[ShotTests.PlayTests test6Drill]' passed (49.675 seconds).
+Test Case '-[ShotTests.PlayTests test7Bosses]' passed (108.919 seconds).
+Test Case '-[ShotTests.PlayTests test8KeepSolvingAndMissed]' passed (62.878 seconds).
+Test Case '-[ShotTests.PlayTests test9ReviewAndKing]' passed (45.922 seconds).

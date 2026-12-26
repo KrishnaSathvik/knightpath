@@ -1,0 +1,3 @@
+a4b74da90e2dabdbfe044f1de939a5d376b35ed6 Test branch: board size on small iPhones, skipped stops
+Xcode 26.6
+Build version 17F113
