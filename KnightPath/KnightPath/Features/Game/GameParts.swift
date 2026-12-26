@@ -41,7 +41,7 @@ struct PortraitFrame {
 
     private static let faces: [String: PortraitFrame] = [
         "ryan": PortraitFrame(center: 0.46, share: 1.02),
-        "fiona": PortraitFrame(center: 0.48, share: 1.04),
+        "fiona": PortraitFrame(center: 0.5, share: 1.08),
         "greg": PortraitFrame(center: 0.5, share: 0.97),
         "castle-king": PortraitFrame(center: 0.5, share: 0.8),
         "gwen": PortraitFrame(center: 0.59, share: 0.98),

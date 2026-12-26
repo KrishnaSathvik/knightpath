@@ -29,6 +29,8 @@ final class PlayerStore {
 
     /// A store on disk, or in memory if the phone won't give us one.
     static func onDisk() -> PlayerStore {
+        // A fresh install has no folder for the save file yet.
+        try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         let container = try? ModelContainer(for: PlayerProfile.self, configurations: ModelConfiguration("KnightPath"))
         return PlayerStore(container: container)
     }

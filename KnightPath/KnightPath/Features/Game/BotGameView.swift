@@ -85,7 +85,7 @@ struct BotGameView: View {
             HStack(alignment: .center, spacing: KPSpacing.sm) {
                 BotPortrait(bot: match.bot, mood: match.mood, size: 84)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(match.bot.name).kpText(.body).fontWeight(.bold)
+                    Text(match.bot.name).kpText(.body).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.7)
                     speech
                     CapturedRow(kinds: match.game.captures(by: them), side: us, lead: -lead)
                 }

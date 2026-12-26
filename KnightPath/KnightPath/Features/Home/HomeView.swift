@@ -88,7 +88,7 @@ struct HomeView: View {
                     line.frame(width: 22)
                 }
                 .padding(.top, 10)
-                Text(bot.name).kpText(.title, KPColor.Brand.deep).lineLimit(1).minimumScaleFactor(0.7)
+                Text(bot.name).kpText(.title, KPColor.Brand.deep).lineLimit(1).minimumScaleFactor(0.55).frame(maxWidth: 150, alignment: .leading)
                 HStack(spacing: 8) {
                     Text("Difficulty").kpText(.caption, KPColor.Text.secondary)
                     DifficultyPawns(tier: bot.tier)
@@ -108,7 +108,7 @@ struct HomeView: View {
         .padding(KPSpacing.md)
         .fixedSize(horizontal: false, vertical: true)
         .background(alignment: .bottomTrailing) {
-            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 188, height: 208, alignment: .bottomTrailing)
+            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 172, height: 208, alignment: .bottomTrailing)
                 .padding(.bottom, 75)
                 .accessibilityHidden(true)
         }

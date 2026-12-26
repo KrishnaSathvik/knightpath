@@ -22,11 +22,11 @@ struct PostGameView: View {
                 ScrollView {
                     VStack(spacing: 9) {
                         KPHeader()
-                        VStack(spacing: -22) {
+                        VStack(spacing: -13) {
                             BigWord(word: won ? "VICTORY" : isDraw ? "DRAW" : "DEFEAT", isGold: won).zIndex(0)
                             opponent.zIndex(1)
                         }
-                        if won { StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 72).padding(.top, -6) }
+                        if won { StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 70).padding(.top, -12) }
                         payRow
                         extras
                         highlights
@@ -48,9 +48,8 @@ struct PostGameView: View {
     private var opponent: some View {
         HStack(alignment: .center, spacing: 10) {
             AssetPlaceholder("bot-\(match.bot.id)-\((won ? BotMood.defeated : isDraw ? .neutral : .taunt).rawValue)", systemIcon: "person.fill",
-                             height: 130)
+                             height: 114)
                 .fixedSize()
-                .frame(height: 114, alignment: .bottom)
             KPBubble(text: match.closingLine, role: .label).padding(.top, 20)
         }
         .padding(.horizontal, KPSpacing.md)

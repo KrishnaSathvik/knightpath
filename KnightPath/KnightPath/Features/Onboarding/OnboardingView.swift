@@ -74,6 +74,8 @@ struct OnboardingView: View {
                 AssetPlaceholder("bot-tara-neutral", systemIcon: "person.fill", height: 222).offset(x: 82)
                 AssetPlaceholder("bot-greg-neutral", systemIcon: "person.fill", height: 176).offset(x: -10)
             }
+            .frame(maxWidth: .infinity)
+            .mask { LinearGradient(stops: [.init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
             .frame(maxHeight: .infinity)
             .overlay { SparkleField(spots: [(0.06, 0.2, 16), (0.94, 0.14, 13), (0.5, 0.08, 11)]) }
         }
