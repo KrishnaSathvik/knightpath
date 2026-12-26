@@ -31,7 +31,7 @@ enum BossRoster {
             weakness: "Open lines early. Quiet moves are his friends.",
             thinkingDelay: 0.6...1.3,
             book: .castleEarly,
-            style: BotStyle(depth: 4, milliseconds: 400, breadth: nil, looseness: 28, tolerance: 95, slipRate: 0.14, slipLimit: 320) {
+            style: BotStyle(depth: 3, milliseconds: 300, breadth: nil, looseness: 50, tolerance: 130, slipRate: 0.34, slipLimit: 500) {
                 ($0.castles ? 70 : 0) - ($0.opensOwnKing ? 25 : 0) - ($0.trades ? 10 : 0)
             },
             lines: BotLines(

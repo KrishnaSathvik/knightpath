@@ -97,7 +97,6 @@ struct DrillGameView: View {
         return hint.showsMove ? "Follow the arrow." : "Look at the glowing piece. Where should it go?"
     }
 
-    /// Time or moves left, as a hexagon that empties.
     @ViewBuilder
     private var counter: some View {
         if session.isGuided {
@@ -111,6 +110,7 @@ struct DrillGameView: View {
         }
     }
 
+    /// Time or moves left, as a hexagon that empties.
     private var allowance: some View {
         let isTimed = session.drill.timeLimitSeconds != nil
         let left = isTimed ? session.secondsLeft : session.movesLeft ?? 0
