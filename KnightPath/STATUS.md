@@ -1,6 +1,6 @@
 # Status, December 26, 2026
 
-Everything is on `main`. The `PHASE_*` files and `IMPLEMENTATION_SUMMARY.md` describe earlier versions and are kept as history.
+Everything is on `main`. The files in [`docs/history`](../docs/history) describe earlier versions and are kept as history.
 
 | Area | State |
 |---|---|

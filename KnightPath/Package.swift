@@ -15,7 +15,7 @@ let package = Package(
             name: "KnightPathLogic",
             dependencies: ["KnightEngine", .product(name: "ChessKit", package: "chesskit-swift")],
             path: "KnightPath",
-            exclude: ["Assets.xcassets", "Resources", "PrivacyInfo.xcprivacy"],
+            exclude: ["App/LaunchScreen.storyboard", "Assets.xcassets", "Resources", "PrivacyInfo.xcprivacy"],
             sources: [
                 "App/Services/HapticsService.swift",
                 "App/Services/SoundCue.swift",

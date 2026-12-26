@@ -31,11 +31,11 @@ KnightPath's answer: **opponents that feel human at every level.** Nine personal
 
 | Doc | Purpose |
 |---|---|
-| [`knightpath-prd.md`](knightpath-prd.md) | Product requirements v1.2 — features, bot configs, economy, UI/UX spec, architecture, 10-week plan |
-| [`knightpath-asset-implementation-guide.md`](knightpath-asset-implementation-guide.md) | The three-bucket model (pictures vs drawn in code), ~75-asset inventory, generation pipeline |
-| [`knightpath-stitch-prompts.md`](knightpath-stitch-prompts.md) | Design-tool prompt pack used to produce the screen mockups |
-| [`knightpath-cursor-prompts.md`](knightpath-cursor-prompts.md) | Phased implementation prompts + `.cursorrules` for the agent-assisted build |
-| `design-refs/` | Approved screen mockups (Home, Path, Game, Victory, Puzzles, etc.) |
+| [`docs/knightpath-prd.md`](docs/knightpath-prd.md) | Product requirements v1.2 — features, bot configs, economy, UI/UX spec, architecture, 10-week plan |
+| [`docs/knightpath-asset-implementation-guide.md`](docs/knightpath-asset-implementation-guide.md) | The three-bucket model (pictures vs drawn in code), ~75-asset inventory, generation pipeline |
+| [`docs/knightpath-stitch-prompts.md`](docs/knightpath-stitch-prompts.md) | Design-tool prompt pack used to produce the screen mockups |
+| [`docs/design-refs/`](docs/design-refs) | Approved screen mockups (Home, Path, Game, Victory, Puzzles, etc.) |
+| [`docs/history/`](docs/history) | Notes from earlier build phases, kept as history |
 
 ## Tech Stack
 
