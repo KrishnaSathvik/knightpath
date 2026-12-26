@@ -1,0 +1,2 @@
+Test Case '-[ShotTests.PlayTests test0NewPlayerPathGameAndPractice]' passed (157.638 seconds).
+Test Case '-[ShotTests.PlayTests test5PuzzleStop]' passed (156.502 seconds).

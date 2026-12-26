@@ -1,0 +1,23 @@
+onboarding: Begin is on after the knight moves = true
+clocks shown in an untimed game = false
+bot answers e4 with: a5, Black pawn after 3.0s
+game hint: d2 to d4
+bot answers the hinted move with: h5, Black pawn after 2.8s
+d1 takes on h5: bot answers h5, Black rook after 1.3s
+practice bot answers f3: d6, Black pawn after 2.8s
+Show me draws e2 to e4
+after Take Back the board has 16 white pieces
+the path game is still offered after practice = true
+resumed with the same position = true
+try again: followed the arrow = true
+try again is done = true
+the guided puzzle has a Hint button = false
+guided pin solved = true
+guided skewer solved = true
+25-puzzle: first hint lights h2
+puzzle 1 solved = true
+the stop kept its place = true
+27-puzzle: first hint lights d2
+puzzle 2 solved = true
+28-puzzle: first hint lights e5
+puzzle 3 solved = true
