@@ -7,6 +7,8 @@ enum BotGameMode: Equatable, Sendable {
     case path
     /// Free play: unlimited hints and take-backs, with Pathy commenting.
     case practice
+    /// A boss battle: a path match with one rule bent, played in one sitting.
+    case boss
 }
 
 /// Pathy's note after a practice move.
@@ -22,6 +24,7 @@ struct CoachNote: Equatable {
 @Observable
 final class BotGameViewModel {
     let bot: BotDefinition
+    let boss: BossDefinition?
     let playerColor: PieceColor
     let mode: BotGameMode
     let game: GameViewModel
@@ -50,12 +53,16 @@ final class BotGameViewModel {
     @ObservationIgnored private var outlook: Task<[EngineLine], Never>?
     @ObservationIgnored private var hasStarted = false
 
-    init(bot: BotDefinition, playerColor: PieceColor = .white, mode: BotGameMode = .path, resuming saved: SavedGame? = nil) {
+    convenience init(boss: BossDefinition) { self.init(bot: boss.bot, mode: .boss, boss: boss) }
+
+    init(bot: BotDefinition, playerColor: PieceColor = .white, mode: BotGameMode = .path, resuming saved: SavedGame? = nil,
+         boss: BossDefinition? = nil) {
         self.bot = bot
+        self.boss = boss
         self.playerColor = saved?.playerColor ?? playerColor
         self.mode = mode
-        game = GameViewModel()
-        hints = HintSystem(limit: mode == .path ? 3 : nil, used: saved?.hintsUsed ?? 0)
+        game = GameViewModel(fen: boss?.startFEN)
+        hints = HintSystem(limit: mode == .practice ? nil : 3, used: saved?.hintsUsed ?? 0)
         clock = GameClock(limit: nil, used: saved?.secondsUsed ?? [])
         if let saved {
             game.isSilent = true
@@ -71,6 +78,10 @@ final class BotGameViewModel {
     var isPlayersTurn: Bool { game.currentPlayer == playerColor }
     var accuracy: Double { AccuracyMath.gameAccuracy(reviews) }
     var playerWon: Bool { finished?.winner == playerColor }
+    /// Moves the player has left to win, in a battle that counts them.
+    var movesLeft: Int? {
+        boss?.moveLimit.map { limit in max(0, limit - game.gameState.history.filter { $0.color == playerColor }.count) }
+    }
 
     /// Call when the screen appears.
     func start() {
@@ -201,6 +212,8 @@ final class BotGameViewModel {
                 guard !Task.isCancelled else { return }
                 await self?.botTurn()
             }
+            // Mate on the very last move still wins.
+            if movesLeft == 0, game.gameState.result == nil { game.apply(.outOfMoves(playerColor)) }
         } else {
             if move.givesCheck { say(.check) } else if (move.captured?.points ?? 0) >= 3 || move.captured != nil && Bool.random() {
                 say(.capture)
@@ -239,7 +252,7 @@ final class BotGameViewModel {
         if mates {
             chanceAfter = 100
         } else if best.move.uci != move.uci {
-            if case .over = game.phase {
+            if game.gameState.result != nil {
                 chanceAfter = 50
             } else {
                 let replies = await engine.analyze(fen: move.fenAfter,
@@ -270,7 +283,7 @@ final class BotGameViewModel {
         defer { isThinking = false }
         let pause = Task { try? await Task.sleep(for: .seconds(Double.random(in: bot.thinkingDelay))) }
         let choice = await BotBrain(bot: bot).chooseMove(
-            fen: game.gameState.fen, moves: game.gameState.history.map(\.uci), earlier: earlierPositions, engine: engine
+            fen: game.gameState.fen, moves: boss?.startFEN == nil ? game.gameState.history.map(\.uci) : nil, earlier: earlierPositions, engine: engine
         )
         await pause.value
         guard !Task.isCancelled, !game.phase.isOver, !isPlayersTurn, let choice else { return }

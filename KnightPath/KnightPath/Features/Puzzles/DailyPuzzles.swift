@@ -38,6 +38,13 @@ struct DailyPuzzles: Codable, Equatable, Sendable {
         perfectDayClaimed = false
     }
 
+    /// Sets the difficulty to match what the player said about their chess. Only a day not begun gets new puzzles.
+    mutating func begin(rating: Int, pool: [PuzzleDefinition]) {
+        self.rating = rating
+        guard solved.isEmpty, missed.isEmpty, !pool.isEmpty else { return }
+        puzzleIDs = PuzzleCatalog.daily(day: day, rating: rating, from: pool).map(\.id)
+    }
+
     mutating func miss(_ id: String) {
         guard puzzleIDs.contains(id), !solved.contains(id) else { return }
         missed.insert(id)

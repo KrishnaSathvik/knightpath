@@ -105,6 +105,12 @@ struct BoardView: View {
                     .position(center(target, cell))
             }
         }
+        ForEach(game.unsafeSquares, id: \.self) { square in
+            Image(systemName: "xmark")
+                .font(.system(size: cell * 0.26, weight: .black))
+                .foregroundStyle(KPColor.danger.opacity(0.75))
+                .position(center(square, cell))
+        }
         if let over = hovered(cell) { tint(KPColor.Board.selected, at: over, cell) }
     }
 
@@ -229,6 +235,7 @@ struct BoardView: View {
         var words = square.notation
         if let piece = game.gameState.piece(at: square) { words += ", \(piece.side.name) \(piece.kind.spokenName)" }
         if game.legalMoves.contains(square) { words += ", can move here" }
+        if game.unsafeSquares.contains(square) { words += ", not safe for the king" }
         if let hint {
             if hint.from == square.notation { words += ", hint: move this piece" }
             if hint.showsMove, hint.to == square.notation { words += ", hint: move here" }

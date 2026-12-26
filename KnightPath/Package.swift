@@ -31,6 +31,8 @@ let package = Package(
                 "Features/Path/DrillSession.swift",
                 "Features/Path/PathNode.swift",
                 "Features/Puzzles/DailyPuzzles.swift",
+                "Features/PostGame/RetrySession.swift",
+                "Features/Puzzles/PuzzleLesson.swift",
                 "Features/Puzzles/PuzzleModels.swift",
                 "Features/Puzzles/PuzzleSession.swift",
                 "Persistence/BoardTheme.swift",

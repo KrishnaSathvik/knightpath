@@ -10,6 +10,7 @@ struct HomeView: View {
         case .main: home
         case .passAndPlay: PassAndPlaySetupView()
         case .practice: PracticeSetupView()
+        case .bosses: BossesView()
         }
     }
 
@@ -47,13 +48,16 @@ struct HomeView: View {
                 ModeCard(title: "Practice", art: "icon-practice", action: { router.homePage = .practice }) {
                     Text("Sharpen your skills").kpText(.caption, KPColor.Text.secondary)
                 }
-                ModeCard(title: "Boss Battles", art: "icon-boss", isLocked: true, action: {}) {
-                    Text("Coming soon").kpText(.caption, KPColor.Text.secondary)
+                ModeCard(title: "Boss Battles", art: "icon-boss", isLocked: !hasBoss, action: { router.homePage = .bosses }) {
+                    Text(hasBoss ? "\(player.progress.beatenBosses.count) of \(BossRoster.all.count) beaten" : "Pass \(BossRoster.theClock.stopsNeeded) path stops")
+                        .kpText(.caption, KPColor.Text.secondary)
                 }
             }
         }
         .padding(.horizontal, KPSpacing.md)
     }
+
+    private var hasBoss: Bool { player.stopsPassed >= BossRoster.theClock.stopsNeeded }
 
     private var dailyCount: some View {
         let done = player.daily.solved.count, total = max(1, player.daily.puzzleIDs.count)
@@ -108,7 +112,7 @@ struct HomeView: View {
         .padding(KPSpacing.md)
         .fixedSize(horizontal: false, vertical: true)
         .background(alignment: .bottomTrailing) {
-            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 172, height: 208, alignment: .bottomTrailing)
+            AssetPlaceholder("bot-\(bot.artID)-neutral", systemIcon: "person.fill", width: 172, height: 208, alignment: .bottomTrailing)
                 .padding(.bottom, 75)
                 .accessibilityHidden(true)
         }

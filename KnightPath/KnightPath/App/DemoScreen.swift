@@ -5,7 +5,8 @@ import SwiftUI
 /// Opens the app on one screen with sample progress, for screenshots:
 /// `xcrun simctl launch booted <bundle id> -demo victory`. Not in release builds.
 enum DemoScreen: String, CaseIterable {
-    case splash, onboarding, home, path, opponent, game, victory, puzzles, puzzle, passplay, match, practice, profile, drill, defeat, cast
+    case splash, onboarding, home, path, opponent, game, victory, puzzles, puzzle, passplay, match, practice, profile, drill, defeat, cast,
+         levels, lesson, bosses, clock, hoarder, review, run
 
     @MainActor static var requested: DemoScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -29,7 +30,7 @@ enum DemoScreen: String, CaseIterable {
         sample.wins = 82
         sample.puzzlesSolved = 34
         sample.recentAccuracy = [0.62, 0.71, 0.69, 0.83, 0.76, 0.84]
-        sample.hasOnboarded = self != .splash && self != .onboarding
+        sample.hasOnboarded = self != .splash && self != .onboarding && self != .levels
         let earlier = Self.bot.map { bot in PathData.allNodes.prefix { $0.botID != bot.id } }
         let finished: [String: Int] = if let earlier {
             Dictionary(uniqueKeysWithValues: earlier.map { ($0.id, 3) })
@@ -40,6 +41,7 @@ enum DemoScreen: String, CaseIterable {
             ["c1-ryan": 3, "c1-puzzle1": 3, "c1-fiona": 3, "c1-drill1": 3]
         }
         sample.nodeStars = finished
+        if self == .practice { sample.missedPuzzles = PuzzleCatalog.all.prefix(3).map(\.id) }
         sample.beatenBots = Set(finished.keys.compactMap { id in PathData.allNodes.first { $0.id == id }?.botID })
         sample.badges = [.firstVictory, .weekStreak, .chapterOne]
         if self == .victory || self == .defeat {
@@ -61,7 +63,13 @@ enum DemoScreen: String, CaseIterable {
         let router = AppRouter()
         let bot = Self.bot ?? BotRoster.greedyGreg
         switch self {
-        case .splash, .onboarding, .home, .cast: break
+        case .splash, .onboarding, .home, .cast, .levels: break
+        case .lesson: if let node = PathData.allNodes.first(where: { $0.id == "c2-puzzle1" }) { router.open(node) }
+        case .bosses: router.homePage = .bosses
+        case .clock: router.route = .boss(BossRoster.theClock)
+        case .hoarder: router.route = .boss(BossRoster.theHoarder)
+        case .run: router.route = .puzzleRun(.idea(.fork))
+        case .review: router.route = .botGame(bot, mode: .path, color: .white, resuming: Self.won)
         case .path: router.tab = .path
         case .opponent:
             router.tab = .path

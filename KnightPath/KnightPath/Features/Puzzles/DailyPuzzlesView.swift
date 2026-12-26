@@ -21,6 +21,9 @@ struct DailyPuzzlesView: View {
                             Text("Today's puzzles couldn't be loaded.").kpText(.body, KPColor.Text.secondary).padding(KPSpacing.lg)
                         }
                         perfectDay
+                        if player.daily.isFinished {
+                            Button("Keep solving") { router.route = .puzzleRun(.endless) }.buttonStyle(.kpPrimary)
+                        }
                     }
                 }
                 .padding(.horizontal, KPSpacing.md)

@@ -34,11 +34,13 @@ enum GameResult: Equatable, Sendable {
     case checkmate(winner: PieceColor)
     case resignation(winner: PieceColor)
     case timeout(winner: PieceColor)
+    /// A boss battle's move limit ran out.
+    case outOfMoves(winner: PieceColor)
     case draw(DrawReason)
 
     var winner: PieceColor? {
         switch self {
-        case .checkmate(let winner), .resignation(let winner), .timeout(let winner): return winner
+        case .checkmate(let winner), .resignation(let winner), .timeout(let winner), .outOfMoves(let winner): return winner
         case .draw: return nil
         }
     }
@@ -49,6 +51,7 @@ enum GameResult: Equatable, Sendable {
         case .checkmate(let winner): return "checkmate_\(winner.rawValue)"
         case .resignation(let winner): return "resignation_\(winner.rawValue)"
         case .timeout(let winner): return "timeout_\(winner.rawValue)"
+        case .outOfMoves(let winner): return "outOfMoves_\(winner.rawValue)"
         case .draw(let reason): return "draw_\(reason.rawValue)"
         }
     }

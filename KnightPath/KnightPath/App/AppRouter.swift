@@ -11,7 +11,7 @@ final class AppRouter {
     }
 
     /// Setup pages that sit inside the Home tab.
-    enum HomePage { case main, passAndPlay, practice }
+    enum HomePage { case main, passAndPlay, practice, bosses }
 
     /// Things that take over the whole screen.
     enum Route: Identifiable {
@@ -20,6 +20,8 @@ final class AppRouter {
         case puzzleSet(PathNode)
         case drill(PathNode, DrillDefinition)
         case dailyPuzzle(id: String)
+        case puzzleRun(PuzzleRun)
+        case boss(BossDefinition)
 
         var id: String {
             switch self {
@@ -27,6 +29,8 @@ final class AppRouter {
             case .passAndPlay: return "pass-and-play"
             case .puzzleSet(let node), .drill(let node, _): return node.id
             case .dailyPuzzle(let id): return "daily-\(id)"
+            case .puzzleRun(let run): return "run-\(run.id)"
+            case .boss(let boss): return boss.id
             }
         }
     }
@@ -60,7 +64,7 @@ final class AppRouter {
 
     func begin(_ bot: BotDefinition) {
         opponent = nil
-        route = .botGame(bot, mode: .path, color: .white, resuming: nil)
+        route = .botGame(bot, mode: .path, color: PathData.playerColor(against: bot.id), resuming: nil)
     }
 
     func resume(_ saved: SavedGame, with bot: BotDefinition) {

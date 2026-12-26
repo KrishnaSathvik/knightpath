@@ -28,11 +28,14 @@ struct OpponentCard: View {
         let hasBeaten = player.progress.beatenBots.contains(bot.id)
         let pay = RewardCalculator.botGame(tier: bot.tier, won: true, alreadyBeaten: hasBeaten, accuracy: 0, hintsUsed: 1, firstWinToday: false)
         return VStack(spacing: KPSpacing.xs) {
-            AssetPlaceholder("bot-\(bot.id)-neutral", systemIcon: "person.fill", width: 236, height: 194, alignment: .bottom)
+            AssetPlaceholder("bot-\(bot.artID)-neutral", systemIcon: "person.fill", width: 236, height: 194, alignment: .bottom)
                 .frame(maxWidth: .infinity)
                 .overlay { SparkleField(spots: [(0.04, 0.62, 13), (0.92, 0.36, 13), (0.97, 0.58, 11)]) }
                 .padding(.top, -46)
             Text(bot.name).kpText(.hero).lineLimit(1).minimumScaleFactor(0.6).padding(.bottom, -4)
+            if PathData.playerColor(against: bot.id) == .black {
+                Text("You play Black").kpText(.caption, KPColor.Brand.dark).fontWeight(.bold)
+            }
             Text(bot.flavor).kpText(.caption, KPColor.Text.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 7) {
                 row("Difficulty") { difficulty }

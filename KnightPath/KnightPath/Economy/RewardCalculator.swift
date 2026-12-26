@@ -43,6 +43,15 @@ enum RewardCalculator {
         return total
     }
 
+    /// Pay for a boss battle. The prize comes once.
+    static func boss(_ boss: BossDefinition, won: Bool, alreadyBeaten: Bool, accuracy: Double, hintsUsed: Int, firstWinToday: Bool) -> Rewards {
+        guard won else { return Rewards(xp: 25 * boss.bot.tier, coins: 10) }
+        var total = alreadyBeaten ? Rewards(xp: 20, coins: 15) : boss.prize
+        if firstWinToday { total = total + firstWinOfDay }
+        total.stars = stars(accuracy: accuracy, hintsUsed: hintsUsed)
+        return total
+    }
+
     /// Stars for a puzzle set, by how many were solved without a miss.
     static func puzzleSetStars(firstTry: Int, total: Int) -> Int {
         guard total > 0 else { return 0 }

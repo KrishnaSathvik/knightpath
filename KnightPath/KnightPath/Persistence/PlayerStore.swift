@@ -42,9 +42,13 @@ final class PlayerStore {
     var streak: Int { progress.daily.streak }
     var daily: DailyPuzzles { progress.daily }
     var levelProgress: Double { Double(progress.xp) / Double(LevelCurve.cost(of: progress.level)) }
-    var nodeStates: [String: NodeState] { PathRules.states(stars: progress.nodeStars) }
-    var nextBot: BotDefinition { PathRules.nextBot(stars: progress.nodeStars) }
-    var currentNode: PathNode? { PathRules.currentNode(stars: progress.nodeStars) }
+    var nodeStates: [String: NodeState] { PathRules.states(stars: progress.nodeStars, start: progress.startNode) }
+    var nextBot: BotDefinition { PathRules.nextBot(stars: progress.nodeStars, start: progress.startNode) }
+    var currentNode: PathNode? { PathRules.currentNode(stars: progress.nodeStars, start: progress.startNode) }
+    var practiceBots: [BotDefinition] { PathRules.practiceBots(stars: progress.nodeStars, start: progress.startNode) }
+    var stopsPassed: Int { PathRules.stopsPassed(stars: progress.nodeStars, start: progress.startNode) }
+    /// Missed puzzles still in the app.
+    var missedPuzzles: [String] { progress.missedPuzzles.filter { PuzzleCatalog.puzzle(id: $0) != nil } }
 
     var dailyPuzzles: [PuzzleDefinition] {
         progress.daily.puzzleIDs.compactMap { id in PuzzleCatalog.all.first { $0.id == id } }

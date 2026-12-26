@@ -39,7 +39,8 @@ struct RootView: View {
 
     private var firstPage: Int {
         #if DEBUG
-        if DemoScreen.requested == .onboarding { return 2 }
+        if DemoScreen.requested == .onboarding { return 3 }
+        if DemoScreen.requested == .levels { return 2 }
         #endif
         return 0
     }
@@ -58,7 +59,14 @@ struct RootView: View {
                 }
                     .transition(.opacity)
             } else if !player.progress.hasOnboarded {
-                OnboardingView(page: firstPage) { withAnimation { player.update { $0.hasOnboarded = true } } }
+                OnboardingView(page: firstPage) { level in
+                    withAnimation {
+                        player.update {
+                            $0.begin(as: level, pool: PuzzleCatalog.all)
+                            $0.hasOnboarded = true
+                        }
+                    }
+                }
                     .transition(.opacity)
             } else {
                 MainTabView().transition(.opacity)
