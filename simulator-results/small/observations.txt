@@ -1,0 +1,27 @@
+onboarding: Begin is on after the knight moves = true
+MISSING: button Next
+two players, fool's mate: result shown = true
+promotion: a8 is now a8, White queen
+gear on Profile: version shown = true
+the guided puzzle has a Hint button = false
+guided pin solved = true
+guided skewer solved = true
+25-puzzle: first hint lights c8
+puzzle 1 solved = true
+MISSING: button Pins & Skewers
+the stop kept its place = false
+MISSING: a board with 64 squares
+puzzle 2 solved = false
+MISSING: button Next Puzzle
+MISSING: a board with 64 squares
+puzzle 3 solved = false
+MISSING: button Finish
+guided drill finished after 7 arrows = true
+drill hint: d1 to d7
+the clock says why = true
+the hoarder answers e4 with: d4, Black knight after 3.0s
+the clock answers e4 with: e5, Black pawn after 3.1s
+52-extra: first hint lights g6
+extra puzzle solved = true
+try again: followed the arrow = true
+try again is done = true
