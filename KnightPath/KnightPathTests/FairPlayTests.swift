@@ -34,7 +34,7 @@ final class PathOrderTests: XCTestCase {
             }
         }
         check(player, is: nil, "finished")
-        XCTAssertEqual(HomeStep.next(for: player, saved: []), .practice)
+        XCTAssertEqual(HomeStep.next(for: player, saved: []), .boss(BossRoster.theClock), "then the bosses")
         XCTAssertEqual(player.stopsPassed, PathData.allNodes.count)
         XCTAssertTrue(PathData.allNodes.allSatisfy(player.isOpen), "everything stays open to replay")
     }
@@ -78,6 +78,7 @@ final class PathOrderTests: XCTestCase {
     func testAFinishedPathOffersTheMissingStars() {
         var player = PlayerProgress()
         PathData.allNodes.forEach { player.nodeStars[$0.id] = 3 }
+        BossRoster.all.forEach { player.beatenBosses.insert($0.id) }
         player.nodeStars["c2-gwen"] = 1
         XCTAssertEqual(HomeStep.next(for: player, saved: []).node?.id, "c2-gwen")
         XCTAssertEqual(HomeStep.next(for: player, saved: []).action, "Replay for Stars")

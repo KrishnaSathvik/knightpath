@@ -7,7 +7,7 @@ import SwiftUI
 enum DemoScreen: String, CaseIterable {
     case splash, onboarding, home, path, opponent, game, victory, puzzles, puzzle, passplay, match, practice, profile, drill, defeat, cast,
          levels, lesson, bosses, clock, hoarder, review, run, alldone, clockwon, clocklost, hoarderwon, kingwalk,
-         settings, resume, finished
+         settings, resume, finished, returned, frozen
 
     @MainActor static var requested: DemoScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -61,6 +61,8 @@ enum DemoScreen: String, CaseIterable {
         }
         sample.daily.addFreeze()
         sample.daily.addFreeze()
+        if self == .returned { sample.streakNews = .ended(days: 13) }
+        if self == .frozen { sample.streakNews = .saved(days: 13, freezes: 1) }
         return PlayerStore(progress: sample)
     }
 
@@ -71,7 +73,7 @@ enum DemoScreen: String, CaseIterable {
         let router = AppRouter(shelf: shelf)
         let bot = Self.bot ?? BotRoster.greedyGreg
         switch self {
-        case .splash, .onboarding, .home, .cast, .levels, .resume, .finished: break
+        case .splash, .onboarding, .home, .cast, .levels, .resume, .finished, .returned, .frozen: break
         case .settings: router.showsSettings = true
         case .kingwalk: router.route = .boss(Self.staged(BossRoster.theHoarder, moves: nil, fen: "4k3/8/8/8/8/8/r7/4K2R w - - 0 1"), resuming: nil)
         case .lesson:

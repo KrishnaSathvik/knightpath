@@ -150,8 +150,10 @@ final class AppRouter {
     }
 
     /// Back to the path from a finished stop. Shows the next opponent if one is up.
+    /// With the whole path done, Home says what's left.
     func continuePath(for player: PlayerStore) {
         route = nil
+        guard player.currentNode != nil else { return open(.home) }
         open(.path)
         guard let node = player.currentNode, node.botID != nil else { return }
         Task {

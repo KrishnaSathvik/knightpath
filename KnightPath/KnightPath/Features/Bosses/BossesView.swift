@@ -10,6 +10,8 @@ struct BossesView: View {
             VStack(spacing: KPSpacing.sm) {
                 PageTitle(title: "Boss Battles", subtitle: "One rule is different. The prize is big.") { router.homePage = .main }
                 ForEach(BossRoster.all) { boss in card(boss, isOpen: player.progress.canBattle(boss)) }
+                Text(MatchStars.explanation).kpText(.caption, KPColor.Text.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, KPSpacing.md)
             .padding(.vertical, KPSpacing.xs)
@@ -46,6 +48,7 @@ struct BossesView: View {
             }
             .padding(10)
             .kpCard(KPColor.Background.gold, border: KPColor.Card.goldBorder, radius: KPRadius.md)
+            if isOpen { StarGoals(stars: player.progress.stars(against: boss)) }
             HStack(spacing: KPSpacing.md) {
                 if isBeaten {
                     Text("Prize won").kpText(.label, KPColor.successText)

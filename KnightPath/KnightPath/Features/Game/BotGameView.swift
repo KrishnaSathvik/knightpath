@@ -238,14 +238,15 @@ struct BotGameView: View {
         let won = result.winner == match.playerColor
         var resigned = false
         if case .resignation = result { resigned = true }
-        return player.update { progress -> PlayerProgress.Payout? in
+        return player.finish { progress -> PlayerProgress.Payout? in
             if let boss = match.boss {
-                return progress.finishBoss(boss, won: won, accuracy: match.accuracy, hintsUsed: match.hints.used, today: PlayerStore.today,
+                return progress.finishBoss(boss, won: won, accuracy: match.accuracy, hintsUsed: match.hints.used,
+                                           blunders: match.stars.blunders, today: PlayerStore.today,
                                            resigned: resigned, movesPlayed: match.movesPlayed)
             }
             guard match.mode == .path else { return nil }
             return progress.finishBotGame(bot: match.bot, won: won, accuracy: match.accuracy, hintsUsed: match.hints.used,
-                                          today: PlayerStore.today, resigned: resigned, movesPlayed: match.movesPlayed)
+                                          blunders: match.stars.blunders, today: PlayerStore.today, resigned: resigned, movesPlayed: match.movesPlayed)
         }
     }
 }

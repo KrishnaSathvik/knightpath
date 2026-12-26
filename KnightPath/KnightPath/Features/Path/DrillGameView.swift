@@ -23,7 +23,9 @@ struct DrillGameView: View {
         ZStack {
             KPBackdrop()
             if let payout {
-                SetDoneView(title: "Drill passed!", text: session.drill.title, stars: payout.rewards.stars, payout: payout) {
+                let end = StopEnding(node: node, payout: payout, player: player.progress)
+                SetDoneView(title: end.title, text: session.drill.title + end.news, stars: payout.rewards.stars, payout: payout,
+                            buttonTitle: end.button) {
                     router.continuePath(for: player)
                 }
             } else {
@@ -50,13 +52,16 @@ struct DrillGameView: View {
             guard case .passed(let stars) = outcome else { return }
             Task {
                 try? await Task.sleep(for: .milliseconds(800))
-                var pay = player.update { $0.finishNode(node, stars: stars) }
+                var pay = player.finish { $0.finishNode(node, stars: stars) }
                 if session.isGuided { return withAnimation(.spring) { firstPay = pay } }
                 if let firstPay {
                     pay.rewards.xp += firstPay.rewards.xp
                     pay.rewards.coins += firstPay.rewards.coins
                     pay.newBadges = firstPay.newBadges + pay.newBadges
                     pay.newLevel = pay.newLevel ?? firstPay.newLevel
+                    pay.streak = firstPay.streak ?? pay.streak
+                    pay.streakBonus = firstPay.streakBonus ?? pay.streakBonus
+                    pay.openedBoss = firstPay.openedBoss
                 }
                 withAnimation(.spring) { payout = pay }
             }

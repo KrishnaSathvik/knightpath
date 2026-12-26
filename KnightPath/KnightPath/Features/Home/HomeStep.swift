@@ -8,16 +8,21 @@ enum HomeStep: Equatable {
     case lesson(PathNode)
     case puzzles(PathNode, solved: Int, total: Int)
     case drill(PathNode, isUnderway: Bool)
+    /// The path is finished, and this boss isn't beaten or still has stars to win.
+    case boss(BossDefinition)
     /// The path is finished, and this stop still has stars to win.
     case replay(PathNode, stars: Int)
-    /// The path is finished with every star.
+    /// The path and the bosses are finished, with every star.
     case practice
 
     static func next(for player: PlayerProgress, saved: [SavedGame]) -> HomeStep {
         if let game = saved.first { return .resume(game) }
         guard let node = player.currentNode else {
+            // Someone new comes before anything played again.
+            if let boss = BossRoster.all.first(where: { !player.beatenBosses.contains($0.id) }) { return .boss(boss) }
             let weakest = PathData.allNodes.map { ($0, player.nodeStars[$0.id] ?? 0) }.min { $0.1 < $1.1 }
             if let (node, stars) = weakest, stars < 3 { return .replay(node, stars: stars) }
+            if let boss = BossRoster.all.first(where: { player.stars(against: $0) < 3 }) { return .boss(boss) }
             return .practice
         }
         switch node.type {
@@ -40,7 +45,7 @@ enum HomeStep: Equatable {
     var node: PathNode? {
         switch self {
         case .rival(let node, _), .lesson(let node), .puzzles(let node, _, _), .drill(let node, _), .replay(let node, _): return node
-        case .resume, .practice: return nil
+        case .resume, .boss, .practice: return nil
         }
     }
 
@@ -52,6 +57,7 @@ enum HomeStep: Equatable {
         case .lesson: return "Start Lesson"
         case .puzzles: return "Solve Puzzles"
         case .drill(_, let isUnderway): return isUnderway ? "Continue Practice" : "Start Practice"
+        case .boss(let boss): return "Battle \(boss.bot.shortName)"
         case .replay: return "Replay for Stars"
         case .practice: return "Spar with a Rival"
         }

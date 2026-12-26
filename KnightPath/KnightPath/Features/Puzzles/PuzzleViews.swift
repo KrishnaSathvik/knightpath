@@ -121,7 +121,7 @@ struct DailyPuzzlePlayer: View {
             KPBackdrop()
             if showsDone, let payout {
                 SetDoneView(title: payout.isPerfectDay ? "Perfect Day!" : "All five done!",
-                            text: "\(player.streak) day streak. Five new ones come tomorrow.", stars: nil, payout: payout,
+                            text: "Five new ones come tomorrow.", stars: nil, payout: payout,
                             extraTitle: "Keep solving", onExtra: { router.route = .puzzleRun(.endless) }) { router.route = nil }
             } else if let session {
                 PuzzleBoard(title: "Puzzle \(number(session.puzzle.id))", session: session,
@@ -171,9 +171,10 @@ struct PuzzleSetView: View {
         ZStack {
             KPBackdrop()
             if let payout {
-                SetDoneView(title: isTrophy ? "Chapter complete!" : "\(node.title) done!",
-                            text: "\(firstTries) of \(total) solved on the first try.", stars: payout.rewards.stars, payout: payout,
-                            firstStar: .seconds(1), art: isTrophy ? "icon-trophy-shield" : "hero-celebrate") { router.continuePath(for: player) }
+                let end = StopEnding(node: node, payout: payout, player: player.progress)
+                SetDoneView(title: end.title, text: "\(firstTries) of \(total) solved on the first try." + end.news,
+                            stars: payout.rewards.stars, payout: payout, firstStar: .seconds(1),
+                            art: isTrophy ? "icon-trophy-shield" : "hero-celebrate", buttonTitle: end.button) { router.continuePath(for: player) }
             } else if let session {
                 PuzzleBoard(title: lesson == nil ? "\(node.title), \(index + 1) of \(total)" : "New idea",
                             session: session,
@@ -208,7 +209,7 @@ struct PuzzleSetView: View {
 
     private func finish() {
         let stars = RewardCalculator.puzzleSetStars(firstTry: firstTries, total: total)
-        withAnimation(.spring) { payout = player.update { $0.finishNode(node, stars: stars) } }
+        withAnimation(.spring) { payout = player.finish { $0.finishNode(node, stars: stars) } }
         SoundService.shared.play(.win)
     }
 }
@@ -283,6 +284,38 @@ struct PuzzleRunView: View {
     }
 }
 
+/// The words that close a stop: what was finished, and who or what comes next.
+struct StopEnding {
+    let node: PathNode
+    let payout: PlayerProgress.Payout
+    let player: PlayerProgress
+
+    private var chapter: Int { PathData.chapter(ofNode: node.id)?.id ?? 1 }
+    private var nextRival: BotDefinition? { player.currentNode?.botID.flatMap(BotRoster.bot(withId:)) }
+
+    var title: String {
+        if payout.finishesPath { return "Path complete!" }
+        if node.type == .trophy { return payout.isFirstPass ? "Chapter \(chapter) complete!" : "Chapter \(chapter) Trophy" }
+        if case .drill = node.type { return "Drill passed!" }
+        return "\(node.title) done!"
+    }
+
+    /// Follows the score, so it starts with a break.
+    var news: String {
+        if payout.finishesPath {
+            let stars = PathData.allNodes.reduce(0) { $0 + (player.nodeStars[$1.id] ?? 0) }
+            return "\n\nAll \(PathData.allNodes.count) stops, with \(stars) of \(PathData.allNodes.count * 3) stars."
+        }
+        guard node.type == .trophy, payout.isFirstPass, let next = PathData.chapters.first(where: { $0.id == chapter + 1 }) else { return "" }
+        return "\n\nChapter \(next.id), \(next.name), is open."
+    }
+
+    var button: String {
+        if player.currentNode == nil { return "What's Next" }
+        return nextRival.map { "Meet \($0.shortName)" } ?? "Continue"
+    }
+}
+
 /// The celebration after a set, a drill or a full day.
 struct SetDoneView: View {
     let title: String
@@ -306,7 +339,7 @@ struct SetDoneView: View {
                     .background { StarBurst(size: 170).opacity(0.6) }
                 Text(title).kpText(.hero).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(text).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
+                Text(text).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 if let stars {
                     StarReveal(stars: stars, size: 58, firstStar: firstStar, coins: payout.rewards.coins).padding(.vertical, KPSpacing.xs)
                 }

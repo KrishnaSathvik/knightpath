@@ -27,7 +27,7 @@ enum BadgeKind: String, CaseIterable, Codable, Sendable {
     var howToEarn: String {
         switch self {
         case .firstVictory: return "Win a game on the path"
-        case .weekStreak: return "Finish the daily puzzles 7 days in a row"
+        case .weekStreak: return "Keep a 7-day streak"
         case .chapterOne: return "Win the chapter 1 trophy"
         case .tacticalMaster: return "Beat Tactic Tara"
         case .puzzleSolver: return "Solve 50 puzzles"

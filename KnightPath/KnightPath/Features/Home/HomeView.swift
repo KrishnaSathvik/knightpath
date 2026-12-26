@@ -20,6 +20,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: isShort ? 10 : KPSpacing.md) {
                 KPHeader(showsSettings: true)
                 Group {
+                    if let news = player.progress.streakNews { StreakNewsCard(news: news) }
                     HomeStepCard(step: HomeStep.next(for: player.progress, saved: router.saved), isShort: isShort)
                     Text("Play your way").kpText(.heading).accessibilityAddTraits(.isHeader).padding(.top, isShort ? 0 : KPSpacing.xxs)
                     VStack(spacing: isShort ? 7 : 10) {
@@ -83,6 +84,8 @@ struct HomeStepCard: View {
                 }
             }
             .frame(maxWidth: showsArt ? 186 : .infinity, minHeight: isShort ? 116 : 132, alignment: .leading)
+            if case .rival(_, let bot) = step { StarGoals(stars: player.stars(for: bot), size: isShort ? 20 : 24) }
+            if case .boss(let boss) = step { StarGoals(stars: player.progress.stars(against: boss), size: isShort ? 20 : 24) }
             if let node = step.node, let place = place(of: node) { place }
             Button(step.action, action: go).buttonStyle(.kpPrimary)
             if case .resume(let game) = step {
@@ -111,6 +114,7 @@ struct HomeStepCard: View {
         case .rival(_, let bot): router.challenge(bot, for: player)
         case .lesson(let node), .puzzles(let node, _, _), .drill(let node, _), .replay(let node, _):
             router.open(node, for: player)
+        case .boss(let boss): router.battle(boss, for: player)
         case .practice: router.homePage = .sparring
         }
     }
@@ -124,7 +128,7 @@ struct HomeStepCard: View {
         case .lesson: return "Learn something new"
         case .puzzles(let node, _, _): return node.type == .trophy ? "Win the trophy" : "Your next stop"
         case .drill(_, let isUnderway): return isUnderway ? "Unfinished drill" : "Your next drill"
-        case .replay, .practice: return "Path complete!"
+        case .boss, .replay, .practice: return "Path complete!"
         }
     }
 
@@ -132,6 +136,7 @@ struct HomeStepCard: View {
         switch step {
         case .resume(let game): return game.title
         case .rival(_, let bot): return bot.name
+        case .boss(let boss): return boss.bot.name
         case .puzzles(let node, _, _) where node.type == .trophy:
             return "Chapter\u{a0}\(PathData.chapter(ofNode: node.id)?.id ?? 1) Trophy"
         case .replay(let node, _) where node.type == .trophy:
@@ -152,6 +157,7 @@ struct HomeStepCard: View {
         case .drill(let node, _):
             guard case .drill(let id) = node.type else { return "" }
             return DrillCatalog.drill(id: id)?.objective ?? ""
+        case .boss(let boss): return boss.rule
         case .replay: return "Go back for the stars you're missing"
         case .practice: return "Keep sharp against any rival"
         }
@@ -182,6 +188,7 @@ struct HomeStepCard: View {
         case .resume(let game):
             if let bot = game.bot { portrait(bot) } else { picture("icon-passplay", 104) }
         case .rival(_, let bot): portrait(bot)
+        case .boss(let boss): portrait(boss.bot)
         case .lesson: picture("pathy-teach", 150)
         case .puzzles(let node, _, _): node.type == .trophy ? picture("icon-trophy-shield", 124) : picture("icon-puzzles", 116)
         case .drill: picture("icon-practice", 116)
@@ -197,6 +204,26 @@ struct HomeStepCard: View {
 
     private func picture(_ name: String, _ height: CGFloat) -> some View {
         AssetPlaceholder(name, systemIcon: "crown.fill", height: isShort ? height * 0.86 : height).frame(width: 140, height: isShort ? 128 : 146)
+    }
+}
+
+/// What happened to the streak while the player was away.
+private struct StreakNewsCard: View {
+    let news: StreakNews
+
+    var body: some View {
+        HStack(spacing: KPSpacing.sm) {
+            if case .saved = news { AssetPlaceholder("icon-freeze", systemIcon: "snowflake", size: 38) } else { FlameView(size: 36, isLit: false) }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(news.title).kpText(.label)
+                Text(news.text).kpText(.caption, KPColor.Text.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(KPSpacing.sm)
+        .kpCard(KPColor.Background.gold, border: KPColor.Card.goldBorder)
+        .accessibilityElement(children: .combine)
     }
 }
 

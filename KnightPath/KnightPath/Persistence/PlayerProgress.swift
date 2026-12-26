@@ -31,6 +31,10 @@ struct PlayerProgress: Codable, Equatable, Sendable {
     /// Drills left halfway, and how often each has been tried, by stop.
     var drillPlaces: [String: DrillPlace] = [:]
     var beatenBosses: Set<String> = []
+    /// Best stars against each boss. A boss beaten before these were kept has one.
+    var bossStars: [String: Int] = [:]
+    /// What to tell the player about their streak after days away.
+    var streakNews: StreakNews?
     /// Where each run of extra puzzles was left, by run.
     var puzzleRuns: [String: PuzzleRunPlace] = [:]
     /// Names and choices from the last two-player match.
@@ -70,6 +74,8 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         puzzleStops = read(.puzzleStops, puzzleStops)
         drillPlaces = read(.drillPlaces, drillPlaces)
         beatenBosses = read(.beatenBosses, beatenBosses)
+        bossStars = read(.bossStars, bossStars)
+        streakNews = (try? saved.decodeIfPresent(StreakNews.self, forKey: .streakNews)) ?? nil
         puzzleRuns = read(.puzzleRuns, puzzleRuns)
         passAndPlay = read(.passAndPlay, passAndPlay)
         hasOnboarded = read(.hasOnboarded, hasOnboarded)
@@ -87,6 +93,18 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         var newLevel: Int?
         var streakBonus: Int?
         var isPerfectDay = false
+        /// The streak's length, when this is what kept it going today.
+        var streak: Int?
+        /// Best stars here before this game.
+        var starsBefore = 0
+        /// The first match ever won with all three.
+        var isFirstThreeStars = false
+        /// The first time this stop was passed.
+        var isFirstPass = false
+        /// This finished the last stop of the path.
+        var finishesPath = false
+        /// A boss this opened.
+        var openedBoss: BossDefinition?
     }
 
     // MARK: - The path
@@ -107,42 +125,79 @@ struct PlayerProgress: Codable, Equatable, Sendable {
 
     private var recommendedStart: String? { PathData.allNodes[PathData.index(of: knownLevel.startNode)].id }
 
+    /// Best stars against a boss.
+    func stars(against boss: BossDefinition) -> Int { bossStars[boss.id] ?? (beatenBosses.contains(boss.id) ? 1 : 0) }
+
+    /// Rivals and bosses only. Puzzle sets and drills have stars of their own kind.
+    private var hasWonThreeStars: Bool {
+        bossStars.values.contains(3) || PathData.allNodes.contains { $0.botID != nil && nodeStars[$0.id] == 3 }
+    }
+
+    // MARK: - The day
+
+    /// Starts a new day when the date has moved on, and notes what that did to the streak.
+    mutating func refreshDay(today: Int, pool: [PuzzleDefinition]) {
+        let before = daily
+        daily.refresh(today: today, pool: pool)
+        guard daily.day != before.day else { return }
+        if daily.streak > 0, daily.freezes < before.freezes {
+            streakNews = .saved(days: daily.streak, freezes: before.freezes - daily.freezes)
+        } else if daily.streak == 0, before.streak > 1 {
+            streakNews = .ended(days: before.streak)
+        } else {
+            streakNews = nil
+        }
+    }
+
     // MARK: - Events
 
     /// `resigned` games don't pay, and ones given up in the first moves don't count at all.
-    mutating func finishBotGame(bot: BotDefinition, won: Bool, accuracy: Double, hintsUsed: Int, today: Int,
+    mutating func finishBotGame(bot: BotDefinition, won: Bool, accuracy: Double, hintsUsed: Int, blunders: Int = 0, today: Int,
                                 resigned: Bool = false, movesPlayed: Int = .max) -> Payout {
         if resigned { return giveUp(accuracy: accuracy, movesPlayed: movesPlayed) }
+        let before = self
         let node = PathData.nodeID(forBot: bot.id)
         gamesPlayed += 1
         recentAccuracy = (recentAccuracy + [accuracy]).suffix(12)
         let rewards = RewardCalculator.botGame(
             tier: bot.tier, won: won, alreadyBeaten: beatenBots.contains(bot.id), accuracy: accuracy, hintsUsed: hintsUsed,
-            firstWinToday: won && lastWinDay != today
+            blunders: blunders, firstWinToday: won && lastWinDay != today
         )
         if won {
             wins += 1
             lastWinDay = today
             beatenBots.insert(bot.id)
             if let node { nodeStars[node] = max(nodeStars[node] ?? 0, rewards.stars) }
+            daily.keepStreak()
         }
-        return pay(rewards)
+        var payout = pay(rewards, since: before)
+        payout.starsBefore = node.flatMap { before.nodeStars[$0] } ?? 0
+        payout.isFirstPass = won && payout.starsBefore == 0
+        payout.isFirstThreeStars = won && rewards.stars == 3 && !before.hasWonThreeStars
+        return payout
     }
 
     /// Boss battles pay one big prize, then a little for each win after it.
-    mutating func finishBoss(_ boss: BossDefinition, won: Bool, accuracy: Double, hintsUsed: Int, today: Int,
+    mutating func finishBoss(_ boss: BossDefinition, won: Bool, accuracy: Double, hintsUsed: Int, blunders: Int = 0, today: Int,
                              resigned: Bool = false, movesPlayed: Int = .max) -> Payout {
         if resigned { return giveUp(accuracy: accuracy, movesPlayed: movesPlayed) }
+        let before = self
         gamesPlayed += 1
         recentAccuracy = (recentAccuracy + [accuracy]).suffix(12)
-        let rewards = RewardCalculator.boss(boss, won: won, alreadyBeaten: beatenBosses.contains(boss.id), accuracy: accuracy,
-                                            hintsUsed: hintsUsed, firstWinToday: won && lastWinDay != today)
+        let rewards = RewardCalculator.boss(boss, won: won, alreadyBeaten: beatenBosses.contains(boss.id),
+                                            hintsUsed: hintsUsed, blunders: blunders, firstWinToday: won && lastWinDay != today)
         if won {
             wins += 1
             lastWinDay = today
+            bossStars[boss.id] = max(stars(against: boss), rewards.stars)
             beatenBosses.insert(boss.id)
+            daily.keepStreak()
         }
-        return pay(rewards)
+        var payout = pay(rewards, since: before)
+        payout.starsBefore = before.stars(against: boss)
+        payout.isFirstPass = won && payout.starsBefore == 0
+        payout.isFirstThreeStars = won && rewards.stars == 3 && !before.hasWonThreeStars
+        return payout
     }
 
     /// A resigned game is a loss in the numbers once it was a real game, and never pays.
@@ -227,7 +282,7 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         if firstTry { missedPuzzles.removeAll { $0 == id } }
         guard solvedPuzzles.insert(id).inserted else { return Payout() }
         puzzlesSolved += 1
-        return pay(RewardCalculator.puzzle)
+        return pay(RewardCalculator.puzzle, since: self)
     }
 
     /// The answer to "How much chess do you know?".
@@ -248,7 +303,8 @@ struct PlayerProgress: Codable, Equatable, Sendable {
 
     /// Puzzle sets, drills and trophies. They pay the first time; after that only the stars can improve.
     mutating func finishNode(_ node: PathNode, stars: Int) -> Payout {
-        let isFirst = nodeStars[node.id] == nil
+        let before = self, isFirst = nodeStars[node.id] == nil
+        daily.keepStreak()
         nodeStars[node.id] = max(nodeStars[node.id] ?? 0, stars)
         puzzleStops[node.id] = nil
         drillPlaces[node.id] = nil
@@ -264,27 +320,25 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         default:
             break
         }
-        return pay(rewards)
+        var payout = pay(rewards, since: before)
+        payout.starsBefore = before.nodeStars[node.id] ?? 0
+        payout.isFirstPass = isFirst
+        return payout
     }
 
     /// A daily puzzle, plus whatever finishing the set brings.
     mutating func solveDaily(_ id: String) -> Payout {
         guard daily.puzzleIDs.contains(id), !daily.solved.contains(id) else { return Payout() }
+        let before = self
         puzzlesSolved += 1
         solvedPuzzles.insert(id)
         var rewards = RewardCalculator.puzzle
-        var bonus: Int?
         var perfect = false
-        if daily.solve(id) {
-            if daily.claimPerfectDay() {
-                perfect = true
-                rewards = rewards + RewardCalculator.perfectDay
-            }
-            bonus = RewardCalculator.streakMilestone(days: daily.streak)
-            rewards.coins += bonus ?? 0
+        if daily.solve(id), daily.claimPerfectDay() {
+            perfect = true
+            rewards = rewards + RewardCalculator.perfectDay
         }
-        var payout = pay(rewards)
-        payout.streakBonus = bonus
+        var payout = pay(rewards, since: before)
         payout.isPerfectDay = perfect
         return payout
     }
@@ -305,14 +359,22 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         return true
     }
 
-    private mutating func pay(_ rewards: Rewards) -> Payout {
-        let before = level
+    /// Adds everything up. `before` is the player as they were, so what's new can be told: the streak, a boss, the end of the path.
+    private mutating func pay(_ rewards: Rewards, since before: PlayerProgress) -> Payout {
+        var rewards = rewards
+        let keptStreak = daily.streak > before.daily.streak
+        let bonus = keptStreak ? RewardCalculator.streakMilestone(days: daily.streak) : nil
+        rewards.coins += bonus ?? 0
+        if keptStreak { streakNews = nil }
         (level, xp) = LevelCurve.add(rewards.xp, level: level, xp: xp)
         coins += rewards.coins
         let earned = BadgeRules.earned(.init(wins: wins, beaten: beatenBots, finishedNodes: Set(nodeStars.keys),
                                              puzzlesSolved: puzzlesSolved, longestStreak: daily.longestStreak))
         let new = BadgeKind.allCases.filter { earned.contains($0) && !badges.contains($0) }
         badges.formUnion(earned)
-        return Payout(rewards: rewards, newBadges: new, newLevel: level > before ? level : nil)
+        return Payout(rewards: rewards, newBadges: new, newLevel: level > before.level ? level : nil, streakBonus: bonus,
+                      streak: keptStreak ? daily.streak : nil,
+                      finishesPath: currentNode == nil && before.currentNode != nil,
+                      openedBoss: BossRoster.all.first { canBattle($0) && !before.canBattle($0) })
     }
 }

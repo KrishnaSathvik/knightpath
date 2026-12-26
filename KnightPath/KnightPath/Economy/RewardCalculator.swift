@@ -23,32 +23,26 @@ enum RewardCalculator {
     static let streakFreezePrice = 50
     static let extraHintPrice = 20
 
-    static func stars(accuracy: Double, hintsUsed: Int) -> Int {
-        if accuracy >= 0.85, hintsUsed == 0 { return 3 }
-        return accuracy >= 0.75 ? 2 : 1
-    }
-
     /// Pay for a game against a path opponent.
-    static func botGame(tier: Int, won: Bool, alreadyBeaten: Bool, accuracy: Double, hintsUsed: Int,
+    static func botGame(tier: Int, won: Bool, alreadyBeaten: Bool, accuracy: Double, hintsUsed: Int, blunders: Int = 0,
                         firstWinToday: Bool) -> Rewards {
         guard won else { return Rewards(xp: 25 * tier, coins: 10) }
-        let stars = stars(accuracy: accuracy, hintsUsed: hintsUsed)
         var total = alreadyBeaten ? Rewards(xp: 20, coins: 15) : Rewards(xp: 100 * tier, coins: 50 * tier)
         if !alreadyBeaten {
             if accuracy >= 0.85 { total = total + Rewards(xp: 50, coins: 25) }
             if hintsUsed == 0 { total = total + Rewards(xp: 25, coins: 10) }
         }
         if firstWinToday { total = total + firstWinOfDay }
-        total.stars = stars
+        total.stars = MatchStars(hintsUsed: hintsUsed, blunders: blunders).count
         return total
     }
 
     /// Pay for a boss battle. The prize comes once.
-    static func boss(_ boss: BossDefinition, won: Bool, alreadyBeaten: Bool, accuracy: Double, hintsUsed: Int, firstWinToday: Bool) -> Rewards {
+    static func boss(_ boss: BossDefinition, won: Bool, alreadyBeaten: Bool, hintsUsed: Int, blunders: Int = 0, firstWinToday: Bool) -> Rewards {
         guard won else { return Rewards(xp: 25 * boss.bot.tier, coins: 10) }
         var total = alreadyBeaten ? Rewards(xp: 20, coins: 15) : boss.prize
         if firstWinToday { total = total + firstWinOfDay }
-        total.stars = stars(accuracy: accuracy, hintsUsed: hintsUsed)
+        total.stars = MatchStars(hintsUsed: hintsUsed, blunders: blunders).count
         return total
     }
 

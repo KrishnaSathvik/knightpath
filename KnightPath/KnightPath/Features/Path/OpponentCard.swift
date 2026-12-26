@@ -40,7 +40,10 @@ struct OpponentCard: View {
             VStack(spacing: 7) {
                 row("Difficulty") { DifficultyPawns(tier: bot.tier) }
                 weakness
-                row("Best result") { StarRow(stars: player.stars(for: bot), size: 22, spacing: 8) }
+                StarGoals(stars: player.stars(for: bot))
+                    .padding(.vertical, 7)
+                    .padding(.horizontal, 6)
+                    .kpCard(KPColor.Background.soft, radius: 11, lineWidth: 1)
                 HStack(spacing: 8) {
                     reward("+\(pay.xp) XP", KPColor.Brand.dark) { XPBadge(size: 30) }
                     reward("+\(pay.coins) coins", KPColor.Text.primary) { CoinView(size: 27) }

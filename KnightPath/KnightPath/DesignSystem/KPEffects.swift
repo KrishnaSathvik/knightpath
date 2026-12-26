@@ -94,21 +94,31 @@ struct StarReveal: View {
     var firstStar: Duration = .milliseconds(350)
     /// Coins paid along with the stars. None, no jingle.
     var coins = 0
+    /// What each star asks for, written under it.
+    var goals: [String] = []
     @State private var landed = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: size * 0.44) {
+        HStack(alignment: .top, spacing: goals.isEmpty ? size * 0.44 : 0) {
             ForEach(0..<3, id: \.self) { index in
-                ZStack {
-                    if index >= landed { StarView(filled: false, size: size) }
-                    if index < landed {
-                        if index == stars - 1 { StarBurst(size: size) }
-                        StarView(filled: true, size: size)
-                            .transition(reduceMotion ? .opacity : .scale(scale: 2.4).combined(with: .opacity))
+                VStack(spacing: 2) {
+                    ZStack {
+                        if index >= landed { StarView(filled: false, size: size) }
+                        if index < landed {
+                            if index == stars - 1 { StarBurst(size: size) }
+                            StarView(filled: true, size: size)
+                                .transition(reduceMotion ? .opacity : .scale(scale: 2.4).combined(with: .opacity))
+                        }
+                    }
+                    .frame(width: size, height: size)
+                    if goals.indices.contains(index) {
+                        Text(goals[index])
+                            .kpText(.caption, index < stars ? KPColor.Accent.goldText : KPColor.Text.secondary).fontWeight(.bold)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(width: size * 1.44)
                     }
                 }
-                .frame(width: size, height: size)
             }
         }
         .task {

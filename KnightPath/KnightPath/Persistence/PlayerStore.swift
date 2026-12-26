@@ -68,9 +68,16 @@ final class PlayerStore {
         return outcome
     }
 
+    /// For a finished game or stop, which counts for the day it ends on, even past midnight.
+    @discardableResult
+    func finish<Outcome>(_ change: (inout PlayerProgress) -> Outcome) -> Outcome {
+        refreshDay()
+        return update(change)
+    }
+
     /// Call at launch and whenever the app comes back: the date may have changed.
     func refreshDay() {
-        update { $0.daily.refresh(today: Self.today, pool: PuzzleCatalog.all) }
+        update { $0.refreshDay(today: Self.today, pool: PuzzleCatalog.all) }
     }
 
     static var today: Int { DailyPuzzles.day(for: Date()) }

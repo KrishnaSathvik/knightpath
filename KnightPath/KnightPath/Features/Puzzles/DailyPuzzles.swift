@@ -58,6 +58,17 @@ struct DailyPuzzles: Codable, Equatable, Sendable {
     @discardableResult
     mutating func solve(_ id: String) -> Bool {
         guard puzzleIDs.contains(id), solved.insert(id).inserted, isFinished else { return false }
+        keepStreak()
+        return true
+    }
+
+    /// Whether today already counts toward the streak.
+    var hasKeptStreak: Bool { finishedDays.contains(day) }
+
+    /// Counts today toward the streak. Only the first time each day does anything.
+    @discardableResult
+    mutating func keepStreak() -> Bool {
+        guard day != 0, !hasKeptStreak else { return false }
         streak += 1
         longestStreak = max(longestStreak, streak)
         finishedDays = (finishedDays + [day]).suffix(14)
@@ -78,12 +89,11 @@ struct DailyPuzzles: Codable, Equatable, Sendable {
         if isFinished { rating = min(1500, rating + (missed.count <= 1 ? 60 : 0)) }
         if missed.count >= 3 { rating = max(600, rating - 60) }
 
-        var skipped = today - day - (isFinished ? 1 : 0)
-        while skipped > 0, freezes > 0, streak > 0 {
-            freezes -= 1
-            skipped -= 1
-            finishedDays = (finishedDays + [today - 1 - skipped]).suffix(14)
-        }
-        if skipped > 0 { streak = 0 }
+        // Freezes go only when there are enough to save the streak. Spending them on a lost one would help nobody.
+        let skipped = today - day - (hasKeptStreak ? 1 : 0)
+        guard skipped > 0, streak > 0 else { return }
+        guard freezes >= skipped else { return streak = 0 }
+        freezes -= skipped
+        finishedDays = (finishedDays + (today - skipped..<today)).suffix(14)
     }
 }

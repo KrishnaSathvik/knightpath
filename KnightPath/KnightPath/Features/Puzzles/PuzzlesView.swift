@@ -33,7 +33,7 @@ struct PuzzlesView: View {
             let price = RewardCalculator.streakFreezePrice
             let canBuy = player.coins >= price
             return KPDialog(art: .symbol("snowflake"), title: "Streak Freeze",
-                            message: "Saves your streak on a day you miss. It costs \(price) coins, and you have \(player.coins.formatted()).",
+                            message: "Saves your streak on a day you don't play. It costs \(price) coins, and you have \(player.coins.formatted()).",
                             choices: canBuy ? [.init("Buy for \(price) coins", look: .primary) { player.update { _ = $0.buyFreeze() } }, .init("Not now")]
                                             : [.init("Not now", look: .primary)])
         }
@@ -138,22 +138,29 @@ struct PuzzlesView: View {
         // The fixed date the count starts from, Jan 1, 1970, was a Thursday.
         let monday = today - (today + 3) % 7
         let names = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
-        return HStack(spacing: 0) {
-            ForEach(0..<7, id: \.self) { index in
-                let day = monday + index, isDone = player.daily.finishedDays.contains(day)
-                VStack(spacing: 5) {
-                    Text(names[index]).kpText(.tiny, day == today ? KPColor.Brand.primary : KPColor.Brand.deep)
-                    if isDone {
-                        CheckBadge(size: 21)
-                    } else {
-                        Circle().strokeBorder(day == today ? KPColor.Brand.primary : KPColor.Brand.mist, lineWidth: day == today ? 2.5 : 1.5)
-                            .frame(width: 21, height: 21)
+        return VStack(spacing: 7) {
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { index in
+                    let day = monday + index, isDone = player.daily.finishedDays.contains(day)
+                    VStack(spacing: 5) {
+                        Text(names[index]).kpText(.tiny, day == today ? KPColor.Brand.primary : KPColor.Brand.deep)
+                        if isDone {
+                            CheckBadge(size: 21)
+                        } else {
+                            Circle().strokeBorder(day == today ? KPColor.Brand.primary : KPColor.Brand.mist, lineWidth: day == today ? 2.5 : 1.5)
+                                .frame(width: 21, height: 21)
+                        }
                     }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(names[index].capitalized), \(isDone ? "done" : day == today ? "today" : "not done")")
                 }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(names[index].capitalized), \(isDone ? "done" : day == today ? "today" : "not done")")
             }
+            Text(player.daily.hasKeptStreak ? "Today counts. Come back tomorrow for day \(player.streak + 1)." : StreakNews.rule)
+                .kpText(.caption, KPColor.Text.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, KPSpacing.sm)
         }
         .padding(.vertical, 9)
         .kpCard(KPColor.Background.soft)

@@ -39,7 +39,7 @@ final class ProgressTests: XCTestCase {
         XCTAssertEqual(loss, Rewards(xp: 75, coins: 10, stars: 0))
         let again = RewardCalculator.botGame(tier: 6, won: true, alreadyBeaten: true, accuracy: 0.9, hintsUsed: 0, firstWinToday: false)
         XCTAssertEqual(again, Rewards(xp: 20, coins: 15, stars: 3))
-        XCTAssertEqual(RewardCalculator.stars(accuracy: 0.95, hintsUsed: 1), 2, "hints cap it at two stars")
+        XCTAssertEqual(MatchStars(hintsUsed: 1, blunders: 0).count, 1, "hints cap it at one star")
     }
 
     func testLevels() {

@@ -36,6 +36,31 @@ struct StarRow: View {
     }
 }
 
+/// The three stars of a match with what each one asks for. Lit ones are the best result so far.
+struct StarGoals: View {
+    let stars: Int
+    var size: CGFloat = 24
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // With very large text each goal gets a line of its own.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
+        layout {
+            ForEach(Array(MatchStars.goals.enumerated()), id: \.offset) { index, goal in
+                let part = typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 2))
+                part {
+                    StarView(filled: index < stars, size: size)
+                    Text(goal).kpText(.tiny, index < stars ? KPColor.Accent.goldText : KPColor.Text.secondary).fontWeight(.semibold)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: typeSize.isAccessibilitySize ? nil : .infinity)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Best result \(stars) of 3 stars. One star for a win, two without hints, three without hints or blunders")
+    }
+}
+
 struct CoinView: View {
     var size: CGFloat = 24
 

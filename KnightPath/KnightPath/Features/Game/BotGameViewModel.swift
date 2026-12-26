@@ -103,6 +103,8 @@ final class BotGameViewModel {
 
     var isPlayersTurn: Bool { game.currentPlayer == playerColor }
     var accuracy: Double { AccuracyMath.gameAccuracy(reviews) }
+    /// How the stars stand, if this game is won.
+    var stars: MatchStars { MatchStars(hintsUsed: hints.used, reviews: reviews) }
     var playerWon: Bool { finished?.winner == playerColor }
     /// Moves the player has left to win, in a battle that counts them.
     var movesLeft: Int? {

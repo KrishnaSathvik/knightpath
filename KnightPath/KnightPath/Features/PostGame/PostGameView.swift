@@ -26,9 +26,14 @@ struct PostGameView: View {
                             BigWord(word: won ? "VICTORY" : isDraw ? "DRAW" : "DEFEAT", isGold: won).zIndex(0)
                             opponent.zIndex(1)
                         }
-                        if won {
-                            StarReveal(stars: payout?.rewards.stars ?? practiceStars, size: 70, coins: payout?.rewards.coins ?? 0)
-                                .padding(.top, -12)
+                        if won, let payout {
+                            VStack(spacing: 4) {
+                                StarReveal(stars: payout.rewards.stars, size: 70, coins: payout.rewards.coins, goals: MatchStars.goals)
+                                Text(starNote(payout)).kpText(.label, KPColor.Text.secondary).multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(.horizontal, KPSpacing.md)
+                            .padding(.top, -12)
                         }
                         if earned != nil || !match.reviews.isEmpty { payRow }
                         extras
@@ -48,7 +53,14 @@ struct PostGameView: View {
         .fullScreenCover(isPresented: $showsReview) { GameReviewView(match: match) }
     }
 
-    private var practiceStars: Int { RewardCalculator.stars(accuracy: match.accuracy, hintsUsed: match.hints.used) }
+    /// Why the stars came out as they did, and what that means for the best result.
+    private func starNote(_ payout: PlayerProgress.Payout) -> String {
+        let now = payout.rewards.stars, best = payout.starsBefore
+        if payout.isFirstThreeStars { return "Your first three-star win. No hints and no blunders!" }
+        if best > now { return "You keep your \(best) stars from before. " + match.stars.note }
+        if best > 0, now > best { return "A new best! " + match.stars.note }
+        return match.stars.note
+    }
 
     private var opponent: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -103,8 +115,8 @@ struct PostGameView: View {
     @ViewBuilder
     private var extras: some View {
         if let payout { PayoutExtras(payout: payout).padding(.horizontal, KPSpacing.md) }
-        if !won {
-            Text(isDraw ? drawText : lossText)
+        if !won || payout == nil {
+            Text(won ? "Nicely done. Beat \(match.bot.shortName) on the Path and it counts for stars." : isDraw ? drawText : lossText)
                 .kpText(.label, KPColor.Text.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, KPSpacing.lg)
@@ -118,6 +130,7 @@ struct PostGameView: View {
                 : "Resigned games don't pay. Play to the end, win or lose, and you'll earn XP and coins."
         }
         if match.mode == .path { return "Tricky one? Practice against \(match.bot.shortName) comes with free hints and take-backs." }
+        if let boss = match.boss { return "A tip for next time: \(boss.bot.weakness)" }
         return match.reviews.isEmpty ? "Every game teaches something." : "Every game teaches something. Have a look below."
     }
 
@@ -158,7 +171,7 @@ struct PostGameView: View {
                 Button(primaryTitle, action: primary).buttonStyle(.kpPrimary)
                 HStack(spacing: KPSpacing.xs) {
                     small("Review", won || canPractice ? nil : "magnifyingglass") { showsReview = true }
-                    if won, match.mode == .path { small("Rematch", nil, onRematch) }
+                    if won, match.mode != .practice { small("Rematch", nil, onRematch) }
                     if canPractice { small("Practice", nil) { router.spar(with: match.bot) } }
                     small("Home", won || canPractice ? nil : "house.fill") {
                         router.route = nil
@@ -178,23 +191,27 @@ struct PostGameView: View {
     /// A rival who won can be practiced against, with free hints.
     private var canPractice: Bool { !won && match.mode == .path }
 
+    private var hasMoreBosses: Bool {
+        BossRoster.all.contains { player.progress.canBattle($0) && !player.progress.beatenBosses.contains($0.id) }
+    }
+
     private var nextIsBot: Bool { player.currentNode?.botID != nil }
 
     private var primaryTitle: String {
-        if won, match.mode == .boss { return "More Bosses" }
-        guard won, match.mode == .path else { return "Rematch" }
+        guard won, match.mode != .practice else { return "Rematch" }
+        if match.mode == .boss { return hasMoreBosses ? "Next Boss" : player.currentNode == nil ? "What's Next" : "Back to Path" }
+        if player.currentNode == nil { return "What's Next" }
         return nextIsBot ? "Next Opponent" : "Continue Path"
     }
 
     private func primary() {
-        if won, match.mode == .boss {
+        guard won, match.mode != .practice else { return onRematch() }
+        if match.mode == .boss, hasMoreBosses {
             router.route = nil
             router.tab = .home
             router.homePage = .bosses
-        } else if won, match.mode == .path {
-            router.continuePath(for: player)
         } else {
-            onRematch()
+            router.continuePath(for: player)
         }
     }
 
@@ -220,7 +237,12 @@ struct PayoutExtras: View {
                 line(news(of: level)) { XPBadge(size: 26) }
             }
             if payout.isPerfectDay { line("Perfect Day! All five on the first try.") { AssetPlaceholder("icon-trophy", systemIcon: "trophy.fill", size: 26) } }
-            if let bonus = payout.streakBonus { line("Streak milestone: +\(bonus) coins") { FlameView(size: 26) } }
+            if let days = payout.streak {
+                line(streakNews(days, bonus: payout.streakBonus)) { FlameView(size: 26) }
+            }
+            if let boss = payout.openedBoss {
+                line("\(boss.bot.name) is waiting in Boss Battles.") { AssetPlaceholder("icon-boss", systemIcon: "crown.fill", size: 28) }
+            }
             ForEach(payout.newBadges, id: \.self) { badge in
                 line("New badge: \(badge.title)") { BadgeView(kind: badge, isEarned: true, size: 28, sparkles: false) }
             }
@@ -231,6 +253,11 @@ struct PayoutExtras: View {
     private func news(of level: Int) -> String {
         let title = LevelCurve.title(for: level)
         return title == LevelCurve.title(for: level - 1) ? "You reached level \(level)!" : "Level \(level)! You're now \(article(title))."
+    }
+
+    private func streakNews(_ days: Int, bonus: Int?) -> String {
+        if let bonus { return "\(days) days in a row! +\(bonus) coins" }
+        return days == 1 ? "Day 1 of a new streak" : "\(days) days in a row"
     }
 
     private func article(_ title: String) -> String { ("AEIOU".contains(title.prefix(1)) ? "an " : "a ") + title }
