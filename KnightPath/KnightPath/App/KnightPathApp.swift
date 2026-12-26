@@ -14,6 +14,13 @@ struct KnightPathApp: App {
             _showsSplash = State(initialValue: demo == .splash)
             return
         }
+        // A new player who isn't saved, for trying the first screens again.
+        if ProcessInfo.processInfo.arguments.contains("-fresh") {
+            _player = State(initialValue: PlayerStore())
+            _router = State(initialValue: AppRouter())
+            _showsSplash = State(initialValue: true)
+            return
+        }
         #endif
         _player = State(initialValue: PlayerStore.onDisk())
         _router = State(initialValue: AppRouter())

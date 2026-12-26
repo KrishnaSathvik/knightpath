@@ -6,7 +6,7 @@ import SwiftUI
 /// `xcrun simctl launch booted <bundle id> -demo victory`. Not in release builds.
 enum DemoScreen: String, CaseIterable {
     case splash, onboarding, home, path, opponent, game, victory, puzzles, puzzle, passplay, match, practice, profile, drill, defeat, cast,
-         levels, lesson, bosses, clock, hoarder, review, run, alldone, clockwon, clocklost, hoarderwon
+         levels, lesson, bosses, clock, hoarder, review, run, alldone, clockwon, clocklost, hoarderwon, kingwalk
 
     @MainActor static var requested: DemoScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -66,7 +66,10 @@ enum DemoScreen: String, CaseIterable {
         let bot = Self.bot ?? BotRoster.greedyGreg
         switch self {
         case .splash, .onboarding, .home, .cast, .levels: break
-        case .lesson: if let node = PathData.allNodes.first(where: { $0.id == "c2-puzzle1" }) { router.open(node) }
+        case .kingwalk: router.route = .boss(Self.staged(BossRoster.theHoarder, moves: nil, fen: "4k3/8/8/8/8/8/r7/4K2R w - - 0 1"))
+        case .lesson:
+            router.tab = .path
+            if let node = PathData.allNodes.first(where: { $0.id == "c2-puzzle1" }) { router.open(node) }
         case .bosses: router.homePage = .bosses
         case .clock: router.route = .boss(BossRoster.theClock)
         case .hoarder: router.route = .boss(BossRoster.theHoarder)
@@ -97,9 +100,9 @@ enum DemoScreen: String, CaseIterable {
     }
 
     /// A battle one move from its end: Ra8 mates, anything else runs the clock out.
-    private static func staged(_ boss: BossDefinition, moves: Int?) -> BossDefinition {
+    private static func staged(_ boss: BossDefinition, moves: Int?, fen: String = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1") -> BossDefinition {
         var copy = boss
-        copy.startFEN = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"
+        copy.startFEN = fen
         copy.moveLimit = moves
         return copy
     }

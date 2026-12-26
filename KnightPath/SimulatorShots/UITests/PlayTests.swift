@@ -79,7 +79,7 @@ final class PlayTests: XCTestCase {
     private func shows(_ words: String) -> Bool { app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch.exists || app.otherElements.matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch.exists }
 
     private func onboard(_ level: String) -> Bool {
-        app.launchArguments = []; app.launch()
+        app.terminate(); app.launchArguments = ["-fresh"]; app.launch()
         guard press("Next", wait: 12) else { snap("00-stuck"); return false }
         sleep(1); press("Next"); sleep(1); snap("01-how-much-chess")
         press(level, contains: true); snap("01b-level-picked"); press("Next"); sleep(1)
@@ -96,7 +96,7 @@ final class PlayTests: XCTestCase {
         return true
     }
 
-    func test1NewPlayerPathGameAndPractice() {
+    func test0NewPlayerPathGameAndPractice() {
         guard onboard("new to chess") else { return }
         snap("02-home-new-player")
         press("Challenge", contains: true); sleep(2)
@@ -267,8 +267,7 @@ final class PlayTests: XCTestCase {
     func test9ReviewAndKing() {
         open("defeat"); press("Review"); sleep(2); snap("55-review-defeat")
         if app.buttons["Try again"].firstMatch.exists { flipped = true; tryAgain("56"); flipped = false } else { note("defeat demo has nothing to try again") }
-        open("drill"); press("Skip to the real thing"); sleep(1)
-        if let queen = square(saying: "White queen"), let d4 = board()["d4"] { _ = queen; _ = d4; move("d1", "a4") }
-        sleep(3); if let king = square(saying: "White king") { point(king.frame).tap(); usleep(500_000); snap("57-king-lifted") }
+        open("kingwalk"); if let king = square(saying: "White king") { point(king.frame).tap(); usleep(600_000); snap("57-king-lifted") }
+        note("squares the king is warned about = \(board().filter { $0.value.label.contains("not safe") }.keys.sorted())")
     }
 }

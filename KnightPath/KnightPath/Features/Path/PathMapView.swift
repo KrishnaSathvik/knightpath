@@ -267,6 +267,8 @@ private struct PathStop: View {
     private var badge: some View {
         switch state {
         case .locked: LockBadge(size: 24).overlay { Circle().strokeBorder(.white, lineWidth: 2) }
+        // Skipped at the start, so there's nothing to tick off yet.
+        case .done(stars: 0): EmptyView()
         case .done: CheckBadge(size: 24, color: KPColor.Brand.primary).overlay { Circle().strokeBorder(.white, lineWidth: 2) }
         case .current: EmptyView()
         }
@@ -303,8 +305,8 @@ private struct ChapterTrophy: View {
                 podium
                 VStack(spacing: -10) {
                     AssetPlaceholder("icon-trophy-shield", systemIcon: "trophy.fill", height: 92)
-                        .saturation(state.isOpen ? 1 : 0.15)
-                        .opacity(state.isOpen ? 1 : 0.75)
+                        .saturation(isLit ? 1 : 0.15)
+                        .opacity(isLit ? 1 : 0.75)
                     Color.clear.frame(height: 62)
                 }
                 Text(label)
@@ -316,7 +318,7 @@ private struct ChapterTrophy: View {
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(KPColor.primaryFill))
                     .padding(.bottom, 8)
             }
-            .overlay { if state.isOpen { SparkleField(spots: [(0.16, 0.12, 14), (0.84, 0.1, 13), (0.24, 0.42, 9), (0.78, 0.44, 15)]) } }
+            .overlay { if isLit { SparkleField(spots: [(0.16, 0.12, 14), (0.84, 0.1, 13), (0.24, 0.42, 9), (0.78, 0.44, 15)]) } }
         }
         .buttonStyle(KPPressStyle())
         .accessibilityElement(children: .ignore)
@@ -324,8 +326,12 @@ private struct ChapterTrophy: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// Lit when it's won or up next. A chapter skipped at the start keeps its trophy in silver.
+    private var isLit: Bool { state.isOpen && state != .done(stars: 0) }
+
     private var label: String {
         switch state {
+        case .done(stars: 0): return "Chapter \(chapter)\nTrophy"
         case .done: return "Chapter \(chapter)\nComplete!"
         case .current: return "Win the\ntrophy"
         case .locked: return "Chapter \(chapter)\nTrophy"

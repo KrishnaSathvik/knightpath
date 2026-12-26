@@ -17,7 +17,16 @@ struct PuzzleBoard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: KPSpacing.md) {
+        GeometryReader { proxy in
+            // On a short phone everything else moves closer, so the board keeps the full width.
+            table(isShort: proxy.size.height < 680).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .animation(.spring(response: 0.35, dampingFraction: 0.75), value: session.status)
+        .task { await session.begin() }
+    }
+
+    private func table(isShort: Bool) -> some View {
+        VStack(spacing: isShort ? KPSpacing.xs : KPSpacing.md) {
             HStack(spacing: KPSpacing.sm) {
                 KPIconButton(systemName: "xmark", label: "Close", action: onClose)
                 KPProgressBar(progress: progress, height: 13, fill: AnyShapeStyle(KPColor.success))
@@ -41,7 +50,7 @@ struct PuzzleBoard: View {
                 .frame(maxWidth: 620)
             Spacer(minLength: 0)
             if let news, session.isSolved { PayoutExtras(payout: news).padding(.horizontal, KPSpacing.md) }
-            coach
+            coach(isShort: isShort)
             if session.isSolved {
                 Button(nextTitle, action: onNext).buttonStyle(.kpPrimary).padding(.horizontal, KPSpacing.md)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -60,14 +69,12 @@ struct PuzzleBoard: View {
                 .padding(.horizontal, KPSpacing.md)
             }
         }
-        .padding(.vertical, KPSpacing.xs)
-        .animation(.spring(response: 0.35, dampingFraction: 0.75), value: session.status)
-        .task { await session.begin() }
+        .padding(.vertical, isShort ? 0 : KPSpacing.xs)
     }
 
-    private var coach: some View {
+    private func coach(isShort: Bool) -> some View {
         HStack(alignment: .center, spacing: 6) {
-            AssetPlaceholder(pathy, systemIcon: "figure.wave", height: 96)
+            AssetPlaceholder(pathy, systemIcon: "figure.wave", height: isShort ? 80 : 96)
             KPBubble(text: line, role: .body)
             Spacer(minLength: 0)
         }
