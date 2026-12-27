@@ -6,7 +6,7 @@ enum StreakNews: Codable, Equatable, Sendable {
     case ended(days: Int)
 
     /// What keeps a streak going, wherever the app explains it.
-    static let rule = "Beat a rival or a boss, finish a Path stop, or solve all five daily puzzles."
+    static let rule = "Beat a rival or a boss, finish a Path stop or a Basics lesson, or solve all five daily puzzles."
 
     var title: String {
         switch self {

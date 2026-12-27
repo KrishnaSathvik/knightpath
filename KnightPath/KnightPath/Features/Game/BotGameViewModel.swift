@@ -264,7 +264,11 @@ final class BotGameViewModel {
             studyPosition()
             giveTip()
         } else {
-            turn = Task { [weak self] in await self?.botTurn() }
+            turn = Task { [weak self] in
+                await self?.judgeMissed()
+                guard !Task.isCancelled else { return }
+                await self?.botTurn()
+            }
         }
     }
 
@@ -326,6 +330,15 @@ final class BotGameViewModel {
             guard round === game.gameState, game.phase.isOver else { return }
             finished = result
         }
+    }
+
+    /// Looks at the player's last move when leaving cut that short, so no blunder goes missing.
+    private func judgeMissed() async {
+        guard let move = game.gameState.history.last, move.color == playerColor, !reviews.contains(where: { $0.ply == move.ply }) else { return }
+        let earlier = Array(earlierPositions.dropLast()), engine = engine
+        await judge(move, with: Task {
+            await engine.analyze(fen: move.fenBefore, limits: SearchLimits(depth: 14, milliseconds: 600), earlier: earlier)
+        })
     }
 
     private func judge(_ move: PlayedMove, with study: Task<[EngineLine], Never>?) async {

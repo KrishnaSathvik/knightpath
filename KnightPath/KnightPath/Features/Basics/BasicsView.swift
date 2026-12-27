@@ -8,7 +8,6 @@ struct BasicsView: View {
     @State private var session: BasicsSession
     @State private var showsList = false
     @Environment(PlayerStore.self) private var player
-    @Environment(\.scenePhase) private var scenePhase
 
     /// Opens a lesson, or wherever the player left off.
     init(progress: BasicsProgress, lessonID: String? = nil, onClose: @escaping () -> Void, onPlay: @escaping (_ hasMet: Bool) -> Void) {
@@ -134,7 +133,8 @@ struct BasicsView: View {
 
     private func finishLesson() {
         let id = session.lesson.id
-        _ = player.finish { $0.finishBasics(id) }
+        let pay = player.finish { $0.finishBasics(id) }
+        if let days = pay.streak, let bonus = pay.streakBonus { session.add(news: "And that's \(days) days in a row! +\(bonus) coins.") }
     }
 
     private func goOn() {
@@ -241,15 +241,18 @@ private struct BasicsList: View {
                 Text("\(basics.finishedCount) of \(BasicsCourse.lessons.count) lessons done. Open any of them, as often as you like.")
                     .kpText(.caption, KPColor.Text.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, KPSpacing.xxs)
-                if basics.isActive, !basics.isDone {
-                    Button("Skip the lessons and play Ryan", action: onSkip).buttonStyle(.kpSecondary).padding(.bottom, KPSpacing.xs)
-                }
                 ForEach(BasicsCourse.lessons) { lesson in
                     row(lesson, isDone: basics.finished.contains(lesson.id))
                 }
             }
             .padding(KPSpacing.md)
             .padding(.top, KPSpacing.sm)
+        }
+        // The lessons come first. The way past them waits quietly below.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if basics.isActive, !basics.isDone {
+                KPQuietButton(title: "Skip the lessons and play Ryan", action: onSkip).background(.white)
+            }
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)

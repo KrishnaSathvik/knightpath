@@ -69,6 +69,12 @@ final class MistakeExplainerTests: XCTestCase {
         XCTAssertEqual(missed.better, "Rook to a8 was checkmate.")
     }
 
+    /// The new queen is taken, but she was a pawn a move ago, so nothing much is lost.
+    func testAPromotionThatIsTakenIsntAHeavyLoss() throws {
+        let note = try explain("r3k3/2P5/8/8/8/8/6P1/2R3K1 w - - 0 1", "c7c8q", best: "c1e1", reply: ["a8c8", "c1c8"], bestLine: ["c1e1"], before: 95, after: 70)
+        XCTAssertNotEqual(note.kind, .lineLoses, note.consequence ?? "")
+    }
+
     func testStalemateIsNamed() throws {
         let note = try explain("7k/8/5KQ1/8/8/8/8/8 w - - 0 1", "g6f7", best: "g6g7", after: 50)
         XCTAssertNotEqual(note.kind, .fallback)

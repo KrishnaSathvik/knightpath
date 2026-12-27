@@ -67,6 +67,9 @@ final class BasicsSession {
     var canTakeBack: Bool { isMatch && status != .reply && status != .done && !game.gameState.history.isEmpty }
     var canShowMe: Bool { status == .yourTurn && hint == nil && step.goal != .meet && !game.phase.isPromotion }
 
+    /// Adds news the lesson brought, such as a week in a row, to Pathy's last words.
+    func add(news: String) { message += " " + news }
+
     // MARK: - Steps
 
     /// Call when the board is on screen.
@@ -172,7 +175,9 @@ final class BasicsSession {
     /// Asked twice for each move: once for its sound, once to act on it.
     private func verdict(on move: PlayedMove) -> Verdict {
         switch step.goal {
-        case .stars: return stars.allSatisfy { $0 == move.to.notation } ? .right : .fine
+        case .stars:
+            if stars.contains(move.to.notation), game.gameState.piece(at: move.to)?.kind != collector { return .wrong }
+            return stars.allSatisfy { $0 == move.to.notation } ? .right : .fine
         case .captures: return game.gameState.position.pieces.contains { $0.color == .black } ? .fine : .right
         case .moves(let answers): return answers.contains(move.uci) ? .right : .wrong
         case .promote: return move.uci.count == 5 ? .right : .fine
@@ -181,6 +186,11 @@ final class BasicsSession {
         case .match: return game.gameState.result == nil ? .fine : move.notation.hasSuffix("#") ? .right : .wrong
         case .find, .meet: return .fine
         }
+    }
+
+    /// The kind of piece this step's stars are for.
+    private var collector: Piece.Kind? {
+        step.solution.first.flatMap { Square.fromUCI($0.prefix(2)) }.flatMap { GameState(fen: step.fen).piece(at: $0)?.kind }
     }
 
     private func moved(_ move: PlayedMove) {
@@ -253,6 +263,7 @@ final class BasicsSession {
     private func why(_ move: PlayedMove) -> String {
         if let words = step.hints[move.uci] ?? step.hints[move.from.notation] { return words }
         switch step.goal {
+        case .stars: return "That star is for your \(collector?.spokenName ?? "other piece")."
         case .check: return "That's allowed, but nothing attacks the king yet. Put your rook on a line that leads to him."
         case .mate: return BasicsSession.whyNotMate(move.fenAfter)
         default: return step.wrong
@@ -313,7 +324,7 @@ final class BasicsSession {
         case .find(let squares):
             hint = squares.first.flatMap { BoardHint(uci: $0 + $0, showsMove: false) }
             return
-        case .stars: uci = way(to: stars)
+        case .stars: uci = way(to: stars, by: collector)
         case .captures: uci = way(to: game.gameState.position.pieces.filter { $0.color == .black }.map(\.square.notation))
         case .match:
             uci = await engine.analyze(fen: fen, limits: SearchLimits(depth: 10, milliseconds: 500),
@@ -328,10 +339,10 @@ final class BasicsSession {
     }
 
     /// The first move of the shortest way for one of White's pieces to reach a goal, with everything else standing still.
-    private func way(to goals: [String]) -> String? {
+    private func way(to goals: [String], by kind: Piece.Kind? = nil) -> String? {
         let state = game.gameState
         var best: (move: String, length: Int)?
-        for start in state.position.pieces where start.color == .white {
+        for start in state.position.pieces where start.color == .white && (kind == nil || start.kind == kind) {
             var seen: Set<Square> = [start.square]
             var queue = state.legalMoves(from: start.square).map { (square: $0, first: $0, length: 1) }
             while !queue.isEmpty {
@@ -405,8 +416,8 @@ final class BasicsSession {
     private func endMatch(_ move: PlayedMove) {
         guard move.color == .white, move.notation.hasSuffix("#") else {
             status = .tryAgain
-            message = move.color == .black ? "Checkmate, and this time it's your king. Take a move back and look for a way out."
-                : game.gameState.result == .draw(.stalemate) ? BasicsSession.whyNotMate(move.fenAfter) + " Take it back and try another."
+            message = move.notation.hasSuffix("#") ? "Checkmate, and this time it's your king. Take a move back and look for a way out."
+                : move.color == .white && game.gameState.result == .draw(.stalemate) ? BasicsSession.whyNotMate(move.fenAfter) + " Take it back and try another."
                 : "That's a draw. Take a move back, or start over."
             return
         }

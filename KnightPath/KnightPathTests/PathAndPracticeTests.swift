@@ -59,7 +59,12 @@ final class PathAndPracticeTests: XCTestCase {
         XCTAssertEqual(player.missedPuzzles, [first.ids[1]])
 
         let again = player.openStop(forks, pool: pool, using: &random)
-        XCTAssertTrue(again.lessons.isEmpty, "the lesson comes once")
+        XCTAssertEqual(again.lessons, [.fork], "playing it again starts with the idea again")
+        let coins = player.coins
+        player.skipLesson(in: forks.id)
+        XCTAssertEqual(player.puzzleStops[forks.id]?.lessons, [], "but it can be skipped")
+        XCTAssertEqual(player.puzzleStops[forks.id]?.index, 0)
+        XCTAssertEqual(player.coins, coins)
         XCTAssertTrue(Set(again.ids).isDisjoint(with: first.ids), "solved ones don't come back")
         XCTAssertFalse(again.ids.contains("52KJA"), "nor does the guided one")
     }

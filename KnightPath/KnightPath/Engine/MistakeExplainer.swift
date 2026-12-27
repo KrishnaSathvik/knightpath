@@ -150,7 +150,7 @@ enum MistakeExplainer {
 
         private var lineLoses: MistakeExplanation? {
             guard let line = review.reply, let reply else { return nil }
-            let paid = move.captured?.points ?? 0
+            let paid = (move.captured?.points ?? 0) + (move.promotion.map { $0.points - Kind.pawn.points } ?? 0)
             let lost = -BoardFacts.gain(for: me, over: line, from: after) - paid
             let other = review.bestLine.map { BoardFacts.gain(for: me, over: $0, from: before) } ?? 0
             guard lost >= 2, other + lost >= 2 else { return nil }

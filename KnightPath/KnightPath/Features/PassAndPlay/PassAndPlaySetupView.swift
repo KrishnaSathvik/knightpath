@@ -102,11 +102,15 @@ struct PassAndPlaySetupView: View {
         .padding(.vertical, 6)
         .kpCard(isWhite ? Color(hex: 0xF6F1FF) : Color(hex: 0xFFF9EA), border: isWhite ? KPColor.Brand.mist : KPColor.Card.goldBorder)
         .overlay(alignment: .topTrailing) {
-            Button { editing = side } label: { KPCircleIcon(systemName: "circle", size: 34, tint: .clear).overlay { PencilIcon().foregroundStyle(ink) } }
-                .buttonStyle(KPPressStyle())
-                .frame(width: 44, height: 44)
-                .padding(8)
-                .accessibilityLabel("Edit name")
+            Button { editing = side } label: {
+                KPCircleIcon(systemName: "circle", size: 34, tint: .clear)
+                    .overlay { PencilIcon().foregroundStyle(ink) }
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(KPPressStyle())
+            .padding(8)
+            .accessibilityLabel("Edit name")
         }
     }
 

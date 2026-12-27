@@ -212,6 +212,21 @@ final class BasicsCourseTests: XCTestCase {
         XCTAssertEqual(session.status, .done)
     }
 
+    /// The knight's star is for the knight, or a pawn would be praised for jumping.
+    func testOnlyThePieceOfTheLessonCollectsItsStars() async throws {
+        let session = session(BasicsCourse.lesson("knight")!, step: 1)
+        session.begin()
+        session.game.play(uci: "f2f3")
+        XCTAssertEqual(session.status, .wrong)
+        XCTAssertEqual(session.message, "That star is for your knight.")
+        try await wait { session.status == .yourTurn }
+        XCTAssertEqual(session.stars, ["f3"])
+        await session.showMe()
+        XCTAssertEqual(session.hint?.from, "g1")
+        session.game.play(uci: "g1f3")
+        XCTAssertEqual(session.status, .done)
+    }
+
     func testShowMeDrawsAMoveThatHelps() async throws {
         for lesson in BasicsCourse.lessons {
             for (index, step) in lesson.steps.enumerated() where step.goal != .match && step.goal != .meet && !step.solution.contains(where: { $0.count == 2 }) {
@@ -246,6 +261,17 @@ final class BasicsCourseTests: XCTestCase {
         XCTAssertEqual(back.game.gameState.fen, session.game.gameState.fen)
     }
 
+    /// Black making the last move doesn't mean Black won.
+    func testADrawByBlackIsntCalledCheckmate() async throws {
+        let step = BasicsStep(say: "Win.", fen: "k1K5/7R/8/8/8/8/8/8 w - - 0 1", goal: .match, done: "Won.")
+        let session = session(BasicsLesson(id: "test", title: "", summary: "", icon: "", steps: [step]))
+        session.begin()
+        session.game.play(uci: "h7a7")
+        try await wait("the king takes the rook") { session.status == .tryAgain }
+        XCTAssertFalse(session.message.contains("Checkmate"), session.message)
+        XCTAssertTrue(session.message.contains("draw"), session.message)
+    }
+
     /// Following "Show me" all the way always ends in checkmate.
     func testShowMeCanWinTheLittleMatch() async throws {
         let session = session(BasicsCourse.lesson("match")!)
@@ -273,6 +299,14 @@ final class BasicsProgressTests: XCTestCase {
             player.welcome(as: level)
             XCTAssertEqual(player.basics.isActive, level == .new)
         }
+    }
+
+    func testSayingYouKnowMoreEndsTheOfferOfBasics() {
+        var player = PlayerProgress()
+        player.begin(as: .new, pool: [])
+        player.welcome(as: .new)
+        player.change(level: .strong, pool: [])
+        XCTAssertEqual(HomeStep.next(for: player, saved: []).node?.id, player.currentNode?.id)
     }
 
     func testAnUpdateDoesntPushAnyoneIntoTheBasics() throws {

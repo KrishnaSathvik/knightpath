@@ -63,6 +63,15 @@ final class MatchCoachTests: XCTestCase {
         XCTAssertTrue(tip.text.contains("rook"), tip.text)
     }
 
+    /// A guard doesn't help a queen against a pawn, so it isn't offered.
+    func testGuardingIsOnlyOfferedWhereItHelps() throws {
+        let queen = try XCTUnwrap(tip("6k1/5pp1/2p4p/3Q4/8/8/5PPP/6K1 w - - 0 1"))
+        XCTAssertEqual(queen.kind, .threat)
+        XCTAssertFalse(queen.text.contains("guard"), queen.text)
+        let knight = try XCTUnwrap(tip("4r1k1/5ppp/8/8/4N3/8/5PPP/6K1 w - - 0 1"))
+        XCTAssertTrue(knight.text.contains("guard it"), knight.text)
+    }
+
     func testAFreeCapture() throws {
         let tip = try XCTUnwrap(tip("6k1/5ppp/8/3n4/8/8/5PPP/3R2K1 w - - 0 1"))
         XCTAssertEqual(tip.kind, .capture)

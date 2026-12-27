@@ -243,7 +243,7 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         case .trophy: (themes, count) = (PathData.trophyThemes(chapter: chapter), 5)
         default: return PuzzleStop()
         }
-        let lessons = nodeStars[node.id] == nil && node.type != .trophy ? themes.filter { PuzzleLesson.lesson(for: $0, pool: pool) != nil } : []
+        let lessons = node.type != .trophy ? themes.filter { PuzzleLesson.lesson(for: $0, pool: pool) != nil } : []
         let picks = PuzzleCatalog.pick(count, themes: themes, ratings: PuzzleCatalog.ratings(chapter: chapter),
                                        skipping: solvedPuzzles.union(PuzzleLesson.all.map(\.puzzleID)), from: pool, using: &random)
         let stop = PuzzleStop(ids: picks.map(\.id), lessons: lessons)
@@ -263,6 +263,12 @@ struct PlayerProgress: Codable, Equatable, Sendable {
             stop.hasMissed = false
         }
         puzzleStops[nodeID] = stop
+    }
+
+    /// Past the guided puzzle, for someone playing the stop again.
+    mutating func skipLesson(in nodeID: String) {
+        guard puzzleStops[nodeID]?.lessons.isEmpty == false else { return }
+        puzzleStops[nodeID]?.lessons.removeFirst()
     }
 
     mutating func missInStop(_ nodeID: String) {
@@ -339,6 +345,7 @@ struct PlayerProgress: Codable, Equatable, Sendable {
     mutating func change(level: ChessLevel, pool: [PuzzleDefinition]) {
         guard level != knownLevel else { return }
         chessLevel = level
+        if level != .new { basics.isActive = false }
         if PathData.index(of: level.startNode) > PathData.index(of: startNode) { startNode = level.startNode }
         daily.begin(rating: level.puzzleRating, pool: pool)
     }

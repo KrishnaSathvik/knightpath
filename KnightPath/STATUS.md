@@ -1,6 +1,6 @@
 # Status, December 26, 2026
 
-Chess Basics and everything after it is on the `learn-chess` branch, not yet merged into `main`. The files in [`docs/history`](../docs/history) describe earlier versions and are kept as history.
+What comes next is in [`docs/next`](../docs/next): the feature proposal, the artwork list and two test checklists. The files in [`docs/history`](../docs/history) describe earlier versions and are kept as history.
 
 | Area | State |
 |---|---|
@@ -11,7 +11,7 @@ Chess Basics and everything after it is on the `learn-chess` branch, not yet mer
 | Chess Basics | Done: twelve lessons from "what is this board" to a first win, with unlimited tries, Show Me, Skip and a list to replay from. It opens by itself only for someone new, keeps its place, and pays no coins (`BasicsCourse`, `BasicsSession`) |
 | Rules pages | Done: check, checkmate, stalemate, castling, promotion, en passant and draws, free to open from a match menu or Settings |
 | First match | Pathy helps beside Ryan: why a move isn't allowed, what's in danger, what Black just did. It never says which move is best, costs nothing and can be turned off (`MatchCoach`) |
-| Teaching ideas | Each new idea opens with a guided puzzle. A drill's first run has arrows and no clock |
+| Teaching ideas | Each new idea opens with a guided puzzle, on a replay too, where it can be skipped. A drill's first run has arrows and no clock, and can be seen again at any time without paying twice |
 | Hints | Puzzles, drills and reviews light the piece, then draw the move. Matches draw it at once |
 | Daily puzzles, streaks, freezes | Done, 735 puzzles from Lichess (CC0). 487 of them show the opponent's last move |
 | Puzzles tab | One place for all of it: today's five, practice by theme, and the ones you missed. The tab shows how many of today's are left |
@@ -28,7 +28,7 @@ Chess Basics and everything after it is on the `learn-chess` branch, not yet mer
 
 ## Before release
 
-- Art: all nine rivals have their final pictures. The two bosses borrow a rival's, and some of the art cut from the mockups is too small for a big iPhone (list in [`docs/gameplay-audit.md`](../docs/gameplay-audit.md))
+- Art: all nine rivals have their final pictures. The two bosses borrow a rival's, and ten pictures are too small for a big iPhone. Sizes and prompts are in [`docs/next/artwork-inventory.md`](../docs/next/artwork-inventory.md)
 - Sounds are in (sources and licenses in `SOUNDS.md`). Listen to the mix on a real iPhone
 - A privacy policy page and App Store screenshots
-- Play through on a real iPhone, with VoiceOver and large text
+- Play through on a real iPhone ([checklist](../docs/next/device-test-checklist.md)) and watch two or three beginners ([checklist](../docs/next/beginner-observation.md))

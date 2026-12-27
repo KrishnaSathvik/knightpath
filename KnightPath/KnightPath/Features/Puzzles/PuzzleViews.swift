@@ -13,6 +13,8 @@ struct PuzzleBoard: View {
     var news: PlayerProgress.Payout?
     let onClose: () -> Void
     let onNext: () -> Void
+    /// Past a guided puzzle the player has done before.
+    var onSkip: (() -> Void)?
     @Environment(PlayerStore.self) private var player
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -56,7 +58,9 @@ struct PuzzleBoard: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if session.isGuided {
                 // Keeps the board where it is once the button comes.
-                Color.clear.frame(height: 57)
+                Color.clear.frame(height: 57).overlay {
+                    if let onSkip { KPQuietButton(title: "Skip the lesson", action: onSkip) }
+                }
             } else {
                 Button { session.showHint() } label: {
                     HStack(spacing: 8) {
@@ -180,11 +184,11 @@ struct PuzzleSetView: View {
                             stars: payout.rewards.stars, payout: payout, firstStar: .seconds(1),
                             art: isTrophy ? "icon-trophy-shield" : "hero-celebrate", buttonTitle: end.button) { router.continuePath(for: player) }
             } else if let session {
-                PuzzleBoard(title: lesson == nil ? "\(node.title), \(index + 1) of \(total)" : "New idea",
+                PuzzleBoard(title: lesson == nil ? "\(node.title), \(index + 1) of \(total)" : isReplay ? "The idea again" : "New idea",
                             session: session,
                             progress: lesson == nil ? Double(index + (session.isSolved ? 1 : 0)) / Double(max(1, total)) : 0,
                             nextTitle: lesson != nil ? "My turn" : index + 1 < total ? "Next Puzzle" : "Finish",
-                            lesson: lesson, onClose: { router.route = nil }, onNext: next)
+                            lesson: lesson, onClose: { router.route = nil }, onNext: next, onSkip: lesson != nil && isReplay ? skipLesson : nil)
                     .id(session.puzzle.id)
             }
         }
@@ -195,6 +199,12 @@ struct PuzzleSetView: View {
     }
 
     private var isTrophy: Bool { node.type == .trophy }
+    private var isReplay: Bool { player.progress.nodeStars[node.id] != nil }
+
+    private func skipLesson() {
+        player.update { $0.skipLesson(in: node.id) }
+        next()
+    }
 
     /// The guided puzzle or the next real one, or the celebration when none are left.
     private func next() {

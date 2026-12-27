@@ -89,7 +89,10 @@ struct MatchCoach {
     private static func threat(to position: ChessPosition) -> CoachTip? {
         guard let theirs = ExchangeMath.passed(position),
               let worst = ExchangeMath.winning(in: theirs).first(where: { $0.gain >= 2 }), let target = worst.move.captured else { return nil }
-        let text = "Their \(worst.move.kind.spokenName) is after your \(target.spokenName) on \(ChessPosition.name(worst.move.to)). You could move it, guard it or strike first."
+        let square = worst.move.to, attackers = theirs.attackerSquares(of: square, by: theirs.side).count
+        // Guarding only helps when their piece would cost at least as much, and nothing backs it up.
+        let canGuard = worst.move.kind == .king || worst.move.kind.points >= target.points && attackers == 1
+        let text = "Their \(worst.move.kind.spokenName) is after your \(target.spokenName) on \(ChessPosition.name(square)). You could move it\(canGuard ? ", guard it" : "") or strike first."
         return CoachTip(kind: .threat, text: text)
     }
 }

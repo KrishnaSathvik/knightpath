@@ -207,6 +207,7 @@ struct SettingsButton: View {
                 .frame(width: 38, height: 38)
                 .kpCard(KPColor.softFill, radius: 11)
                 .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(KPPressStyle())
         .accessibilityLabel("Settings")

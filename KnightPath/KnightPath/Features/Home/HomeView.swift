@@ -105,14 +105,16 @@ struct HomeStepCard: View {
             }
             Button(step.action, action: go).buttonStyle(.kpPrimary)
             if case .resume(let game) = step {
-                quietButton("Abandon Game") { confirmsAbandon = true }
+                KPQuietButton(title: "Abandon Game") { confirmsAbandon = true }
+                    .padding(.vertical, -KPSpacing.sm)
                     .confirmAbandon($confirmsAbandon) { withAnimation { router.abandon(game) } }
             }
             if case .basics = step {
-                quietButton("Skip to Ryan") {
+                KPQuietButton(title: "Skip to Ryan") {
                     player.update { $0.basics.isActive = false }
                     router.opponent = BotRoster.rookieRyan
                 }
+                .padding(.vertical, -KPSpacing.sm)
             }
         }
         .padding(KPSpacing.md)
@@ -121,18 +123,6 @@ struct HomeStepCard: View {
         }
         .kpCard(LinearGradient(colors: [Color(hex: 0xF0E9FF), .white], startPoint: .topLeading, endPoint: .bottomTrailing))
         .accessibilityElement(children: .contain)
-    }
-
-    /// The way out, said softly under the main button.
-    private func quietButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                .foregroundStyle(KPColor.Text.secondary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .padding(.vertical, -KPSpacing.sm)
     }
 
     private func go() {

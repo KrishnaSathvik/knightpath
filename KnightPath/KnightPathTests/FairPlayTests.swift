@@ -230,6 +230,17 @@ final class SavedGameTests: XCTestCase {
         XCTAssertEqual(model.hints.left, 2)
     }
 
+    /// Leaving right after a move used to lose the note on it, and a blunder with it.
+    func testAMoveLeftUnjudgedIsJudgedOnReturn() async throws {
+        let game = SavedGame(botID: "ryan", moves: ["e2e4", "e7e5", "f1a6"])
+        let model = BotGameViewModel(bot: BotRoster.rookieRyan, resuming: game, shelf: shelf)
+        model.start()
+        try await wait { model.isPlayersTurn }
+        XCTAssertEqual(model.reviews.map(\.ply), [3])
+        XCTAssertEqual(model.reviews.first?.verdict, .blunder)
+        model.leave()
+    }
+
     func testAGameWithSomeoneTheAppNoLongerKnowsIsntOffered() {
         shelf.save(SavedGame(botID: "retired", moves: ["e2e4", "e7e5"]))
         XCTAssertTrue(shelf.games.isEmpty)

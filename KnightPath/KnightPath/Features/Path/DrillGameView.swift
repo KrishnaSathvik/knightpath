@@ -52,6 +52,8 @@ struct DrillGameView: View {
             guard case .passed(let stars) = outcome else { return }
             Task {
                 try? await Task.sleep(for: .milliseconds(800))
+                // Following the arrows again on a passed drill is for learning, not for pay.
+                if session.isGuided, player.progress.nodeStars[node.id] != nil { return withAnimation(.spring) { firstPay = .init() } }
                 var pay = player.finish { $0.finishNode(node, stars: stars) }
                 if session.isGuided { return withAnimation(.spring) { firstPay = pay } }
                 if let firstPay {
@@ -189,7 +191,8 @@ struct DrillGameView: View {
             if isNew {
                 Button("Skip to the real thing") { begin(isGuided: false) }.buttonStyle(.kpSecondary)
             } else {
-                Button("Not yet") { router.route = nil }.buttonStyle(.kpSecondary)
+                Button("Show me how") { begin(isGuided: true) }.buttonStyle(.kpSecondary)
+                KPQuietButton(title: "Not yet") { router.route = nil }
             }
         }
     }
@@ -213,7 +216,10 @@ struct DrillGameView: View {
             StarRow(stars: 1, size: 34, spacing: 8)
             Text("\(session.drill.objective) to earn all three.").kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center)
             Button("Play for stars") { withAnimation(.spring) { session.startForStars() } }.buttonStyle(.kpPrimary)
-            Button("Later") { withAnimation(.spring) { payout = firstPay } }.buttonStyle(.kpSecondary)
+            Button("Later") {
+                if firstPay?.rewards.xp == 0 { router.route = nil } else { withAnimation(.spring) { payout = firstPay } }
+            }
+            .buttonStyle(.kpSecondary)
         }
     }
 

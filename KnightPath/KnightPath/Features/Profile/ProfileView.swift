@@ -90,9 +90,9 @@ struct ProfileView: View {
         let played = player.progress.gamesPlayed
         let rate = played == 0 ? 0 : Int((Double(player.progress.wins) / Double(played) * 100).rounded())
         return HStack(spacing: KPSpacing.xs) {
-            stat("Games Played", "gamecontroller.fill") { Text(played, format: .number).kpText(.heading) }
+            stat("Games", "gamecontroller.fill") { Text(played, format: .number).kpText(.heading) }
             stat("Win Rate", "target") { Text("\(rate)%").kpText(.heading) }
-            stat("Accuracy Trend", "chart.line.uptrend.xyaxis") {
+            stat("Accuracy", "chart.line.uptrend.xyaxis") {
                 if player.progress.recentAccuracy.count > 1 {
                     Sparkline(values: player.progress.recentAccuracy.suffix(6)).frame(height: 24)
                 } else {

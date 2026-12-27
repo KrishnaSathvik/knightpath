@@ -113,8 +113,29 @@ struct KPIconButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { KPCircleIcon(systemName: systemName, size: size) }
-            .buttonStyle(KPPressStyle())
-            .accessibilityLabel(label)
+        // A small circle still takes a full-size press.
+        let reach = max(0, 44 - size) / 2
+        Button(action: action) {
+            KPCircleIcon(systemName: systemName, size: size).padding(reach).contentShape(Rectangle())
+        }
+        .buttonStyle(KPPressStyle())
+        .accessibilityLabel(label)
+        .padding(-reach)
+    }
+}
+
+/// A way out, said softly: plain words, with a full-size place to press.
+struct KPQuietButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .foregroundStyle(KPColor.Text.secondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
     }
 }
