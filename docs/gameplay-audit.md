@@ -117,19 +117,4 @@ Ryan 89, Fiona 89, Greg 71, Castle King 64, Gwen 46, Tara 46, Sofia 36, Eli 29, 
 
 ## Pictures that are too small
 
-All nine rivals have final art in three moods. These are smaller than an iPhone needs, listed worst first. Sharp means three pixels per point.
-
-| Picture | Size now | Needed | Where |
-|---|---|---|---|
-| `icon-chest` | 128 × 102 | 630 wide | Introduction |
-| `icon-trophy-shield` | 168 × 143 | 570 wide | Trophy page, Home, Path |
-| `hero-celebrate` | 214 × 275 | 570 high | Victory, Home, set done |
-| `icon-trophy` | 128 × 138 | 290 | Pop-ups, results |
-| `icon-puzzles`, `icon-practice` | 157 × 161, 188 × 163 | 350 | Home |
-| `icon-passplay` | 208 × 151 | 310 high | Home |
-| `pathy-wave` | 184 × 197 | 360 | Welcome |
-| `hero-point` | 187 × 226 | 370 | Path |
-| `hero-scepter` | 231 × 227 | 340 | Puzzles |
-| `logo-shield` | 500 × 520 | 730 wide | Opening screen |
-
-New pictures wanted: The Clock and The Hoarder, each neutral, taunt and defeated. They borrow Castle King and Greg today.
+The current list, with sizes and prompts, is in [`next/artwork-inventory.md`](next/artwork-inventory.md).
