@@ -41,7 +41,7 @@ enum BossRoster {
                 win: ["Time's up. It always is.", "The clock never loses."],
                 lose: ["You beat me with time to spare!", "Stopped. Well, I never."]
             ),
-            art: "castle-king"
+            art: "the-clock"
         ),
         rule: "Checkmate him within 40 moves",
         stopsNeeded: 3,
@@ -70,7 +70,7 @@ enum BossRoster {
                 win: ["My collection grows!", "You can never have too many."],
                 lose: ["Fine. Take them all back.", "I should have brought four."]
             ),
-            art: "greg"
+            art: "the-hoarder"
         ),
         rule: "He starts with an extra knight",
         stopsNeeded: 6,

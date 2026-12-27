@@ -31,7 +31,7 @@ struct OpponentCard: View {
         let hasBeaten = player.progress.beatenBots.contains(bot.id)
         let pay = RewardCalculator.botGame(tier: bot.tier, won: true, alreadyBeaten: hasBeaten, accuracy: 0, hintsUsed: 1, firstWinToday: false)
         return VStack(spacing: KPSpacing.xs) {
-            AssetPlaceholder("bot-\(bot.artID)-neutral", systemIcon: "person.fill", width: 236, height: artHeight, alignment: .bottom)
+            AssetPlaceholder(bot.picture(.neutral), systemIcon: "person.fill", width: 236, height: artHeight, alignment: .bottom)
                 .frame(maxWidth: .infinity)
                 .overlay { SparkleField(spots: [(0.04, 0.62, 13), (0.92, 0.36, 13), (0.97, 0.58, 11)]) }
                 .padding(.top, -46)

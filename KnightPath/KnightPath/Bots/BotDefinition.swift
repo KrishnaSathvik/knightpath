@@ -31,7 +31,7 @@ struct BotDefinition: Identifiable, Hashable, Sendable {
     let book: OpeningBook
     let style: BotStyle
     let lines: BotLines
-    /// Whose pictures to use, for a boss who is an old rival in disguise.
+    /// The name in the picture files, when it isn't the id.
     var art: String?
 
     var artID: String { art ?? id }

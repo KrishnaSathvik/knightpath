@@ -84,10 +84,19 @@ final class BossTests: XCTestCase {
     func testBossesHaveLinesPicturesAndGrowingDemands() async {
         XCTAssertEqual(BossRoster.all.map(\.stopsNeeded), BossRoster.all.map(\.stopsNeeded).sorted())
         for boss in BossRoster.all {
-            XCTAssertNotNil(BotRoster.bot(withId: boss.bot.artID), "borrows an old rival's pictures")
+            XCTAssertNil(BotRoster.bot(withId: boss.bot.artID), "has a face of its own")
             XCTAssertNil(BotRoster.bot(withId: boss.bot.id), "and never mixes with the path")
             XCTAssertNotNil(boss.bot.line(for: .win))
             if let fen = boss.startFEN { XCTAssertNotNil(Position(fen: fen)) }
+        }
+    }
+
+    func testEveryRivalAndBossHasAPictureInTheCatalog() {
+        let bots = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KnightPath/Assets.xcassets/Bots")
+        for bot in BotRoster.all + BossRoster.all.map(\.bot) {
+            let picture = bots.appending(path: "bot-\(bot.artID)-neutral.imageset/bot-\(bot.artID)-neutral.png")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: picture.path), bot.id)
         }
     }
 

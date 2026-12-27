@@ -36,7 +36,7 @@ struct BossesView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                AssetPlaceholder("bot-\(boss.bot.artID)-taunt", systemIcon: "person.fill", height: 112)
+                AssetPlaceholder(boss.bot.picture(.taunt), systemIcon: "person.fill", height: 112)
                     .saturation(isOpen ? 1 : 0)
                     .opacity(isOpen ? 1 : 0.55)
                     .fixedSize()

@@ -1,6 +1,14 @@
 import ChessKit
 import SwiftUI
 
+extension BotDefinition {
+    /// The picture for a mood, or the calm one while that mood hasn't been drawn, so nobody ever borrows another face.
+    func picture(_ mood: BotMood) -> String {
+        let name = "bot-\(artID)-\(mood.rawValue)"
+        return UIImage(named: name) == nil ? "bot-\(artID)-\(BotMood.neutral.rawValue)" : name
+    }
+}
+
 /// Portrait of a bot in a rounded tile or circle, wearing the right face for the moment.
 struct BotPortrait: View {
     let bot: BotDefinition
@@ -14,7 +22,7 @@ struct BotPortrait: View {
         let shape = RoundedRectangle(cornerRadius: isRound ? size / 2 : size * 0.26, style: isRound ? .circular : .continuous)
         shape.fill(LinearGradient(colors: [.white, Color(hex: 0xE4DEF5)], startPoint: .top, endPoint: .bottom))
             .overlay(alignment: .top) {
-                AssetPlaceholder("bot-\(bot.artID)-\(mood.rawValue)", systemIcon: "person.fill", width: width)
+                AssetPlaceholder(bot.picture(mood), systemIcon: "person.fill", width: width)
                     .fixedSize()
                     .offset(x: (0.5 - frame.center) * width, y: size * (isRound ? 0.07 : 0.05))
             }
@@ -48,7 +56,9 @@ struct PortraitFrame {
         "tara": PortraitFrame(center: 0.55, share: 0.92),
         "sofia": PortraitFrame(center: 0.5, share: 0.86),
         "eli": PortraitFrame(center: 0.5, share: 0.88),
-        "grandmaster": PortraitFrame(center: 0.5, share: 0.8)
+        "grandmaster": PortraitFrame(center: 0.5, share: 0.8),
+        "the-clock": PortraitFrame(center: 0.51, share: 0.98),
+        "the-hoarder": PortraitFrame(center: 0.5, share: 0.78)
     ]
 
     /// Wider views for the bots who hold a piece out to the side.

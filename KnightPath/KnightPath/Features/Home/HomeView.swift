@@ -224,7 +224,7 @@ struct HomeStepCard: View {
     private var artHeight: CGFloat { isShort ? 120 : 136 }
 
     private func portrait(_ bot: BotDefinition) -> some View {
-        AssetPlaceholder("bot-\(bot.artID)-neutral", systemIcon: "person.fill", width: isShort ? 124 : 140, height: artHeight, alignment: .bottomTrailing)
+        AssetPlaceholder(bot.picture(.neutral), systemIcon: "person.fill", width: isShort ? 124 : 140, height: artHeight, alignment: .bottomTrailing)
     }
 
     private func picture(_ name: String, _ height: CGFloat) -> some View {
