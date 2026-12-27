@@ -1,5 +1,7 @@
 # Artwork inventory
 
+> Update, December 27, 2026: the ten redraws, the six optional ones and both neutral boss pictures are in the app. Still to draw: the taunt and defeated poses of The Clock and The Hoarder.
+
 What to draw next, at what size, and the prompt for each. Measured on December 26, 2026 from the files in the app and the sizes the screens draw them at.
 
 **In short: 6 new boss pictures, 10 pictures to redraw, 6 that are only a little small, and 5 that nothing uses.** Every other picture is sharp enough.

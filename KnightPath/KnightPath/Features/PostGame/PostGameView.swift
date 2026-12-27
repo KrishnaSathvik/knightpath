@@ -61,7 +61,7 @@ struct PostGameView: View {
         }
         // After a win the coins follow the stars; a loss keeps its own quiet notes.
         .coinSound(isDraw ? payout?.rewards.coins ?? 0 : 0, after: .milliseconds(500))
-        .fullScreenCover(item: $review) { GameReviewView(match: match, ply: $0.ply) }
+        .fullScreenCover(item: $review) { GameReviewView(reviews: match.reviews, playerColor: match.playerColor, rival: match.bot.shortName, ply: $0.ply) }
         .kpDialog(isPresented: $explainsWords) { .gameWords }
     }
 
@@ -76,7 +76,7 @@ struct PostGameView: View {
 
     private func opponent(isShort: Bool) -> some View {
         HStack(alignment: .center, spacing: 10) {
-            AssetPlaceholder("bot-\(match.bot.artID)-\((won ? BotMood.defeated : isDraw ? .neutral : .taunt).rawValue)", systemIcon: "person.fill",
+            AssetPlaceholder(match.bot.picture(won ? .defeated : isDraw ? .neutral : .taunt), systemIcon: "person.fill",
                              height: isShort ? 92 : 114)
                 .fixedSize()
             KPBubble(text: match.closingLine, role: .label).padding(.top, 20)

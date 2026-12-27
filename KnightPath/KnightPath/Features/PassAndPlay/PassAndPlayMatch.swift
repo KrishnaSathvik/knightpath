@@ -32,6 +32,9 @@ final class PassAndPlayMatch {
 
     @ObservationIgnored var onTurn: (() -> Void)?
     @ObservationIgnored var onEnd: ((GameResult) -> Void)?
+    /// Puts the finished game in the history.
+    @ObservationIgnored var keep: ((GameRecord) -> Void)?
+    @ObservationIgnored private var gameID = UUID()
     @ObservationIgnored private let shelf: GameShelf
     /// Whether the saved two-player game is this one, and not an earlier one.
     @ObservationIgnored private var ownsSave: Bool
@@ -76,6 +79,7 @@ final class PassAndPlayMatch {
 
     /// The same two players, from the start.
     func again() {
+        gameID = UUID()
         game.apply(.reset())
         clock.reset()
         isFlipped = false
@@ -103,6 +107,11 @@ final class PassAndPlayMatch {
         clock.pause()
         if ownsSave { shelf.clear(.passAndPlay) }
         ownsSave = false
+        let moves = game.gameState.history.map(\.uci)
+        if moves.count >= 2 {
+            keep?(GameRecord(summary: GameSummary(id: gameID, mode: .passAndPlay, setup: setup, ending: result.code, halfMoves: moves.count),
+                             details: GameRecord.Details(moves: moves)))
+        }
         onEnd?(result)
     }
 

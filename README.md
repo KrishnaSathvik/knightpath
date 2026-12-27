@@ -4,7 +4,7 @@
 
 > *Every move writes your story.*
 
-**Status:** 🚧 Built, being tested. See [`KnightPath/STATUS.md`](KnightPath/STATUS.md)
+**Status:** Version 1.0, release candidate. See [`KnightPath/STATUS.md`](KnightPath/STATUS.md)
 **Platform:** iOS 17+ · SwiftUI
 
 ---
@@ -21,7 +21,10 @@ KnightPath's answer: **opponents that feel human at every level.** Nine personal
 - **A first match with help** — Pathy stands beside a new player against Rookie Ryan and explains the rules and the dangers, never the best move.
 - **The Path** — 3 chapters of mixed nodes: character bot matches ⚔, tactics puzzles 🧩, timed drills ⏱, and chapter trophies 🏆. Stars for accuracy, unlock as you go.
 - **9 personality bots** — from Rookie Ryan (hangs pieces, loves chaos) to The Grandmaster (the engine at full strength). Each is a scoring/sampling filter over MultiPV candidates — they play *differently*, not just harder.
-- **Pass & Play** — two players, one device, board flip with privacy interstitial.
+- **Pass & Play** — two players, one device, optional clock, and a board that turns for each player.
+- **Boss Battles** — The Clock (win within 40 moves) and The Hoarder (an extra knight).
+- **Game History** — the last 300 finished games, to replay, review and try again.
+- **Your own look** — a name and one of eight pictures.
 - **Daily Puzzles** — 5/day from the Lichess puzzle DB (CC0), streaks, Perfect Day bonuses.
 - **Practice + coach** — free play vs any unlocked bot with move feedback from Pathy, the knight mascot.
 - **XP & coins** — XP is permanent progression (never purchasable), coins are spendables. Losses always earn something. No energy system, ever.
@@ -37,6 +40,7 @@ KnightPath's answer: **opponents that feel human at every level.** Nine personal
 | [`docs/knightpath-asset-implementation-guide.md`](docs/knightpath-asset-implementation-guide.md) | The three-bucket model (pictures vs drawn in code), ~75-asset inventory, generation pipeline |
 | [`docs/knightpath-stitch-prompts.md`](docs/knightpath-stitch-prompts.md) | Design-tool prompt pack used to produce the screen mockups |
 | [`docs/design-refs/`](docs/design-refs) | Approved screen mockups (Home, Path, Game, Victory, Puzzles, etc.) |
+| [`docs/release/`](docs/release) | Version 1.0: readiness report, store text, privacy audit, checklist, screenshots |
 | [`docs/history/`](docs/history) | Notes from earlier build phases, kept as history |
 
 ## Tech Stack
@@ -57,9 +61,10 @@ KnightPath's answer: **opponents that feel human at every level.** Nine personal
 - [x] **Phase 1** — Engine + 9 personality bots + hints/accuracy
 - [x] **Phase 2** — Path map, drills, economy, post-game reports
 - [x] **Phase 3** — Pass & Play, Daily Puzzles, onboarding, Home, Profile
-- [ ] **Phase 4** — Polish, accessibility, performance, TestFlight
-- [ ] v1.5 — Boss Battles (rule-twisted matches), cosmetics store
 - [x] Chess Basics, a coached first match, and mistakes explained in words
+- [x] Boss Battles, Game History, player name and picture
+- [ ] **Phase 4** — Test on real iPhones, TestFlight, App Store
+- [ ] Later — more bosses, cosmetics store
 - [ ] v2 — CloudKit sync, online async multiplayer
 
 ## Credits

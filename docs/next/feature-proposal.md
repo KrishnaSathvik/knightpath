@@ -1,5 +1,7 @@
 # What to build next
 
+> Update, December 27, 2026: Game History and the player's name and picture are built. What was built is described in [`STATUS.md`](../../KnightPath/STATUS.md).
+
 A proposal, dated December 26, 2026. Nothing here is built. Pick what you want, change what you don't, and the work starts after that.
 
 ## Recommendation

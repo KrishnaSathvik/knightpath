@@ -42,7 +42,12 @@ let package = Package(
                 "Features/Puzzles/PuzzleModels.swift",
                 "Features/Puzzles/PuzzleSession.swift",
                 "Persistence/BoardTheme.swift",
-                "Persistence/PlayerProgress.swift"
+                "Persistence/GameHistory.swift",
+                "Persistence/GameRecord.swift",
+                "Persistence/PlayerIdentity.swift",
+                "Persistence/PlayerProfile.swift",
+                "Persistence/PlayerProgress.swift",
+                "Persistence/PlayerStore.swift"
             ]
         ),
         .testTarget(name: "KnightPathLogicTests", dependencies: ["KnightPathLogic"], path: "KnightPathTests")

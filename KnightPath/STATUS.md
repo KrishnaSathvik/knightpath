@@ -1,6 +1,6 @@
-# Status, December 26, 2026
+# Status, December 27, 2026: version 1.0, release candidate
 
-What comes next is in [`docs/next`](../docs/next): the feature proposal, the artwork list and two test checklists. The files in [`docs/history`](../docs/history) describe earlier versions and are kept as history.
+Everything for the release is in [`docs/release`](../docs/release): the readiness report, the store text, the privacy audit and the submission checklist. Ideas for later are in [`docs/next`](../docs/next). The files in [`docs/history`](../docs/history) describe earlier versions and are kept as history.
 
 | Area | State |
 |---|---|
@@ -23,12 +23,22 @@ What comes next is in [`docs/next`](../docs/next): the feature proposal, the art
 | Pop-ups | Done: every question and game menu uses the app's own card (`DesignSystem/KPDialog.swift`), no system alerts |
 | XP, coins, levels, badges | Done, saved on the phone. Finished games pay, win or lose. Resigned ones never do |
 | Screens | Rebuilt to the mockups. Home has one big card for what's next, today's puzzles in a row, and three ways to play. A casual game waits in its own row, so it never hides the Path. The map names every stop and says what opens a locked one |
-| Profile | Stops, stars, rivals, bosses, different puzzles solved, streak now and best, coins and badges. Only what's saved: there is no list of past games |
+| Profile | Stops, stars, rivals, bosses, different puzzles solved, streak now and best, coins and badges. |
+| Player identity | Done: eight pictures and an optional name, changed by pressing the top of Profile. Shown in every header and beside the board. Two-player names stay their own (`PlayerIdentity`) |
+| Game History | Done: rival, boss, sparring and Pass & Play games that were finished, newest first. Each can be played through move by move, reviewed with Try again, and deleted. See below |
 | Boss Battles | The Clock (win within 40 moves) and The Hoarder (an extra knight). The Phoenix and The Fog come later |
+
+## How Game History is kept
+
+- One row per finished game in its own file, `KnightPathHistory.store`, apart from the player's progress. A problem in one can't touch the other, and saves from earlier versions open unchanged
+- Kept: any game that reached a result after both sides had moved, resigned ones included. Not kept: abandoned games, and games from before the history existed
+- The latest 300 stay and the oldest make room. A long game is under 25 KB, so the file stays under about 8 MB, and usually far smaller
+- Looking back never pays: rewards are given once, when a game ends (`BotGameViewModel.settle`), and nothing in the history can call that
+- New fields in `GameSummary` and `GameRecord.Details` must be optional, or older games stop opening
 
 ## Before release
 
-- Art: all nine rivals have their final pictures. The two bosses borrow a rival's, and ten pictures are too small for a big iPhone. Sizes and prompts are in [`docs/next/artwork-inventory.md`](../docs/next/artwork-inventory.md)
+- Art: the nine rivals, both bosses and every redrawn picture are in. The bosses have only their neutral pose, which stands in for the other two. Four pictures would complete them: `bot-the-clock-taunt`, `bot-the-clock-defeated`, `bot-the-hoarder-taunt`, `bot-the-hoarder-defeated`. Adding the files is enough, no code changes
 - Sounds are in (sources and licenses in `SOUNDS.md`). Listen to the mix on a real iPhone
-- A privacy policy page and App Store screenshots
+- A web address and an email address for the privacy policy and support pages
 - Play through on a real iPhone ([checklist](../docs/next/device-test-checklist.md)) and watch two or three beginners ([checklist](../docs/next/beginner-observation.md))

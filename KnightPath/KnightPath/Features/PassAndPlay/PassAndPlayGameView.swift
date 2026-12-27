@@ -10,6 +10,7 @@ struct PassAndPlayGameView: View {
     @State private var result: GameResult?
     @Environment(PlayerStore.self) private var player
     @Environment(AppRouter.self) private var router
+    @Environment(GameHistory.self) private var history
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -122,6 +123,7 @@ struct PassAndPlayGameView: View {
     // MARK: - Play
 
     private func connect() {
+        match.keep = { [history] in history.add($0) }
         match.onTurn = {
             guard setup.flipsEachTurn else { return }
             Task {

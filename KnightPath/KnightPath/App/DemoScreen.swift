@@ -7,7 +7,8 @@ import SwiftUI
 enum DemoScreen: String, CaseIterable {
     case splash, onboarding, home, path, opponent, game, victory, puzzles, puzzle, passplay, match, practice, profile, drill, defeat, cast,
          levels, lesson, bosses, clock, hoarder, review, run, alldone, clockwon, clocklost, hoarderwon, kingwalk,
-         settings, resume, finished, returned, frozen
+         settings, resume, finished, returned, frozen,
+         history, nohistory, savedgame, editprofile
 
     @MainActor static var requested: DemoScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -48,6 +49,7 @@ enum DemoScreen: String, CaseIterable {
         if self == .drill { sample.nodeStars["c1-drill1"] = nil }
         if self == .practice || self == .puzzles || self == .alldone { sample.missedPuzzles = PuzzleCatalog.all.prefix(3).map(\.id) }
         sample.beatenBots = Set(finished.keys.compactMap { id in PathData.allNodes.first { $0.id == id }?.botID })
+        if self == .editprofile || self == .savedgame { sample.rename(to: "Robin", avatar: .queen) }
         sample.badges = [.firstVictory, .weekStreak, .chapterOne]
         if self == .victory || self == .defeat {
             // Nothing else to announce, so the picture shows the report itself.
@@ -64,6 +66,28 @@ enum DemoScreen: String, CaseIterable {
         if self == .returned { sample.streakNews = .ended(days: 13) }
         if self == .frozen { sample.streakNews = .saved(days: 13, freezes: 1) }
         return PlayerStore(progress: sample)
+    }
+
+    /// A few finished games of every kind.
+    @MainActor var history: GameHistory {
+        let history = GameHistory.inMemory()
+        guard self != .nohistory else { return history }
+        func add(_ hoursAgo: Double, _ mode: GameMode, _ bot: BotDefinition?, _ ending: GameResult, _ game: SavedGame, setup: PassAndPlaySetup? = nil,
+                 stars: Int? = nil, accuracy: Double? = nil) {
+            history.add(GameRecord(
+                summary: GameSummary(playedAt: Date(timeIntervalSinceNow: -hoursAgo * 3600), mode: mode, rivalID: bot?.id ?? "", rivalName: bot?.name ?? "",
+                                     rivalArt: bot?.artID ?? "", setup: setup, playerColor: game.playerColor, ending: ending.code,
+                                     halfMoves: game.moves.count, accuracy: accuracy, stars: stars),
+                details: GameRecord.Details(moves: game.moves, reviews: game.reviews)
+            ))
+        }
+        add(1, .path, BotRoster.greedyGreg, .checkmate(winner: .white), Self.won, stars: 3, accuracy: 0.91)
+        add(3, .passAndPlay, nil, .timeout(winner: .black), Self.midGame, setup: PassAndPlaySetup(white: "Maya", black: "Leo"))
+        add(26, .boss, BossRoster.theClock.bot, .outOfMoves(winner: .black), Self.midGame, accuracy: 0.64)
+        add(28, .practice, BotRoster.fastFiona, .draw(.repetition), Self.midGame, accuracy: 0.72)
+        add(75, .path, BotRoster.greedyGreg, .checkmate(winner: .white), Self.lost, accuracy: 0.47)
+        add(76, .path, BotRoster.fastFiona, .checkmate(winner: .white), Self.won, stars: 2, accuracy: 0.8)
+        return history
     }
 
     @MainActor var router: AppRouter {
@@ -102,7 +126,7 @@ enum DemoScreen: String, CaseIterable {
         case .passplay: router.homePage = .passAndPlay
         case .match: router.route = .passAndPlay(PassAndPlaySetup(), resuming: nil)
         case .practice: router.homePage = .sparring
-        case .profile: router.tab = .profile
+        case .profile, .history, .nohistory, .savedgame, .editprofile: router.tab = .profile
         case .drill: if let node = PathData.allNodes.first(where: { $0.id == "c1-drill1" }) { router.open(node, for: player) }
         }
         return router
@@ -164,8 +188,8 @@ struct CastPage: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            ForEach(BotRoster.all, id: \.id) { bot in
-                row(BotMood.allCases.map { "bot-\(bot.id)-\($0.rawValue)" })
+            ForEach(BotRoster.all + BossRoster.all.map(\.bot), id: \.id) { bot in
+                row(BotMood.allCases.map(bot.picture))
             }
             row(pathy)
         }

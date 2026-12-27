@@ -9,6 +9,7 @@ struct BotGameView: View {
     @State private var showsReport = false
     @Environment(PlayerStore.self) private var player
     @Environment(AppRouter.self) private var router
+    @Environment(GameHistory.self) private var history
     @Environment(\.scenePhase) private var scenePhase
 
     private enum Question: String, Identifiable {
@@ -36,6 +37,7 @@ struct BotGameView: View {
         .onAppear {
             match.speechEnabled = player.progress.tauntsOn
             match.settle = { [player] in BotGameView.settle($0, $1, for: player) }
+            match.keep = { [history] in history.add($0) }
             match.isCoached = match.mode == .path && player.progress.coaches(match.bot)
             match.start()
             #if DEBUG
@@ -90,9 +92,9 @@ struct BotGameView: View {
                 .frame(maxWidth: 620)
             Spacer(minLength: 0)
             HStack(spacing: KPSpacing.sm) {
-                KPAvatarRing(level: player.level, progress: player.levelProgress, size: 78, showsLevel: false)
+                KPAvatarRing(avatar: player.progress.avatar, level: player.level, progress: player.levelProgress, size: 78, showsLevel: false)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("You").kpText(.body).fontWeight(.bold)
+                    Text(player.progress.boardName).kpText(.body).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.7)
                     CapturedRow(kinds: match.game.captures(by: us), side: them, lead: lead)
                 }
                 Spacer(minLength: 0)

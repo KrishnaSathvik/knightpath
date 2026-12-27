@@ -45,6 +45,10 @@ struct PlayerProgress: Codable, Equatable, Sendable {
     /// Pathy's tips in the first match of someone new.
     var coachOn = true
 
+    /// Empty until they choose one.
+    var playerName = ""
+    var avatar = PlayerAvatar.hero
+
     var hasOnboarded = false
     var soundOn = true
     var hapticsOn = true
@@ -85,6 +89,8 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         passAndPlay = read(.passAndPlay, passAndPlay)
         basics = read(.basics, basics)
         coachOn = read(.coachOn, coachOn)
+        playerName = PlayerName.cleaned(read(.playerName, playerName))
+        avatar = read(.avatar, avatar)
         hasOnboarded = read(.hasOnboarded, hasOnboarded)
         soundOn = read(.soundOn, soundOn)
         hapticsOn = read(.hapticsOn, hapticsOn)

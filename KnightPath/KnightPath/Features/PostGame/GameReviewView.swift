@@ -2,7 +2,10 @@ import SwiftUI
 
 /// Steps through the player's moves with the engine's note on each.
 struct GameReviewView: View {
-    let match: BotGameViewModel
+    let reviews: [MoveReview]
+    let playerColor: PieceColor
+    /// The rival's short name, for the explanations.
+    let rival: String
     @State private var index = 0
     @State private var showsBest = false
     @State private var explainsWords = false
@@ -13,10 +16,12 @@ struct GameReviewView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Opens at the move played on `ply`, or at the one that cost the most.
-    init(match: BotGameViewModel, ply: Int? = nil) {
-        self.match = match
-        let start = ply ?? GameHighlights.biggestMistake(match.reviews)?.ply
-        _index = State(initialValue: match.reviews.firstIndex { $0.ply == start } ?? 0)
+    init(reviews: [MoveReview], playerColor: PieceColor, rival: String, ply: Int? = nil) {
+        self.reviews = reviews
+        self.playerColor = playerColor
+        self.rival = rival
+        let start = ply ?? GameHighlights.biggestMistake(reviews)?.ply
+        _index = State(initialValue: reviews.firstIndex { $0.ply == start } ?? 0)
     }
 
     var body: some View {
@@ -35,8 +40,8 @@ struct GameReviewView: View {
                     .overlay(alignment: .leading) { KPIconButton(systemName: "xmark", label: "Close") { dismiss() } }
                     .overlay(alignment: .trailing) { KPIconButton(systemName: "questionmark", label: "What the words mean") { explainsWords = true } }
                     .accessibilityAddTraits(.isHeader)
-                if match.reviews.indices.contains(index) {
-                    review(match.reviews[index], isShort: isShort)
+                if reviews.indices.contains(index) {
+                    review(reviews[index], isShort: isShort)
                 } else {
                     Spacer()
                     AssetPlaceholder("pathy-think", systemIcon: "figure.wave", height: 150)
@@ -53,7 +58,7 @@ struct GameReviewView: View {
         VStack(spacing: isShort ? KPSpacing.xs : KPSpacing.sm) {
             chart(height: isShort ? 24 : 44)
             if let retry {
-                BoardView(game: retry.game, isFlipped: match.playerColor == .black, theme: player.progress.boardTheme,
+                BoardView(game: retry.game, isFlipped: playerColor == .black, theme: player.progress.boardTheme,
                           hint: retry.mark == nil ? retry.hint : nil, mark: retry.mark)
                     .overlay { PromotionPicker(game: retry.game) }
                     .modifier(ShakeEffect(count: reduceMotion ? 0 : CGFloat(retry.missCount)))
@@ -64,7 +69,7 @@ struct GameReviewView: View {
             } else {
                 MiniBoard(fen: move.fenBefore, arrow: showsBest ? move.bestUCI : move.uci,
                           arrowColor: showsBest ? KPColor.success : move.verdict.color, theme: player.progress.boardTheme,
-                          isFlipped: match.playerColor == .black)
+                          isFlipped: playerColor == .black)
                     .frame(maxWidth: isShort ? 270 : 520)
                 ViewThatFits(in: .vertical) {
                     card(move)
@@ -75,9 +80,9 @@ struct GameReviewView: View {
             HStack(spacing: KPSpacing.sm) {
                 Button { step(-1) } label: { Image(systemName: "chevron.left") }
                     .buttonStyle(KPButtonStyle(look: .secondary, height: 44)).disabled(index == 0).accessibilityLabel("Previous move")
-                Text("\(index + 1) of \(match.reviews.count)").kpText(.label, KPColor.Text.secondary).monospacedDigit().fixedSize()
+                Text("\(index + 1) of \(reviews.count)").kpText(.label, KPColor.Text.secondary).monospacedDigit().fixedSize()
                 Button { step(1) } label: { Image(systemName: "chevron.right") }
-                    .buttonStyle(KPButtonStyle(look: .secondary, height: 44)).disabled(index >= match.reviews.count - 1).accessibilityLabel("Next move")
+                    .buttonStyle(KPButtonStyle(look: .secondary, height: 44)).disabled(index >= reviews.count - 1).accessibilityLabel("Next move")
             }
         }
     }
@@ -90,7 +95,7 @@ struct GameReviewView: View {
                     Spacer(minLength: KPSpacing.xs)
                     Text(move.verdict.label).kpText(.label, move.verdict.textColor)
                 }
-                Text(MistakeExplainer.explain(move, rival: match.bot.shortName)?.text ?? move.praise)
+                Text(MistakeExplainer.explain(move, rival: rival)?.text ?? move.praise)
                     .kpText(.caption, KPColor.Text.primary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -137,11 +142,11 @@ struct GameReviewView: View {
     /// Winning chance after each move. Tap a bar to jump to it.
     private func chart(height: CGFloat) -> some View {
         HStack(alignment: .bottom, spacing: 2) {
-            ForEach(match.reviews.indices, id: \.self) { spot in
+            ForEach(reviews.indices, id: \.self) { spot in
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(match.reviews[spot].verdict.color.opacity(spot == index ? 1 : 0.45))
+                    .fill(reviews[spot].verdict.color.opacity(spot == index ? 1 : 0.45))
                     .frame(maxWidth: 14)
-                    .frame(height: 6 + height * match.reviews[spot].chanceAfter / 100)
+                    .frame(height: 6 + height * reviews[spot].chanceAfter / 100)
                     .frame(height: height + 6, alignment: .bottom)
                     .contentShape(Rectangle())
                     .onTapGesture { show(spot) }
@@ -160,7 +165,7 @@ struct GameReviewView: View {
     }
 
     private func step(_ by: Int) {
-        show(min(max(0, index + by), match.reviews.count - 1))
+        show(min(max(0, index + by), reviews.count - 1))
         HapticsService.shared.tick()
     }
 }

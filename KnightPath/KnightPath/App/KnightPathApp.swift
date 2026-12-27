@@ -4,6 +4,7 @@ import SwiftUI
 struct KnightPathApp: App {
     @State private var player: PlayerStore
     @State private var router: AppRouter
+    @State private var history: GameHistory
     @State private var showsSplash: Bool
 
     init() {
@@ -11,6 +12,7 @@ struct KnightPathApp: App {
         if let demo = DemoScreen.requested {
             _player = State(initialValue: demo.player)
             _router = State(initialValue: demo.router)
+            _history = State(initialValue: demo.history)
             _showsSplash = State(initialValue: demo == .splash)
             return
         }
@@ -18,11 +20,13 @@ struct KnightPathApp: App {
         if ProcessInfo.processInfo.arguments.contains("-fresh") {
             _player = State(initialValue: PlayerStore())
             _router = State(initialValue: AppRouter())
+            _history = State(initialValue: GameHistory.inMemory())
             _showsSplash = State(initialValue: true)
             return
         }
         #endif
         _player = State(initialValue: PlayerStore.onDisk())
+        _history = State(initialValue: GameHistory.onDisk())
         _router = State(initialValue: AppRouter())
         _showsSplash = State(initialValue: true)
     }
@@ -32,6 +36,7 @@ struct KnightPathApp: App {
             RootView(showsSplash: $showsSplash)
                 .environment(player)
                 .environment(router)
+                .environment(history)
                 .preferredColorScheme(.light)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .tint(KPColor.Brand.primary)

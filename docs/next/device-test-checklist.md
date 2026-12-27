@@ -60,7 +60,15 @@ Do each one in the middle of a match, then come back. The board, the turn and th
 - [ ] The clock runs for the right player
 - [ ] Offer a draw, resign, start again
 
-## 7. Easier to see, hear and use
+## 7. Name, picture and history
+
+- [ ] Profile: press your picture, choose another and type a name. The keyboard doesn't hide the name
+- [ ] Both show in every header and beside the board, and are still there after closing the app
+- [ ] Finish one game of each kind: rival, boss, practice, Pass & Play. All four are in Game History
+- [ ] Step through one, open its review and try a mistake again. Your XP and coins don't change
+- [ ] Delete one game. It asks first, and stays gone after closing the app
+
+## 8. Easier to see, hear and use
 
 - [ ] Largest normal text size: nothing important is cut off
 - [ ] One larger accessibility size: every screen can still be used
@@ -69,17 +77,17 @@ Do each one in the middle of a match, then come back. The board, the turn and th
 - [ ] Bright sunlight or lowest brightness: pieces and hints are still clear
 - [ ] Color filters set to grayscale: hint and mistake marks can still be told apart
 
-## 8. The phone itself
+## 9. The phone itself
 
 - [ ] 20 minutes of play uses a reasonable amount of battery. Before: ____ After: ____
 - [ ] Airplane mode: everything works
 - [ ] Low Power Mode: rivals still answer in good time
 - [ ] No warning or crash anywhere (Settings, Privacy & Security, Analytics Data, look for KnightPath)
 
-## 9. An update keeps everything
+## 10. An update keeps everything
 
 - [ ] Play a little, then install a new build over the old one without deleting it
-- [ ] Stars, coins, streak, unfinished games and settings are all still there
+- [ ] Stars, coins, streak, unfinished games, name, history and settings are all still there
 
 ## Problems found
 

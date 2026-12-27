@@ -64,6 +64,10 @@ final class BotGameViewModel {
     @ObservationIgnored var speechEnabled = true
     /// Records the result and pays for it. Asked once per game, even if the screen has closed by then.
     @ObservationIgnored var settle: ((BotGameViewModel, GameResult) -> PlayerProgress.Payout?)?
+    /// Puts the finished game in the history, after it has been paid for.
+    @ObservationIgnored var keep: ((GameRecord) -> Void)?
+    /// One per game played, so a game can't be in the history twice.
+    @ObservationIgnored private var gameID = UUID()
     @ObservationIgnored private let shelf: GameShelf
     /// Whether the saved game of this mode is this one, and not an earlier one.
     @ObservationIgnored private var ownsSave: Bool
@@ -186,6 +190,7 @@ final class BotGameViewModel {
         turn?.cancel()
         outlook?.cancel()
         forgetSave()
+        gameID = UUID()
         payout = nil
         game.apply(.reset())
         hints.reset()
@@ -326,10 +331,24 @@ final class BotGameViewModel {
             await pending?.value
             guard round === game.gameState, finished == nil else { return }
             if payout == nil { payout = settle?(self, result) }
+            if let record = record(result) { keep?(record) }
             try? await Task.sleep(for: .milliseconds(700))
             guard round === game.gameState, game.phase.isOver else { return }
             finished = result
         }
+    }
+
+    /// The finished game for the history. One that ended before both sides had moved is no game to look back on.
+    private func record(_ result: GameResult) -> GameRecord? {
+        let moves = game.gameState.history.map(\.uci)
+        guard moves.count >= 2 else { return nil }
+        return GameRecord(
+            summary: GameSummary(id: gameID, mode: mode.saveMode, rivalID: boss?.id ?? bot.id, rivalName: bot.name, rivalArt: bot.artID,
+                                 playerColor: playerColor, ending: result.code, halfMoves: moves.count, hintsUsed: hints.used,
+                                 accuracy: reviews.isEmpty ? nil : accuracy,
+                                 stars: result.winner == playerColor ? payout?.rewards.stars : nil),
+            details: GameRecord.Details(startFEN: boss?.startFEN, rule: boss?.rule, moveLimit: boss?.moveLimit, moves: moves, reviews: reviews)
+        )
     }
 
     /// Looks at the player's last move when leaving cut that short, so no blunder goes missing.

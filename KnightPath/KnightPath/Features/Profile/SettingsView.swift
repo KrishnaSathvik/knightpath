@@ -177,9 +177,9 @@ private struct PrivacySheet: View {
         ScrollView {
             VStack(spacing: KPSpacing.md) {
                 Text("Privacy").kpText(.heading).accessibilityAddTraits(.isHeader)
-                fact("No account, no ads, no tracking", "KnightPath doesn't ask who you are, and it doesn't send anything about you anywhere.")
+                fact("No account, no ads, no tracking", "KnightPath doesn't send anything about you anywhere. A name is up to you, and a nickname is fine.")
                 fact("Works offline", "The rivals, the puzzles and the game reviews all run on your phone.")
-                fact("Your progress stays with you", "It's saved on this phone, and in your own backups if you keep them. Deleting the app deletes it.")
+                fact("Your progress stays with you", "Your name, your progress and your last \(GameHistory.limit) games are saved on this phone, and in your own backups if you keep them. Deleting the app deletes it.")
             }
             .padding(KPSpacing.md)
             .padding(.top, KPSpacing.sm)

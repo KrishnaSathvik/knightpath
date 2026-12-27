@@ -76,8 +76,45 @@ struct KPPill<Icon: View>: View {
     }
 }
 
+/// A player's chosen picture in a circle.
+struct AvatarPicture: View {
+    let avatar: PlayerAvatar
+    let size: CGFloat
+
+    var body: some View {
+        Circle().fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
+            .overlay { picture }
+            .clipShape(Circle())
+            .overlay { Circle().strokeBorder(KPColor.Card.border, lineWidth: 1) }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        switch avatar {
+        case .hero: AssetPlaceholder("hero-face", systemIcon: "person.fill").scaleEffect(1.07)
+        case .pathy: AssetPlaceholder("pathy-cheer", systemIcon: "person.fill", height: size * 0.86).offset(y: size * 0.04)
+        default: AssetPlaceholder("piece-w-\(avatar.rawValue)", systemIcon: "person.fill", height: size * 0.76)
+        }
+    }
+
+    private var colors: [Color] {
+        switch avatar {
+        case .hero, .pathy: return [.white, Color(hex: 0xDCCFFA)]
+        case .pawn: return [Color(hex: 0x8FD3A6), Color(hex: 0x3E9B62)]
+        case .knight: return [Color(hex: 0xA57BFA), Color(hex: 0x5B1FD0)]
+        case .bishop: return [Color(hex: 0x8CC4F5), Color(hex: 0x2F78C8)]
+        case .rook: return [Color(hex: 0xFFB98A), Color(hex: 0xD9622B)]
+        case .queen: return [Color(hex: 0xF79AC0), Color(hex: 0xC23A78)]
+        case .king: return [Color(hex: 0xFFD972), Color(hex: 0xDE9A12)]
+        }
+    }
+}
+
 /// The player's picture inside the ring that fills toward the next level.
 struct KPAvatarRing: View {
+    let avatar: PlayerAvatar
     let level: Int
     let progress: Double
     var size: CGFloat = 70
@@ -92,11 +129,7 @@ struct KPAvatarRing: View {
                 .stroke(KPColor.primaryFill, style: StrokeStyle(lineWidth: size * 0.06, lineCap: .round))
                 .padding(size * 0.03)
                 .rotationEffect(.degrees(-90))
-            AssetPlaceholder("hero-face", systemIcon: "person.fill")
-                .scaleEffect(1.07)
-                .clipShape(Circle())
-                .overlay { Circle().strokeBorder(KPColor.Card.border, lineWidth: 1) }
-                .padding(size * 0.085)
+            AvatarPicture(avatar: avatar, size: size * 0.83)
         }
         .frame(width: size, height: size)
         .overlay(alignment: .bottom) {
@@ -188,7 +221,7 @@ struct KPHeader: View {
         .padding(.horizontal, KPSpacing.md)
     }
 
-    private var avatar: some View { KPAvatarRing(level: player.level, progress: player.levelProgress, size: 56) }
+    private var avatar: some View { KPAvatarRing(avatar: player.progress.avatar, level: player.level, progress: player.levelProgress, size: 56) }
 
     private var streak: some View {
         KPPill(value: player.streak, label: "day streak") { FlameView(size: 24, isLit: player.streak > 0) }

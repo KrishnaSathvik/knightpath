@@ -3,7 +3,10 @@ import SwiftUI
 struct ProfileView: View {
     @Environment(PlayerStore.self) private var player
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(GameHistory.self) private var history
     @State private var badge: BadgeKind?
+    @State private var editsProfile = false
+    @State private var showsHistory = false
 
     var body: some View {
         ScrollView {
@@ -20,6 +23,7 @@ struct ProfileView: View {
                 identity
                 journey
                 stats
+                historyRow
                 badges
             }
             .padding(.horizontal, KPSpacing.md)
@@ -27,16 +31,38 @@ struct ProfileView: View {
             .padding(.bottom, KPSpacing.xs)
         }
         .scrollIndicators(.hidden)
+        .sheet(isPresented: $editsProfile) { EditProfileView(progress: player.progress) }
+        .fullScreenCover(isPresented: $showsHistory) { GameHistoryView() }
+        #if DEBUG
+        .onAppear {
+            guard let screen = DemoScreen.requested else { return }
+            showsHistory = [.history, .nohistory, .savedgame].contains(screen)
+            editsProfile = screen == .editprofile
+        }
+        #endif
         .sheet(item: $badge) { BadgeSheet(badge: $0, isEarned: player.progress.badges.contains($0)) }
     }
 
     private var identity: some View {
+        Button { editsProfile = true } label: { identityCard.contentShape(Rectangle()) }
+            .buttonStyle(KPPressStyle())
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Changes your name and picture")
+    }
+
+    private var identityCard: some View {
         HStack(spacing: KPSpacing.md) {
-            KPAvatarRing(level: player.level, progress: player.levelProgress, size: 100, showsLevel: false)
-            VStack(alignment: .leading, spacing: 7) {
-                Text("Level \(player.level): \(LevelCurve.title(for: player.level))")
-                    .kpText(.title).lineLimit(1).minimumScaleFactor(0.6)
-                KPProgressBar(progress: player.levelProgress, height: 14)
+            KPAvatarRing(avatar: player.progress.avatar, level: player.level, progress: player.levelProgress, size: 100, showsLevel: false)
+                .overlay(alignment: .bottomTrailing) {
+                    PencilIcon().foregroundStyle(.white).frame(width: 28, height: 28).background(Circle().fill(KPColor.primaryFill))
+                        .overlay { Circle().strokeBorder(.white, lineWidth: 2) }
+                }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(player.progress.displayName).kpText(.title).lineLimit(1).minimumScaleFactor(0.6)
+                Text(player.progress.playerName.isEmpty ? "Level \(player.level)" : "Level \(player.level): \(LevelCurve.title(for: player.level))")
+                    .kpText(.label, KPColor.Brand.dark).lineLimit(1).minimumScaleFactor(0.8)
+                KPProgressBar(progress: player.levelProgress, height: 12)
                 HStack(spacing: 6) {
                     (Text(player.progress.xp, format: .number).foregroundStyle(KPColor.Brand.dark)
                         + Text(" / \(LevelCurve.cost(of: player.level).formatted()) XP"))
@@ -47,7 +73,27 @@ struct ProfileView: View {
                 }
             }
         }
+    }
+
+    private var historyRow: some View {
+        Button { showsHistory = true } label: {
+            HStack(spacing: KPSpacing.sm) {
+                Image(systemName: "clock.arrow.circlepath").font(.system(size: 18, weight: .bold)).foregroundStyle(KPColor.Brand.primary).frame(width: 26)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Game History").kpText(.body).fontWeight(.bold)
+                    Text(history.games.isEmpty ? "Your finished games will be here" : "Look back at any game").kpText(.caption, KPColor.Text.secondary)
+                }
+                Spacer(minLength: 0)
+                if !history.games.isEmpty { Text(history.games.count, format: .number).kpText(.label, KPColor.Brand.dark) }
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(KPColor.Brand.primary)
+            }
+            .padding(KPSpacing.sm)
+            .kpCard()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(KPPressStyle())
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 
     // MARK: - Journey
