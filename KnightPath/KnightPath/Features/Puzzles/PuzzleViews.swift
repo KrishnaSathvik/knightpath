@@ -338,31 +338,39 @@ struct SetDoneView: View {
 
     var body: some View {
         ZStack {
-            VStack(spacing: KPSpacing.md) {
-                Spacer(minLength: 0)
-                AssetPlaceholder(art, systemIcon: "trophy.fill", height: 190)
-                    .background { StarBurst(size: 170).opacity(0.6) }
-                Text(title).kpText(.hero).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Text(text).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                if let stars {
-                    StarReveal(stars: stars, size: 58, firstStar: firstStar, coins: payout.rewards.coins).padding(.vertical, KPSpacing.xs)
-                }
-                if payout.rewards.xp > 0 {
-                    HStack(spacing: KPSpacing.xl) {
-                        HStack(spacing: 8) { XPBadge(size: 40); CountUpText(value: payout.rewards.xp).kpText(.title, KPColor.Brand.dark) }
-                        HStack(spacing: 8) { CoinView(size: 36); CountUpText(value: payout.rewards.coins).kpText(.title, KPColor.Accent.goldText) }
-                    }
-                }
-                PayoutExtras(payout: payout)
-                Spacer(minLength: 0)
-                Button(buttonTitle, action: onDone).buttonStyle(.kpPrimary)
-                if let extraTitle { Button(extraTitle, action: onExtra).buttonStyle(.kpSecondary) }
+            // A day with a lot of news makes the picture smaller on a short phone, so both buttons stay in reach.
+            ViewThatFits(in: .vertical) {
+                page(artHeight: 190, spacing: KPSpacing.md)
+                page(artHeight: 104, spacing: 10)
             }
-            .padding(.horizontal, KPSpacing.lg)
-            .padding(.vertical, KPSpacing.md)
             ConfettiView().ignoresSafeArea()
         }
+    }
+
+    private func page(artHeight: CGFloat, spacing: CGFloat) -> some View {
+        VStack(spacing: spacing) {
+            Spacer(minLength: 0)
+            AssetPlaceholder(art, systemIcon: "trophy.fill", height: artHeight)
+                .background { StarBurst(size: artHeight * 0.9).opacity(0.6) }
+            Text(title).kpText(.hero).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(text).kpText(.body, KPColor.Text.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            if let stars {
+                StarReveal(stars: stars, size: 58, firstStar: firstStar, coins: payout.rewards.coins).padding(.vertical, KPSpacing.xs)
+            }
+            if payout.rewards.xp > 0 {
+                HStack(spacing: KPSpacing.xl) {
+                    HStack(spacing: 8) { XPBadge(size: 40); CountUpText(value: payout.rewards.xp).kpText(.title, KPColor.Brand.dark) }
+                    HStack(spacing: 8) { CoinView(size: 36); CountUpText(value: payout.rewards.coins).kpText(.title, KPColor.Accent.goldText) }
+                }
+            }
+            PayoutExtras(payout: payout)
+            Spacer(minLength: 0)
+            Button(buttonTitle, action: onDone).buttonStyle(.kpPrimary)
+            if let extraTitle { Button(extraTitle, action: onExtra).buttonStyle(.kpSecondary) }
+        }
+        .padding(.horizontal, KPSpacing.lg)
+        .padding(.vertical, KPSpacing.md)
         .coinSound(stars == nil ? payout.rewards.coins : 0, after: .milliseconds(500))
     }
 }
