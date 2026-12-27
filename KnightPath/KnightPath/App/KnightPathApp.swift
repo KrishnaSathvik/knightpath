@@ -47,7 +47,7 @@ struct RootView: View {
 
     private var firstPage: Int {
         #if DEBUG
-        if DemoScreen.requested == .levels { return 2 }
+        if DemoScreen.requested == .levels { return 1 }
         #endif
         return 0
     }

@@ -75,7 +75,7 @@ struct PuzzleBoard: View {
     private func coach(isShort: Bool) -> some View {
         HStack(alignment: .center, spacing: 6) {
             AssetPlaceholder(pathy, systemIcon: "figure.wave", height: isShort ? 80 : 96)
-            KPBubble(text: line, role: .body)
+            KPBubble(text: line, role: session.isSolved && lesson == nil ? .label : .body)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, KPSpacing.md)
@@ -102,7 +102,9 @@ struct PuzzleBoard: View {
             return hint.showsMove ? "Follow the arrow." : "Look at the glowing piece. Where should it go?"
         case .correct: return "Yes! Now watch the reply."
         case .wrong: return "Not that one. Try again."
-        case .solved: return session.hadMiss ? "Got there in the end!" : "Solved on the first try!"
+        case .solved where session.reason != nil:
+            return (session.hadMiss ? "" : "First try! ") + (session.reason ?? "")
+        case .solved: return session.hadMiss ? "Got there in the end!" : "First try!"
         }
     }
 }
@@ -119,9 +121,9 @@ struct DailyPuzzlePlayer: View {
     var body: some View {
         ZStack {
             KPBackdrop()
-            if showsDone, let payout {
+            if showsDone, let payout = payout.map(player.progress.dailySummary) {
                 SetDoneView(title: payout.isPerfectDay ? "Perfect Day!" : "All five done!",
-                            text: "Five new ones come tomorrow.", stars: nil, payout: payout,
+                            text: "That's everything today's five paid. Five new ones come tomorrow.", stars: nil, payout: payout,
                             extraTitle: "Keep solving", onExtra: { router.route = .puzzleRun(.endless) }) { router.route = nil }
             } else if let session {
                 PuzzleBoard(title: "Puzzle \(number(session.puzzle.id))", session: session,
@@ -132,7 +134,9 @@ struct DailyPuzzlePlayer: View {
         }
         .onAppear { if session == nil { open(firstID) } }
         .onChange(of: session?.status) { _, status in
-            if status == .solved, let id = session?.puzzle.id { payout = player.update { $0.solveDaily(id) } }
+            guard status == .solved, let id = session?.puzzle.id else { return }
+            let new = player.update { $0.solveDaily(id) }
+            payout = payout?.adding(new) ?? new
         }
     }
 
@@ -202,7 +206,8 @@ struct PuzzleSetView: View {
         if stop.isFinished { return finish() }
         lesson = stop.lessons.first.flatMap { PuzzleLesson.lesson(for: $0) }
         guard let id = lesson?.puzzleID ?? stop.currentID, let puzzle = PuzzleCatalog.puzzle(id: id) else { return router.route = nil }
-        let new = PuzzleSession(puzzle: puzzle, showsLastMove: true, isGuided: lesson != nil, hadMiss: lesson == nil && stop.hasMissed)
+        // A new idea is always shown from White's side.
+        let new = PuzzleSession(puzzle: lesson == nil ? puzzle : puzzle.fromWhite, showsLastMove: true, isGuided: lesson != nil, hadMiss: lesson == nil && stop.hasMissed)
         new.onMiss = { player.update { $0.missInStop(node.id) } }
         session = new
     }

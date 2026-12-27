@@ -17,13 +17,15 @@ KnightPath's answer: **opponents that feel human at every level.** Nine personal
 
 ## Core Features (v1)
 
+- **Chess Basics** — twelve short lessons on one board, from how a pawn moves to a first checkmate. Unlimited tries, free, and skippable for anyone who already plays.
+- **A first match with help** — Pathy stands beside a new player against Rookie Ryan and explains the rules and the dangers, never the best move.
 - **The Path** — 3 chapters of mixed nodes: character bot matches ⚔, tactics puzzles 🧩, timed drills ⏱, and chapter trophies 🏆. Stars for accuracy, unlock as you go.
 - **9 personality bots** — from Rookie Ryan (hangs pieces, loves chaos) to The Grandmaster (the engine at full strength). Each is a scoring/sampling filter over MultiPV candidates — they play *differently*, not just harder.
 - **Pass & Play** — two players, one device, board flip with privacy interstitial.
 - **Daily Puzzles** — 5/day from the Lichess puzzle DB (CC0), streaks, Perfect Day bonuses.
 - **Practice + coach** — free play vs any unlocked bot with move feedback from Pathy, the knight mascot.
 - **XP & coins** — XP is permanent progression (never purchasable), coins are spendables. Losses always earn something. No energy system, ever.
-- **Post-game reports** — accuracy %, best move, biggest mistake, board review scrubber.
+- **Post-game reports** — accuracy %, best move, biggest mistake, and a review that says in plain words what went wrong and what the better move does.
 
 **Design language:** "Daylight Kingdom" — bright Duolingo-style game energy with a royal purple + gold chess identity, classic tournament-green board, chunky 3D buttons, celebratory reward moments.
 
@@ -57,7 +59,8 @@ KnightPath's answer: **opponents that feel human at every level.** Nine personal
 - [x] **Phase 3** — Pass & Play, Daily Puzzles, onboarding, Home, Profile
 - [ ] **Phase 4** — Polish, accessibility, performance, TestFlight
 - [ ] v1.5 — Boss Battles (rule-twisted matches), cosmetics store
-- [ ] v2 — Learning curriculum, CloudKit sync, online async multiplayer
+- [x] Chess Basics, a coached first match, and mistakes explained in words
+- [ ] v2 — CloudKit sync, online async multiplayer
 
 ## Credits
 

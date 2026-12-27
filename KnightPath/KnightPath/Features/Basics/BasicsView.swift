@@ -3,15 +3,15 @@ import SwiftUI
 /// Chess Basics: one board, one small job at a time, and Pathy beside it.
 struct BasicsView: View {
     let onClose: () -> Void
-    /// On to the first rival.
-    let onPlay: () -> Void
+    /// On to the first rival, and whether the last lesson has introduced him.
+    let onPlay: (_ hasMet: Bool) -> Void
     @State private var session: BasicsSession
     @State private var showsList = false
     @Environment(PlayerStore.self) private var player
     @Environment(\.scenePhase) private var scenePhase
 
     /// Opens a lesson, or wherever the player left off.
-    init(progress: BasicsProgress, lessonID: String? = nil, onClose: @escaping () -> Void, onPlay: @escaping () -> Void) {
+    init(progress: BasicsProgress, lessonID: String? = nil, onClose: @escaping () -> Void, onPlay: @escaping (_ hasMet: Bool) -> Void) {
         let lesson = lessonID.flatMap(BasicsCourse.lesson) ?? progress.next ?? BasicsCourse.lessons[0]
         _session = State(initialValue: Self.session(lesson, progress))
         self.onClose = onClose
@@ -85,7 +85,7 @@ struct BasicsView: View {
             VStack(spacing: KPSpacing.xs) {
                 Button("Play Ryan") {
                     finishLesson()
-                    onPlay()
+                    onPlay(true)
                 }
                 .buttonStyle(.kpPrimary)
                 Button("Maybe later") {
@@ -158,7 +158,7 @@ struct BasicsView: View {
 
     private func skipToRyan() {
         player.update { $0.basics.isActive = false }
-        onPlay()
+        onPlay(false)
     }
 }
 

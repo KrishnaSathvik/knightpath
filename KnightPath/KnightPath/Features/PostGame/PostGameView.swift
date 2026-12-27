@@ -10,25 +10,35 @@ struct PostGameView: View {
 
     @Environment(PlayerStore.self) private var player
     @Environment(AppRouter.self) private var router
-    @State private var showsReview = false
+    @State private var review: ReviewStart?
+    @State private var explainsWords = false
 
     private var won: Bool { result.winner == match.playerColor }
     private var isDraw: Bool { result.winner == nil }
 
-    var body: some View {
+    /// The move Review opens at.
+    private struct ReviewStart: Identifiable {
+        var ply: Int?
+        var id: Int { ply ?? 0 }
+    }
+
+    var body: some View { GeometryReader { proxy in report(isShort: proxy.size.height < 680, showsBoards: proxy.size.height > 800) } }
+
+    /// A short phone leaves out what the other pages show anyway, so the result, the pay and the moves fit without scrolling.
+    private func report(isShort: Bool, showsBoards: Bool) -> some View {
         ZStack {
             KPBackdrop()
             VStack(spacing: 0) {
                 ScrollView {
-                    VStack(spacing: 9) {
-                        KPHeader()
-                        VStack(spacing: -13) {
+                    VStack(spacing: isShort ? 8 : 9) {
+                        if !isShort { KPHeader() }
+                        VStack(spacing: isShort ? -17 : -13) {
                             BigWord(word: won ? "VICTORY" : isDraw ? "DRAW" : "DEFEAT", isGold: won).zIndex(0)
-                            opponent.zIndex(1)
+                            opponent(isShort: isShort).zIndex(1)
                         }
                         if won, let payout {
                             VStack(spacing: 4) {
-                                StarReveal(stars: payout.rewards.stars, size: 70, coins: payout.rewards.coins, goals: MatchStars.goals)
+                                StarReveal(stars: payout.rewards.stars, size: isShort ? 56 : 70, coins: payout.rewards.coins, goals: MatchStars.goals)
                                 Text(starNote(payout)).kpText(.label, KPColor.Text.secondary).multilineTextAlignment(.center)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -37,20 +47,22 @@ struct PostGameView: View {
                         }
                         if earned != nil || !match.reviews.isEmpty { payRow }
                         extras
-                        highlights
+                        lesson
+                        highlights(showsBoards: showsBoards)
                     }
                     .padding(.top, 2)
                     .padding(.bottom, KPSpacing.sm)
                 }
                 .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize)
-                buttons
+                buttons(isShort: isShort)
             }
             if won { ConfettiView().ignoresSafeArea() }
         }
         // After a win the coins follow the stars; a loss keeps its own quiet notes.
         .coinSound(isDraw ? payout?.rewards.coins ?? 0 : 0, after: .milliseconds(500))
-        .fullScreenCover(isPresented: $showsReview) { GameReviewView(match: match) }
+        .fullScreenCover(item: $review) { GameReviewView(match: match, ply: $0.ply) }
+        .kpDialog(isPresented: $explainsWords) { .gameWords }
     }
 
     /// Why the stars came out as they did, and what that means for the best result.
@@ -62,10 +74,10 @@ struct PostGameView: View {
         return match.stars.note
     }
 
-    private var opponent: some View {
+    private func opponent(isShort: Bool) -> some View {
         HStack(alignment: .center, spacing: 10) {
             AssetPlaceholder("bot-\(match.bot.artID)-\((won ? BotMood.defeated : isDraw ? .neutral : .taunt).rawValue)", systemIcon: "person.fill",
-                             height: 114)
+                             height: isShort ? 92 : 114)
                 .fixedSize()
             KPBubble(text: match.closingLine, role: .label).padding(.top, 20)
         }
@@ -91,7 +103,17 @@ struct PostGameView: View {
             // Nothing judged, nothing to show.
             if !match.reviews.isEmpty {
                 if earned != nil { divider }
-                AccuracyRing(value: match.accuracy).frame(maxWidth: .infinity)
+                Button { explainsWords = true } label: {
+                    AccuracyRing(value: match.accuracy)
+                        .overlay(alignment: .topTrailing) {
+                            Image(systemName: "questionmark.circle.fill").font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(.white, KPColor.Brand.primary).offset(x: 7, y: -3)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(KPPressStyle())
+                .accessibilityHint("Explains accuracy, mistakes and blunders")
             }
         }
         .padding(.horizontal, KPSpacing.md)
@@ -129,7 +151,10 @@ struct PostGameView: View {
             return match.mode == .practice ? "No harm done. Practice is for trying things."
                 : "Resigned games don't pay. Play to the end, win or lose, and you'll earn XP and coins."
         }
-        if match.mode == .path { return "Tricky one? Practice against \(match.bot.shortName) comes with free hints and take-backs." }
+        if match.mode == .path, player.progress.canBeCoached(against: match.bot) {
+            return "Everyone loses their first games, and every one teaches something. Pathy coaches you for free in Practice."
+        }
+        if match.mode == .path { return "Tricky one? In Practice, Pathy coaches you against \(match.bot.shortName), with free hints and take-backs." }
         if let boss = match.boss { return "A tip for next time: \(boss.bot.weakness)" }
         return match.reviews.isEmpty ? "Every game teaches something." : "Every game teaches something. Have a look below."
     }
@@ -141,36 +166,48 @@ struct PostGameView: View {
 
     // MARK: - Highlights
 
+    /// After a loss: the move that cost the most, in words.
     @ViewBuilder
-    private var highlights: some View {
+    private var lesson: some View {
+        if !won, let worst = GameHighlights.biggestMistake(match.reviews), let why = MistakeExplainer.explain(worst, rival: match.bot.shortName) {
+            HStack(spacing: 4) {
+                AssetPlaceholder("pathy-teach", systemIcon: "figure.wave", height: 78)
+                KPBubble(text: "Move \(worst.moveNumber): " + [why.problem, why.better].joined(separator: " "), role: .label)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, KPSpacing.md)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// Each card opens Review at its own move.
+    @ViewBuilder
+    private func highlights(showsBoards: Bool) -> some View {
         let best = GameHighlights.best(match.reviews), worst = GameHighlights.biggestMistake(match.reviews)
+        let layout = showsBoards ? AnyLayout(HStackLayout(alignment: .top, spacing: 10)) : AnyLayout(VStackLayout(spacing: 6))
         if best != nil || worst != nil {
-            HStack(alignment: .top, spacing: 10) {
+            layout {
                 if let best {
                     HighlightCard(title: "Best Move: \(best.notation)", text: best.wasCheckmate ? "Checkmate!" : "The strongest move there was",
-                                  review: best, isGood: true, isFlipped: match.playerColor == .black, isAlone: worst == nil)
+                                  review: best, isGood: true, isFlipped: match.playerColor == .black, isAlone: worst == nil, showsBoard: showsBoards) { review = ReviewStart(ply: best.ply) }
                 }
                 if let worst {
                     HighlightCard(title: "Biggest Mistake: move \(worst.moveNumber)", text: "\(worst.bestNotation) was stronger",
-                                  review: worst, isGood: false, isFlipped: match.playerColor == .black, isAlone: best == nil)
+                                  review: worst, isGood: false, isFlipped: match.playerColor == .black, isAlone: best == nil, showsBoard: showsBoards) { review = ReviewStart(ply: worst.ply) }
                 }
             }
             .padding(.horizontal, KPSpacing.md)
-            .onTapGesture { showsReview = true }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Opens the full review")
         }
     }
 
     // MARK: - Buttons
 
-    private var buttons: some View {
+    private func buttons(isShort: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 4) {
             VStack(spacing: KPSpacing.xs) {
                 Button(primaryTitle, action: primary).buttonStyle(.kpPrimary)
                 HStack(spacing: KPSpacing.xs) {
-                    small("Review", won || canPractice ? nil : "magnifyingglass") { showsReview = true }
+                    small("Review", won || canPractice ? nil : "magnifyingglass") { review = ReviewStart() }
                     if won, match.mode != .practice { small("Rematch", nil, onRematch) }
                     if canPractice { small("Practice", nil) { router.spar(with: match.bot) } }
                     small("Home", won || canPractice ? nil : "house.fill") {
@@ -179,7 +216,7 @@ struct PostGameView: View {
                     }
                 }
             }
-            if won {
+            if won, !isShort {
                 AssetPlaceholder("hero-celebrate", systemIcon: "figure.wave", height: 134).padding(.trailing, -10).padding(.top, -16)
             }
         }
@@ -307,14 +344,25 @@ private struct HighlightCard: View {
     let isFlipped: Bool
     /// With no second card beside it, the words sit next to the board.
     var isAlone = false
+    /// Left out where the buttons would cut it off. The words are enough of a way in.
+    var showsBoard = true
+    let action: () -> Void
     @Environment(PlayerStore.self) private var player
 
     var body: some View {
+        Button(action: action) { card.contentShape(Rectangle()) }
+            .buttonStyle(KPPressStyle())
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Opens this move in the review")
+    }
+
+    private var card: some View {
         // Enough rows to hold the move, and no more.
         let ranks = [1, 3].compactMap { Array(review.uci).indices.contains($0) ? Array(review.uci)[$0].wholeNumberValue : nil }
         let rows = min(8, max(5, abs((ranks.first ?? 1) - (ranks.last ?? 1)) + 2))
-        let layout = isAlone ? AnyLayout(HStackLayout(alignment: .top, spacing: 14)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
-        layout {
+        let layout = isAlone || !showsBoard ? AnyLayout(HStackLayout(alignment: .top, spacing: 14)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
+        return layout {
             HStack(alignment: .top, spacing: 7) {
                 Image(systemName: isGood ? "star.fill" : "xmark")
                     .font(.system(size: 12, weight: .heavy))
@@ -326,15 +374,34 @@ private struct HighlightCard: View {
                     Text(text).kpText(.tiny).fontWeight(.medium)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                if isAlone { Spacer(minLength: 0) }
+                .multilineTextAlignment(.leading)
+                if isAlone || !showsBoard { Spacer(minLength: 0) }
+                if !showsBoard {
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(KPColor.Brand.primary).frame(height: 24)
+                }
             }
-            if !isAlone { Spacer(minLength: 0) }
-            MiniBoard(fen: review.fenBefore, arrow: review.uci, arrowColor: isGood ? KPColor.success : KPColor.danger,
-                      theme: player.progress.boardTheme, isFlipped: isFlipped, window: (8, rows))
-                .frame(maxWidth: 176)
+            if showsBoard {
+                if !isAlone { Spacer(minLength: 0) }
+                MiniBoard(fen: review.fenBefore, arrow: review.uci, arrowColor: isGood ? KPColor.success : KPColor.danger,
+                          theme: player.progress.boardTheme, isFlipped: isFlipped, window: (8, rows))
+                    .frame(maxWidth: 176)
+            }
         }
         .padding(9)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .kpCard(KPColor.softFill, radius: 13)
+    }
+}
+
+extension KPDialog {
+    /// The words of the report and the review, for someone who hasn't met them.
+    static var gameWords: KPDialog {
+        KPDialog(art: .picture("pathy-teach"), title: "What these words mean", message: """
+            Accuracy: how close your moves came to the best ones. 100% means none could be better.
+
+            Slip, mistake, blunder: moves that gave away a little, a lot, or a very big part of your chance to win. Leaving your queen to be taken is a blunder.
+
+            Beginners make plenty. Fewer each week is what counts.
+            """, choices: [.init("Got it", look: .primary)])
     }
 }

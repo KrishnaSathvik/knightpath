@@ -2,6 +2,9 @@ import SwiftUI
 
 struct PathMapView: View {
     @Environment(PlayerStore.self) private var player
+    /// What opens the locked stop that was just pressed.
+    @State private var notice: String?
+    @State private var noticeCount = 0
 
     var body: some View {
         let states = player.nodeStates
@@ -11,7 +14,7 @@ struct PathMapView: View {
                     VStack(spacing: 10) {
                         KPHeader()
                         ForEach(PathData.chapters) { chapter in
-                            ChapterMap(chapter: chapter, states: states, currentID: player.currentNode?.id).id(chapter.id)
+                            ChapterMap(chapter: chapter, states: states, currentID: player.currentNode?.id, onLocked: show).id(chapter.id)
                         }
                     }
                     .padding(.top, 2)
@@ -24,6 +27,20 @@ struct PathMapView: View {
                 }
             }
         }
+        .overlay(alignment: .bottom) {
+            if let notice { LockedNotice(text: notice).transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: notice)
+        .task(id: noticeCount) {
+            guard notice != nil, (try? await Task.sleep(for: .seconds(4))) != nil else { return }
+            notice = nil
+        }
+    }
+
+    private func show(_ text: String) {
+        notice = text
+        noticeCount += 1
+        UIAccessibility.post(notification: .announcement, argument: text)
     }
 
     /// Whether a stop already shows with the map at its top, so the header can stay put.
@@ -34,11 +51,30 @@ struct PathMapView: View {
     }
 }
 
+/// Says how to open a locked stop, over the bottom of the map for a few seconds.
+private struct LockedNotice: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: KPSpacing.sm) {
+            LockBadge(size: 28)
+            Text(text).kpText(.label).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(KPSpacing.sm)
+        .kpCard(KPColor.softFill, border: KPColor.Brand.mist)
+        .padding(.horizontal, KPSpacing.md)
+        .padding(.bottom, KPSpacing.xs)
+        .allowsHitTesting(false)
+    }
+}
+
 /// One chapter: its ribbon, the winding trail, every stop and the trophy at the end.
 private struct ChapterMap: View {
     let chapter: Chapter
     let states: [String: NodeState]
     let currentID: String?
+    let onLocked: (String) -> Void
     @Environment(PlayerStore.self) private var player
     @Environment(AppRouter.self) private var router
     @State private var nudged: String?
@@ -46,9 +82,9 @@ private struct ChapterMap: View {
 
     /// Stop centers: across as a fraction, down in points. The trophy always takes the last place.
     fileprivate static let spots: [(x: CGFloat, y: CGFloat)] = [(0.25, 38), (0.62, 42), (0.81, 148), (0.47, 172), (0.23, 262), (0.79, 372)]
-    /// Where the hero stands while pointing at each stop, and which way they face.
+    /// Where the hero stands while each stop is up, clear of every stop and its name, and which way they face.
     private static let heroSpots: [(x: CGFloat, y: CGFloat, faces: CGFloat)] = [
-        (0.46, 132, 1), (0.4, 130, -1), (0.8, 286, 1), (0.7, 268, 1), (0.56, 290, 1), (0.5, 372, -1)
+        (0.17, 178, -1), (0.17, 178, -1), (0.8, 286, 1), (0.72, 284, 1), (0.6, 304, 1), (0.5, 372, -1)
     ]
     private static let trophyY: CGFloat = 512
     private static let height: CGFloat = 596
@@ -64,14 +100,14 @@ private struct ChapterMap: View {
                     scenery(width)
                     trail(width)
                     ForEach(Array(stops.enumerated()), id: \.element.id) { index, node in
-                        PathStop(node: node, state: states[node.id] ?? .locked) { press(node) }
+                        PathStop(node: node, state: states[node.id] ?? .locked, unlock: PathRules.unlockText(for: node, in: states)) { press(node) }
                             .modifier(ShakeEffect(count: nudged == node.id ? nudges : 0))
                             .position(x: Self.spots[index].x * width, y: Self.spots[index].y + 12)
                     }
                     if let index = stops.firstIndex(where: { $0.id == currentID }) { hero(index, width) }
                     if let currentID { marker(for: currentID) }
                     if let trophy = chapter.nodes.last {
-                        ChapterTrophy(chapter: chapter.id, state: states[trophy.id] ?? .locked) { press(trophy) }
+                        ChapterTrophy(chapter: chapter.id, state: states[trophy.id] ?? .locked, unlock: PathRules.unlockText(for: trophy, in: states)) { press(trophy) }
                             .modifier(ShakeEffect(count: nudged == trophy.id ? nudges : 0))
                             .position(x: width / 2, y: Self.trophyY)
                     }
@@ -88,6 +124,7 @@ private struct ChapterMap: View {
             nudged = node.id
             HapticsService.shared.rigid()
             withAnimation(.linear(duration: 0.35)) { nudges += 1 }
+            if let text = PathRules.unlockText(for: node, in: states) { onLocked(text) }
         }
     }
 
@@ -195,6 +232,8 @@ private struct HeroPointer: View {
 private struct PathStop: View {
     let node: PathNode
     let state: NodeState
+    /// What opens it, while it's locked.
+    let unlock: String?
     let action: () -> Void
 
     private var isLocked: Bool { !state.isOpen }
@@ -207,19 +246,27 @@ private struct PathStop: View {
                     .overlay(alignment: .bottomTrailing) { badge.offset(x: 3, y: 2) }
                     .overlay(alignment: .bottom) { if isCurrent { hereMark.offset(y: 7) } }
                     .background { if isCurrent { CurrentGlow(size: 104) } }
-                if isLocked {
-                    Text("???").kpText(.label, KPColor.Text.secondary)
-                } else {
-                    StarRow(stars: state.stars, size: 17, isArched: true)
-                }
+                if !isLocked { StarRow(stars: state.stars, size: 17, isArched: true) }
             }
+            .overlay(alignment: .bottom) { name.alignmentGuide(.bottom) { $0[.top] - 1 } }
         }
         .buttonStyle(KPPressStyle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isLocked ? "Locked stop" : node.title)
+        .accessibilityLabel(isLocked ? "\(node.title), locked" : node.title)
         .accessibilityValue(isLocked ? "" : isCurrent ? "Up next" : "\(state.stars) of 3 stars")
-        .accessibilityHint(isLocked ? "Finish the stop before it to open this one" : "")
+        .accessibilityHint(unlock ?? "")
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// Hangs below, so it never moves the stop off the trail.
+    private var name: some View {
+        Text(node.shortTitle)
+            .kpText(.tiny, isLocked ? KPColor.Text.secondary : KPColor.Text.primary)
+            .fontWeight(.bold)
+            .fixedSize()
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(Capsule().fill(.white.opacity(0.88)))
     }
 
     @ViewBuilder
@@ -298,6 +345,8 @@ private struct CurrentGlow: View {
 private struct ChapterTrophy: View {
     let chapter: Int
     let state: NodeState
+    /// What opens it, while it's locked.
+    let unlock: String?
     let action: () -> Void
 
     var body: some View {
@@ -324,6 +373,7 @@ private struct ChapterTrophy: View {
         .buttonStyle(KPPressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(state.isOpen ? "Chapter \(chapter) trophy" : "Chapter \(chapter) trophy, locked")
+        .accessibilityHint(unlock ?? "")
         .accessibilityAddTraits(.isButton)
     }
 

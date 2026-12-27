@@ -20,7 +20,7 @@ struct MainTabView: View {
             case .dailyPuzzle(let id): DailyPuzzlePlayer(firstID: id)
             case .puzzleRun(let run): PuzzleRunView(run: run)
             case .boss(let boss, let saved): BotGameView(boss: boss, resuming: saved)
-            case .basics: BasicsView(progress: player.progress.basics, onClose: { router.route = nil }, onPlay: { router.playRyan(for: player) })
+            case .basics: BasicsView(progress: player.progress.basics, onClose: { router.route = nil }, onPlay: { router.playRyan(for: player, hasMet: $0) })
             }
         }
         .sheet(isPresented: $router.showsSettings) { SettingsView() }

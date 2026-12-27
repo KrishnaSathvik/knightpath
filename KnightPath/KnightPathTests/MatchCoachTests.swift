@@ -141,6 +141,22 @@ final class CoachedMatchTests: XCTestCase {
         }
     }
 
+    /// Screens can come and go before the first move, and the app can be put away.
+    func testTheTipOfThisTurnIsStillThereAfterComingBack() async throws {
+        let match = BotGameViewModel(bot: BotRoster.rookieRyan, shelf: .forTest())
+        match.isCoached = true
+        match.start()
+        let first = try XCTUnwrap(match.tip)
+        match.leave()
+        match.start()
+        XCTAssertEqual(match.tip, first)
+        match.closeTip()
+        match.leave()
+        match.start()
+        XCTAssertNil(match.tip, "a closed one stays closed")
+        match.leave()
+    }
+
     func testATipCanBeClosedAndCoachingTurnedOff() async throws {
         let match = BotGameViewModel(bot: BotRoster.rookieRyan, shelf: .forTest())
         match.isCoached = true

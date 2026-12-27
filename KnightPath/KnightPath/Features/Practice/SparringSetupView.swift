@@ -14,10 +14,10 @@ struct SparringSetupView: View {
         let pick = open.first { $0.id == chosen } ?? open.last ?? BotRoster.rookieRyan
         ScrollView {
             VStack(spacing: KPSpacing.sm) {
-                PageTitle(title: "Spar with a Rival", subtitle: "Free hints and take-backs. No XP or coins.") { router.homePage = .main }
+                PageTitle(title: "Spar with a Rival", subtitle: "Coached practice. No XP or coins.") { router.homePage = .main }
                 HStack(alignment: .bottom, spacing: 0) {
                     AssetPlaceholder("pathy-teach", systemIcon: "figure.wave", height: 96)
-                    KPBubble(text: "Pick anyone you've met. I'll whisper tips.", role: .label).padding(.bottom, 32)
+                    KPBubble(text: "Pick anyone you've met. I'll coach every move, and hints and take-backs are free.", role: .label).padding(.bottom, 32)
                     Spacer(minLength: 0)
                 }
                 .accessibilityElement(children: .combine)

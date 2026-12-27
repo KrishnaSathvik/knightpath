@@ -75,10 +75,10 @@ struct SettingsView: View {
             }
         }
         .fullScreenCover(isPresented: $showsBasics) {
-            BasicsView(progress: player.progress.basics, onClose: { showsBasics = false }) {
+            BasicsView(progress: player.progress.basics, onClose: { showsBasics = false }) { hasMet in
                 showsBasics = false
                 dismiss()
-                router.playRyan(for: player)
+                router.playRyan(for: player, hasMet: hasMet)
             }
         }
         .fullScreenCover(isPresented: $replaysIntro) {

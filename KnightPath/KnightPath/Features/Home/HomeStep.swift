@@ -18,7 +18,7 @@ enum HomeStep: Equatable {
     case practice
 
     static func next(for player: PlayerProgress, saved: [SavedGame]) -> HomeStep {
-        if let game = saved.first { return .resume(game) }
+        if let game = saved.first(where: { leads(player, $0) }) { return .resume(game) }
         if player.basics.isActive, !player.beatenBots.contains(BotRoster.rookieRyan.id), let lesson = player.basics.next {
             return .basics(lesson, finished: player.basics.finishedCount)
         }
@@ -38,6 +38,17 @@ enum HomeStep: Equatable {
             let hasLesson = player.puzzleStops[node.id].map { !$0.lessons.isEmpty }
                 ?? themes.contains { theme in PuzzleLesson.all.contains { $0.theme == theme } }
             return hasLesson ? .lesson(node) : puzzles(node, count: count, player)
+        }
+    }
+
+    /// Whether an unfinished game is the next thing to play. While there's a path to walk, sparring, two-player matches
+    /// and replays wait to one side.
+    private static func leads(_ player: PlayerProgress, _ game: SavedGame) -> Bool {
+        guard let next = player.currentNode else { return true }
+        switch game.mode {
+        case .boss: return true
+        case .path: return next.botID == game.botID || !player.beatenBots.contains(game.botID)
+        case .practice, .passAndPlay: return false
         }
     }
 

@@ -40,7 +40,7 @@ struct PuzzleLesson: Equatable, Sendable {
                      why: "The king had to step aside, and the rook behind it had no one left to guard it."),
         PuzzleLesson(theme: .discoveredAttack, puzzleID: "52IWj",
                      intro: "Move one piece away, and the one behind it attacks. Follow the arrow.",
-                     why: "The pawn gave check and uncovered your rook. White could only answer one of the two."),
+                     why: "The pawn gave check and uncovered your rook. They could only answer one of the two."),
         PuzzleLesson(theme: .mateIn2, puzzleID: "L9jVO",
                      intro: "Look for a check that leaves only one reply. Follow the arrow.",
                      why: "Your first check forced their only move. The second one was checkmate.")

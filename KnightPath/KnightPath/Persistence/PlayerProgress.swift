@@ -112,6 +112,20 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         var finishesPath = false
         /// A boss this opened.
         var openedBoss: BossDefinition?
+
+        /// This and what came after it, told as one.
+        func adding(_ next: Payout) -> Payout {
+            var sum = next
+            sum.rewards = rewards + next.rewards
+            sum.newBadges = newBadges + next.newBadges.filter { !newBadges.contains($0) }
+            sum.newLevel = next.newLevel ?? newLevel
+            sum.streakBonus = next.streakBonus ?? streakBonus
+            sum.isPerfectDay = isPerfectDay || next.isPerfectDay
+            sum.streak = next.streak ?? streak
+            sum.finishesPath = finishesPath || next.finishesPath
+            sum.openedBoss = next.openedBoss ?? openedBoss
+            return sum
+        }
     }
 
     // MARK: - The path
@@ -369,6 +383,15 @@ struct PlayerProgress: Codable, Equatable, Sendable {
         var payout = pay(rewards, since: before)
         payout.isPerfectDay = perfect
         return payout
+    }
+
+    /// What today's five paid in all, however many sittings they took. `latest` is what this sitting brought.
+    func dailySummary(_ latest: Payout) -> Payout {
+        var sum = latest
+        sum.rewards = Rewards(xp: RewardCalculator.puzzle.xp * daily.puzzleIDs.count,
+                              coins: RewardCalculator.puzzle.coins * daily.puzzleIDs.count + (latest.streakBonus ?? 0))
+        if latest.isPerfectDay { sum.rewards = sum.rewards + RewardCalculator.perfectDay }
+        return sum
     }
 
     mutating func buyFreeze() -> Bool {

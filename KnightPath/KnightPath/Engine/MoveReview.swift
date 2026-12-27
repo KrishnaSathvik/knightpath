@@ -65,6 +65,10 @@ struct MoveReview: Identifiable, Equatable, Codable, Sendable {
     let chanceBefore: Double
     let chanceAfter: Double
     let wasCheckmate: Bool
+    /// The rival's strongest play after this move, in long form. Missing in older saves, and after a best move.
+    var reply: [String]?
+    /// The play the engine expected after its own choice.
+    var bestLine: [String]?
 
     var id: Int { ply }
     var moveNumber: Int { (ply + 1) / 2 }
@@ -72,6 +76,14 @@ struct MoveReview: Identifiable, Equatable, Codable, Sendable {
     var accuracy: Double { AccuracyMath.moveAccuracy(before: chanceBefore, after: chanceAfter) }
     var verdict: MoveVerdict {
         AccuracyMath.verdict(before: chanceBefore, after: chanceAfter, playedBest: uci == bestUCI || wasCheckmate)
+    }
+}
+
+extension MoveReview {
+    /// A word for a move that needs no explaining.
+    var praise: String {
+        if wasCheckmate { return "Checkmate! The game ends here, and it's yours." }
+        return verdict == .best ? "The strongest move there was." : "A sound move. It gave nothing much away."
     }
 }
 

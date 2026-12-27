@@ -75,6 +75,8 @@ final class BotGameViewModel {
     @ObservationIgnored private var outlook: Task<[EngineLine], Never>?
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var tips = MatchCoach()
+    /// The turn the last tip was looked up for, in half-moves.
+    @ObservationIgnored private var tipPly: Int?
     @ObservationIgnored private var nudge: Task<Void, Never>?
 
     convenience init(boss: BossDefinition, resuming saved: SavedGame? = nil, shelf: GameShelf = .standard) {
@@ -192,6 +194,7 @@ final class BotGameViewModel {
         coach = nil
         closeTip()
         tips = MatchCoach()
+        tipPly = nil
         speech = nil
         mood = .neutral
         finished = nil
@@ -329,6 +332,7 @@ final class BotGameViewModel {
         guard let best = await study?.value.first, let position = ChessPosition(fen: move.fenBefore) else { return }
         let chanceBefore = AccuracyMath.winChance(centipawns: best.centipawns)
         var chanceAfter = chanceBefore
+        var reply: EngineLine?
         let mates = game.gameState.history.last?.ply == move.ply && move.notation.hasSuffix("#")
         if mates {
             chanceAfter = 100
@@ -338,7 +342,8 @@ final class BotGameViewModel {
             } else {
                 let replies = await engine.analyze(fen: move.fenAfter,
                                                    limits: SearchLimits(depth: max(4, best.depth - 1), milliseconds: 350))
-                chanceAfter = replies.first.map { AccuracyMath.winChance(centipawns: -$0.centipawns) } ?? 50
+                reply = replies.first
+                chanceAfter = reply.map { AccuracyMath.winChance(centipawns: -$0.centipawns) } ?? 50
             }
         }
         guard !Task.isCancelled else { return }
@@ -351,12 +356,14 @@ final class BotGameViewModel {
             fenBefore: move.fenBefore,
             chanceBefore: chanceBefore,
             chanceAfter: min(chanceAfter, max(chanceBefore, mates ? 100 : 0)),
-            wasCheckmate: mates
+            wasCheckmate: mates,
+            reply: reply?.continuation.prefix(8).map(\.uci),
+            bestLine: best.continuation.prefix(8).map(\.uci)
         )
         reviews.append(review)
         save()
         whiteChance = playerColor == .white ? chanceAfter : 100 - chanceAfter
-        if mode == .practice, !game.phase.isOver { coach = BotGameViewModel.note(for: review) }
+        if mode == .practice, !game.phase.isOver { coach = BotGameViewModel.note(for: review, rival: bot.shortName) }
     }
 
     private func botTurn() async {
@@ -373,14 +380,16 @@ final class BotGameViewModel {
         game.play(uci: choice)
     }
 
-    static func note(for review: MoveReview) -> CoachNote? {
+    static func note(for review: MoveReview, rival: String = "Your rival") -> CoachNote? {
+        // The reason when there is one, else just the stronger move.
+        let why = MistakeExplainer.explain(review, rival: rival).flatMap { $0.kind == .fallback ? nil : $0.problem }
         let text: String
         switch review.verdict {
         case .best: text = ["Lovely. I'd play that too.", "Spot on!", "That's the one."].randomElement() ?? "Spot on!"
         case .good: return nil
         case .inaccuracy: text = "Not bad. \(review.bestNotation) was a touch stronger."
-        case .mistake: text = "Careful. \(review.bestNotation) was stronger."
-        case .blunder: text = "Ouch, that one hurts. \(review.bestNotation) was much stronger."
+        case .mistake: text = why.map { "Careful. \($0)" } ?? "Careful. \(review.bestNotation) was stronger."
+        case .blunder: text = why.map { "Ouch. \($0)" } ?? "Ouch, that one hurts. \(review.bestNotation) was much stronger."
         }
         return CoachNote(text: text, verdict: review.verdict, betterMove: review.verdict == .best ? nil : review.bestUCI)
     }
@@ -390,7 +399,9 @@ final class BotGameViewModel {
     private func giveTip() {
         guard isCoached else { return }
         let ply = game.gameState.history.count
-        tip = tips.tip(fen: game.gameState.fen, ply: ply)
+        // Coming back to the same turn keeps what was said, or what was closed.
+        if ply != tipPly { tip = tips.tip(fen: game.gameState.fen, ply: ply) }
+        tipPly = ply
         guard ply < 6 else { return }
         // Someone who sits still at the start may not know that pieces are picked up first.
         nudge = Task { [weak self] in

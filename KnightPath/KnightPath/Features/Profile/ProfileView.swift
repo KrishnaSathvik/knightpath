@@ -18,6 +18,7 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .overlay(alignment: .trailing) { SettingsButton() }
                 identity
+                journey
                 stats
                 badges
             }
@@ -36,12 +37,51 @@ struct ProfileView: View {
                 Text("Level \(player.level): \(LevelCurve.title(for: player.level))")
                     .kpText(.title).lineLimit(1).minimumScaleFactor(0.6)
                 KPProgressBar(progress: player.levelProgress, height: 14)
-                (Text(player.progress.xp, format: .number).foregroundStyle(KPColor.Brand.dark)
-                    + Text(" / \(LevelCurve.cost(of: player.level).formatted()) XP"))
-                    .kpText(.label, KPColor.Text.secondary)
+                HStack(spacing: 6) {
+                    (Text(player.progress.xp, format: .number).foregroundStyle(KPColor.Brand.dark)
+                        + Text(" / \(LevelCurve.cost(of: player.level).formatted()) XP"))
+                        .kpText(.label, KPColor.Text.secondary)
+                    Spacer(minLength: 0)
+                    CoinView(size: 20)
+                    Text(player.coins, format: .number).kpText(.label, KPColor.Accent.goldText)
+                }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    // MARK: - Journey
+
+    /// What's done out of all there is, and the streak.
+    private var journey: some View {
+        let totals = ProfileTotals(player.progress)
+        return VStack(spacing: 9) {
+            measure("Path stops", totals.stops, totals.allStops) { Image(systemName: "flag.fill").foregroundStyle(KPColor.Brand.primary) }
+            measure("Path stars", totals.pathStars, totals.allPathStars) { StarView(filled: true, size: 19) }
+            measure("Boss stars", totals.bossStars, totals.allBossStars) { AssetPlaceholder("icon-boss", systemIcon: "crown.fill", height: 18) }
+            measure("Puzzles solved", totals.puzzles, totals.allPuzzles) { PuzzleShape().fill(KPColor.primaryFill).frame(width: 18, height: 18) }
+            Divider()
+            HStack(spacing: 8) {
+                FlameView(size: 22, isLit: totals.streak > 0)
+                Text("Streak").kpText(.label)
+                Spacer(minLength: 4)
+                Text("\(totals.streak) \(totals.streak == 1 ? "day" : "days") now, best \(totals.bestStreak)").kpText(.label, KPColor.streakText)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .padding(KPSpacing.sm)
+        .kpCard()
+    }
+
+    private func measure(_ title: String, _ done: Int, _ all: Int, @ViewBuilder icon: () -> some View) -> some View {
+        HStack(spacing: 8) {
+            icon().frame(width: 22)
+            Text(title).kpText(.label).lineLimit(1).minimumScaleFactor(0.8).frame(width: typeSize.isAccessibilitySize ? nil : 112, alignment: .leading)
+            if !typeSize.isAccessibilitySize { KPProgressBar(progress: Double(done) / Double(max(1, all)), height: 9) } else { Spacer(minLength: 0) }
+            Text("\(done)/\(all)").kpText(.label, KPColor.Brand.dark).monospacedDigit().frame(minWidth: 58, alignment: .trailing)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(done) of \(all)")
     }
 
     // MARK: - Stats
@@ -90,6 +130,8 @@ struct ProfileView: View {
             HStack(spacing: 7) {
                 Image(systemName: "crown.fill").foregroundStyle(KPColor.Brand.primary).accessibilityHidden(true)
                 Text("Badges").kpText(.body, KPColor.Brand.deep).fontWeight(.bold)
+                Spacer(minLength: 0)
+                Text("\(player.progress.badges.count)/\(BadgeKind.allCases.count)").kpText(.label, KPColor.Brand.dark).monospacedDigit()
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), alignment: .center, spacing: 7) {
                 ForEach(BadgeKind.allCases, id: \.self) { kind in

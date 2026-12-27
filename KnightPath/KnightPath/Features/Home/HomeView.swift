@@ -16,21 +16,28 @@ struct HomeView: View {
 
     /// On a short phone everything sits closer, so all three ways to play still show.
     private func home(isShort: Bool) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: isShort ? 10 : KPSpacing.md) {
+        let step = HomeStep.next(for: player.progress, saved: router.saved)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: isShort ? 10 : KPSpacing.sm) {
                 KPHeader(showsSettings: true)
                 Group {
                     if let news = player.progress.streakNews { StreakNewsCard(news: news) }
-                    HomeStepCard(step: HomeStep.next(for: player.progress, saved: router.saved), isShort: isShort)
+                    HomeStepCard(step: step, isShort: isShort)
+                    // A rival played again has no row of its own below.
+                    if let replay = router.saved(.path), step != .resume(replay) { ResumeBanner(game: replay) }
+                    DailyRow()
                     Text("Play your way").kpText(.heading).accessibilityAddTraits(.isHeader).padding(.top, isShort ? 0 : KPSpacing.xxs)
-                    VStack(spacing: isShort ? 7 : 10) {
-                        ModeRow(title: "Spar with a Rival", isShort: isShort, detail: waiting(.practice) ?? "Free hints and take-backs", art: "icon-practice") {
+                    VStack(spacing: isShort ? 7 : 8) {
+                        ModeRow(title: "Spar with a Rival", isShort: isShort, detail: waiting(.practice) ?? "Pathy coaches every move, for free", art: "icon-practice",
+                                onResume: resume(.practice, besides: step)) {
                             router.homePage = .sparring
                         }
-                        ModeRow(title: "Pass & Play", isShort: isShort, detail: waiting(.passAndPlay) ?? "Two players, one phone", art: "icon-passplay") {
+                        ModeRow(title: "Pass & Play", isShort: isShort, detail: waiting(.passAndPlay) ?? "Two players, one phone", art: "icon-passplay",
+                                onResume: resume(.passAndPlay, besides: step)) {
                             router.homePage = .passAndPlay
                         }
-                        ModeRow(title: "Boss Battles", isShort: isShort, detail: waiting(.boss) ?? bossDetail, art: "icon-boss", isLocked: bossStopsLeft > 0) {
+                        ModeRow(title: "Boss Battles", isShort: isShort, detail: waiting(.boss) ?? bossDetail, art: "icon-boss", isLocked: bossStopsLeft > 0,
+                                onResume: resume(.boss, besides: step)) {
                             router.homePage = .bosses
                         }
                     }
@@ -48,6 +55,12 @@ struct HomeView: View {
     /// A game of this kind that's still going.
     private func waiting(_ mode: GameMode) -> String? {
         router.saved(mode).map { "Unfinished: \($0.title)" }
+    }
+
+    /// Straight back into that game, unless the big card already offers it.
+    private func resume(_ mode: GameMode, besides step: HomeStep) -> (() -> Void)? {
+        guard let game = router.saved(mode), step != .resume(game) else { return nil }
+        return { router.resume(game) }
     }
 
     private var bossStopsLeft: Int { max(0, BossRoster.theClock.stopsNeeded - player.stopsPassed) }
@@ -126,7 +139,8 @@ struct HomeStepCard: View {
         switch step {
         case .resume(let game): router.resume(game)
         case .basics: router.route = .basics
-        case .rival(_, let bot): router.challenge(bot, for: player)
+        // Who they are comes first, just as on the map.
+        case .rival(_, let bot): router.opponent = bot
         case .lesson(let node), .puzzles(let node, _, _), .drill(let node, _), .replay(let node, _):
             router.open(node, for: player)
         case .boss(let boss): router.battle(boss, for: player)
@@ -216,12 +230,15 @@ struct HomeStepCard: View {
         }
     }
 
+    /// Ends where the words do, so the stars below stay clear.
+    private var artHeight: CGFloat { isShort ? 120 : 136 }
+
     private func portrait(_ bot: BotDefinition) -> some View {
-        AssetPlaceholder("bot-\(bot.artID)-neutral", systemIcon: "person.fill", width: isShort ? 130 : 150, height: isShort ? 130 : 160, alignment: .bottomTrailing)
+        AssetPlaceholder("bot-\(bot.artID)-neutral", systemIcon: "person.fill", width: isShort ? 124 : 140, height: artHeight, alignment: .bottomTrailing)
     }
 
     private func picture(_ name: String, _ height: CGFloat) -> some View {
-        AssetPlaceholder(name, systemIcon: "crown.fill", height: isShort ? height * 0.86 : height).frame(width: 140, height: isShort ? 128 : 146)
+        AssetPlaceholder(name, systemIcon: "crown.fill", height: min(artHeight, isShort ? height * 0.86 : height)).frame(width: 140, height: artHeight)
     }
 }
 
@@ -256,6 +273,40 @@ extension GameMode {
     }
 }
 
+/// Today's five in one slim line. The Puzzles tab has the rest.
+private struct DailyRow: View {
+    @Environment(PlayerStore.self) private var player
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        let daily = player.daily
+        if !daily.puzzleIDs.isEmpty {
+            Button { router.open(.puzzles) } label: {
+                HStack(spacing: KPSpacing.xs) {
+                    PuzzleShape().fill(KPColor.primaryFill).frame(width: 20, height: 20)
+                    Text("Daily Puzzles").kpText(.label).lineLimit(1).minimumScaleFactor(0.8)
+                    Spacer(minLength: 4)
+                    HStack(spacing: 4) {
+                        ForEach(daily.puzzleIDs, id: \.self) { id in
+                            Circle().fill(daily.solved.contains(id) ? KPColor.success : Color(hex: 0xDDD4F7)).frame(width: 10, height: 10)
+                        }
+                    }
+                    Text(daily.isFinished ? "Done" : "\(daily.left) left").kpText(.caption, daily.isFinished ? KPColor.successText : KPColor.Text.secondary)
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(KPColor.Brand.primary)
+                }
+                .padding(.horizontal, KPSpacing.md)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .kpCard(KPColor.softFill)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(KPPressStyle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Daily Puzzles, \(daily.solved.count) of \(daily.puzzleIDs.count) solved")
+            .accessibilityAddTraits(.isButton)
+        }
+    }
+}
+
 /// One of the smaller ways to play.
 private struct ModeRow: View {
     let title: String
@@ -263,12 +314,25 @@ private struct ModeRow: View {
     let detail: String
     let art: String
     var isLocked = false
+    /// Set while a game of this kind is unfinished.
+    var onResume: (() -> Void)?
     let action: () -> Void
 
     var body: some View {
+        row.overlay(alignment: .trailing) {
+            if let onResume {
+                Button("Resume", action: onResume)
+                    .buttonStyle(KPButtonStyle(height: 38, fillsWidth: false))
+                    .padding(.trailing, KPSpacing.sm)
+                    .accessibilityLabel("Resume \(title)")
+            }
+        }
+    }
+
+    private var row: some View {
         Button(action: action) {
             HStack(spacing: KPSpacing.sm) {
-                AssetPlaceholder(art, systemIcon: "square.grid.2x2.fill", size: isShort ? 42 : 50)
+                AssetPlaceholder(art, systemIcon: "square.grid.2x2.fill", size: isShort ? 42 : 46)
                     .saturation(isLocked ? 0.2 : 1)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).kpText(.body).fontWeight(.heavy)
@@ -278,13 +342,16 @@ private struct ModeRow: View {
                 Spacer(minLength: 0)
                 if isLocked {
                     LockBadge(size: 26)
+                } else if onResume != nil {
+                    // Room for the button on top.
+                    Color.clear.frame(width: 92, height: 1)
                 } else {
                     Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(KPColor.Brand.primary)
                 }
             }
             .padding(.horizontal, KPSpacing.md)
-            .padding(.vertical, isShort ? 5 : 9)
-            .frame(maxWidth: .infinity, minHeight: isShort ? 56 : 70)
+            .padding(.vertical, isShort ? 5 : 7)
+            .frame(maxWidth: .infinity, minHeight: isShort ? 56 : 62)
             .kpCard()
             .contentShape(Rectangle())
         }

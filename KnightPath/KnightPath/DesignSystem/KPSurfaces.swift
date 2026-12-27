@@ -164,16 +164,34 @@ struct KPBubble: View {
 struct KPHeader: View {
     var showsSettings = false
     @Environment(PlayerStore.self) private var player
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
         HStack(spacing: KPSpacing.xs) {
-            KPAvatarRing(level: player.level, progress: player.levelProgress, size: 56)
-            Spacer(minLength: 0)
-            KPPill(value: player.streak, label: "day streak") { FlameView(size: 24, isLit: player.streak > 0) }
+            // Ways to the profile and to the week. A game report stays where it is.
+            if router.route == nil {
+                Button { router.open(.profile) } label: { avatar }
+                    .buttonStyle(KPPressStyle())
+                    .accessibilityHint("Opens your profile")
+                Spacer(minLength: 0)
+                Button { router.open(.puzzles) } label: { streak.frame(minHeight: 44).contentShape(Rectangle()) }
+                    .buttonStyle(KPPressStyle())
+                    .accessibilityHint("Opens Puzzles, where your week is")
+            } else {
+                avatar
+                Spacer(minLength: 0)
+                streak
+            }
             KPPill(value: player.coins, label: "coins") { CoinView(size: 24) }
             if showsSettings { SettingsButton() }
         }
         .padding(.horizontal, KPSpacing.md)
+    }
+
+    private var avatar: some View { KPAvatarRing(level: player.level, progress: player.levelProgress, size: 56) }
+
+    private var streak: some View {
+        KPPill(value: player.streak, label: "day streak") { FlameView(size: 24, isLit: player.streak > 0) }
     }
 }
 

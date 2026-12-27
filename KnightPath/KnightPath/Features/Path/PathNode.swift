@@ -77,6 +77,22 @@ struct PathNode: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// The name under its place on the map.
+    var shortTitle: String {
+        let name = botID.flatMap(BotRoster.bot(withId:))?.shortName ?? title
+        return name.prefix(1).uppercased() + name.dropFirst()
+    }
+
+    /// What finishing it takes, as an order.
+    var task: String {
+        switch type {
+        case .bot: return "Beat \(title)"
+        case .puzzles: return "Finish the \(title) puzzles"
+        case .drill: return "Pass the \(title) drill"
+        case .trophy: return "Win the Chapter \(PathData.chapter(ofNode: id)?.id ?? 1) trophy"
+        }
+    }
+
     var botID: String? {
         if case .bot(let id) = type { return id }
         return nil
@@ -219,6 +235,15 @@ enum PathRules {
     static func currentNode(stars: [String: Int], start: String? = nil, from: String? = nil) -> PathNode? {
         let states = states(stars: stars, start: start, from: from)
         return PathData.allNodes.first { states[$0.id] == .current }
+    }
+
+    /// What opens a locked stop, for the player who presses it. Nil when it's open.
+    static func unlockText(for node: PathNode, in states: [String: NodeState]) -> String? {
+        let nodes = PathData.allNodes
+        guard states[node.id] == .locked, let index = nodes.firstIndex(of: node) else { return nil }
+        let left = nodes[..<index].filter { [.locked, .current, .open].contains(states[$0.id] ?? .locked) }
+        guard let first = left.first else { return nil }
+        return left.count == 1 ? "\(first.task) to open this stop." : "\(left.count) stops to go. Next, \(first.task.prefix(1).lowercased() + first.task.dropFirst())."
     }
 
     /// Stops behind the player, which is what opens the bosses.

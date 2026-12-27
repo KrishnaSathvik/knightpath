@@ -19,6 +19,24 @@ struct PuzzleDefinition: Codable, Identifiable, Hashable, Sendable {
     var played: String?
 
     var playerIsWhite: Bool { fen.split(separator: " ").dropFirst().first == "w" }
+
+    /// The same puzzle with the player as White: the board turned top to bottom, and the colors swapped.
+    var fromWhite: PuzzleDefinition {
+        guard !playerIsWhite else { return self }
+        func swapped(_ text: some StringProtocol) -> String { String(text.map { $0.isUppercase ? Character($0.lowercased()) : Character($0.uppercased()) }) }
+        func flip(_ uci: String) -> String { String(uci.map { $0.wholeNumberValue.map { Character(String(9 - $0)) } ?? $0 }) }
+        func turn(_ fen: String) -> String {
+            var fields = fen.split(separator: " ").map(String.init)
+            guard fields.count >= 4 else { return fen }
+            fields[0] = swapped(fields[0].split(separator: "/").reversed().joined(separator: "/"))
+            fields[1] = fields[1] == "w" ? "b" : "w"
+            // White's rights are written first.
+            if fields[2] != "-" { fields[2] = String(swapped(fields[2]).sorted { "KQkq".firstIndex(of: $0)! < "KQkq".firstIndex(of: $1)! }) }
+            if fields[3] != "-" { fields[3] = flip(fields[3]) }
+            return fields.joined(separator: " ")
+        }
+        return PuzzleDefinition(id: id, fen: turn(fen), solution: solution.map(flip), rating: rating, theme: theme, before: before.map(turn), played: played.map(flip))
+    }
 }
 
 /// Puzzles for as long as the player likes.

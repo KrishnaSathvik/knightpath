@@ -27,6 +27,7 @@ final class PuzzleSession {
 
     @ObservationIgnored var onMiss: (() -> Void)?
     @ObservationIgnored private var step = 0
+    @ObservationIgnored private var foundOwnMate = false
     @ObservationIgnored private var replying = false
     @ObservationIgnored private let replyDelay: Duration
 
@@ -66,6 +67,8 @@ final class PuzzleSession {
 
     var isSolved: Bool { status == .solved }
     var isFirstMove: Bool { step == 0 }
+    /// Why the answer worked, once it's found. A mate the book doesn't have gets no story that isn't its own.
+    var reason: String? { isSolved && !foundOwnMate ? PuzzleReason.text(for: puzzle) : nil }
 
     /// After a correct move the next step is the reply, not the player's move.
     var canHint: Bool { !isSolved && !isGuided && status != .correct && status != .opening && hint?.showsMove != true && puzzle.solution.indices.contains(step) }
@@ -117,6 +120,7 @@ final class PuzzleSession {
         }
         hint = nil
         mark = BoardMark(square: move.to.notation, isRight: true)
+        foundOwnMate = move.uci != puzzle.solution[step]
         step += 1
         if mates || step >= puzzle.solution.count {
             solve()

@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Hello, and one question. Everything else is learned by playing.
 struct OnboardingView: View {
     let onDone: (ChessLevel) -> Void
     /// Set when it's shown again from Settings, so there's a way out.
@@ -22,8 +23,7 @@ struct OnboardingView: View {
                 topBar
                 Group {
                     switch page {
-                    case 0: opponents
-                    case 1: rewards
+                    case 0: welcome
                     default: levels
                     }
                 }
@@ -43,7 +43,7 @@ struct OnboardingView: View {
         }
     }
 
-    private static let pages = 3
+    private static let pages = 2
     private var isLast: Bool { page == Self.pages - 1 }
     private var lastTitle: String {
         guard onClose == nil else { return "Back to Settings" }
@@ -63,10 +63,6 @@ struct OnboardingView: View {
             .overlay(alignment: .trailing) {
                 if let onClose {
                     KPIconButton(systemName: "xmark", label: "Close", action: onClose)
-                } else if !isLast {
-                    Button { withAnimation(.spring) { page = Self.pages - 1 } } label: {
-                        Text("Skip").kpText(.label, KPColor.Brand.dark).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                    }
                 }
             }
             .padding(.top, KPSpacing.xs)
@@ -85,36 +81,25 @@ struct OnboardingView: View {
         if isLast { onDone(level) } else { withAnimation(.spring) { page += 1 } }
     }
 
-    private var opponents: some View {
-        VStack(spacing: KPSpacing.lg) {
-            headline("Every rival has\na weak spot", "Nine opponents, each with their own style. New to chess? We'll teach you every move first.")
+    /// Pathy, who teaches, and the rivals ahead.
+    private var welcome: some View {
+        VStack(spacing: KPSpacing.md) {
+            headline("Meet Pathy\nand your rivals", "Pathy teaches you every move. Nine rivals wait on your Path, each with a weak spot, and none of them uses a clock.")
             ZStack(alignment: .bottom) {
-                AssetPlaceholder("bot-ryan-taunt", systemIcon: "person.fill", height: 188).offset(x: -96)
-                AssetPlaceholder("bot-tara-neutral", systemIcon: "person.fill", height: 222).offset(x: 82)
-                AssetPlaceholder("bot-greg-neutral", systemIcon: "person.fill", height: 176).offset(x: -10)
+                rival("ryan-taunt", 160).offset(x: -98, y: -46)
+                rival("tara-neutral", 186).offset(x: 96, y: -46)
+                AssetPlaceholder("pathy-wave", systemIcon: "figure.wave", height: 204)
             }
             .frame(maxWidth: .infinity)
-            .mask { LinearGradient(stops: [.init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
             .frame(maxHeight: .infinity)
             .overlay { SparkleField(spots: [(0.06, 0.2, 16), (0.94, 0.14, 13), (0.5, 0.08, 11)]) }
         }
     }
 
-    private var rewards: some View {
-        VStack(spacing: KPSpacing.lg) {
-            headline("Every step\npays you back", "Path games earn XP and coins, win or lose. Rivals never rush you with a clock, and you can play as much as you like.")
-            VStack(spacing: KPSpacing.lg) {
-                AssetPlaceholder("icon-chest", systemIcon: "shippingbox.fill", width: 210)
-                HStack(spacing: KPSpacing.lg) {
-                    XPBadge(size: 56)
-                    CoinView(size: 54)
-                    StarView(filled: true, size: 58)
-                    FlameView(size: 56)
-                }
-            }
-            .frame(maxHeight: .infinity)
-            .overlay { SparkleField(spots: [(0.08, 0.18, 16), (0.92, 0.24, 14), (0.86, 0.72, 10)]) }
-        }
+    /// Their pictures end at the waist, so they fade out behind Pathy.
+    private func rival(_ name: String, _ height: CGFloat) -> some View {
+        AssetPlaceholder("bot-\(name)", systemIcon: "person.fill", height: height)
+            .mask { LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
     }
 
     /// One question, so nobody has to sit through what they already know.

@@ -138,13 +138,15 @@ final class AppRouter {
         if player.progress.basics.isActive { route = .basics } else { meetNextRival(for: player, on: .home) }
     }
 
-    /// From the Basics to the first match. The card waits until the lesson is off the screen.
-    func playRyan(for player: PlayerStore) {
+    /// From the Basics to the first match, once the lesson is off the screen.
+    /// Someone who skipped the lessons hasn't met Ryan yet, so his card comes first.
+    func playRyan(for player: PlayerStore, hasMet: Bool) {
         route = nil
         Task {
             try? await Task.sleep(for: .milliseconds(650))
             guard route == nil else { return }
             if let game = saved(.path), game.botID == BotRoster.rookieRyan.id { return resume(game) }
+            guard hasMet else { return opponent = BotRoster.rookieRyan }
             challenge(BotRoster.rookieRyan, for: player)
         }
     }
