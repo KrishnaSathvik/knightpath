@@ -1,6 +1,8 @@
 # KnightPath asset pipeline
 
-The manifest is the source of truth for all 85 generated assets. Raw art remains outside the app until it passes through the importer.
+Pictures that ship live in `KnightPath/KnightPath/Assets.xcassets`. Names and drawing rules are in [`docs/generation.md`](../docs/generation.md). That catalog is the source of truth. `manifest.json` and the old placeholder map are stale.
+
+This folder can still import a raw PNG and write a contact sheet.
 
 ## Setup
 
@@ -10,25 +12,27 @@ python3 -m pip install Pillow
 
 ## Workflow
 
-1. Save transparent source PNGs in `asset-pipeline/raw/` using exact manifest names (for example, `pathy-idle.png`).
-2. Import every available raw and create the Xcode 1x/2x/3x image sets:
+1. Save a transparent PNG in `asset-pipeline/raw/` using the exact asset name, for example `bot-the-clock-taunt.png`.
+2. Import:
 
    ```bash
    python3 asset-pipeline/import.py
    ```
 
-3. Review completion and copy missing names into the next generation prompt:
+3. Check what is still missing:
 
    ```bash
    python3 asset-pipeline/status.py
    ```
 
-4. Generate visual QA sheets after each imported family:
+4. Make a contact sheet:
 
    ```bash
    python3 asset-pipeline/contact_sheet.py
    ```
 
-QA output is written to `asset-pipeline/qa/`. Pieces must pass `pieces-44px-readability.png` on both `#779952` and `#EDEED1` before the next family begins.
+QA output goes to `asset-pipeline/qa/`. Pieces must stay readable at 44 pt on every board theme in `docs/design.md`.
 
-The importer is idempotent. Replacing a raw PNG and running it again safely replaces that asset's image set. Fully opaque non-decoration assets produce a warning; unknown filenames are never imported.
+Replacing a raw PNG and running the importer again replaces that image set. Unknown filenames are not imported.
+
+You can also replace the PNG inside the matching `.imageset` in Xcode. No code change is needed.

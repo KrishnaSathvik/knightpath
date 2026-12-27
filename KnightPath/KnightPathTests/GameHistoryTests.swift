@@ -167,6 +167,25 @@ final class GameHistoryTests: XCTestCase {
         XCTAssertEqual(GameHistory.limit, 300)
     }
 
+    /// The list is read as the app opens, so a full one mustn't hold it up.
+    func testAFullHistoryOpensQuickly() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "full-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func open() throws -> GameHistory {
+            GameHistory(container: try ModelContainer(for: PlayedGame.self, configurations: ModelConfiguration(url: folder.appending(path: "games.store"))))
+        }
+        try autoreleasepool {
+            let history = try open()
+            for index in 0..<GameHistory.limit { history.add(sample(at: Double(index))) }
+        }
+        let start = Date()
+        XCTAssertEqual(try open().games.count, GameHistory.limit)
+        let seconds = Date().timeIntervalSince(start)
+        print("A full history opened in \(Int(seconds * 1000)) ms")
+        XCTAssertLessThan(seconds, 0.5)
+    }
+
     // MARK: Words
 
     func testEveryEndingReadsBackAndSaysSo() {

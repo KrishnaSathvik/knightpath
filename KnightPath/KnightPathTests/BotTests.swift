@@ -40,7 +40,7 @@ final class BotTests: XCTestCase {
         }
     }
 
-    /// Measured with full games: see docs/gameplay-audit.md. Each rival slips no more often, and no worse, than the one before.
+    /// Measured with full games: see docs/reference/gameplay-audit.md. Each rival slips no more often, and no worse, than the one before.
     func testRivalsGetHarderAlongThePath() {
         for (easier, harder) in zip(BotRoster.all, BotRoster.all.dropFirst()) {
             XCTAssertGreaterThanOrEqual(easier.style.slipRate, harder.style.slipRate, harder.name)

@@ -124,7 +124,7 @@ enum DemoScreen: String, CaseIterable {
             router.tab = .puzzles
             if let id = player.daily.puzzleIDs.dropFirst(3).first { router.route = .dailyPuzzle(id: id) }
         case .passplay: router.homePage = .passAndPlay
-        case .match: router.route = .passAndPlay(PassAndPlaySetup(), resuming: nil)
+        case .match: router.route = .passAndPlay(PassAndPlaySetup(white: "Maya", black: "Leo"), resuming: nil)
         case .practice: router.homePage = .sparring
         case .profile, .history, .nohistory, .savedgame, .editprofile: router.tab = .profile
         case .drill: if let node = PathData.allNodes.first(where: { $0.id == "c1-drill1" }) { router.open(node, for: player) }

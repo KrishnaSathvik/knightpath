@@ -1,4 +1,4 @@
-# Privacy and license audit
+# Privacy and licenses
 
 Checked for version 1.0 by reading the source of the app, the engine and ChessKit, and by inspecting the Release build. Network traffic wasn't recorded on a real phone.
 

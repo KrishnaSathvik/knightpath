@@ -2,6 +2,8 @@
 
 December 26, 2026. Part 1 was written **before** any difficulty or reward was changed.
 
+Kept as a measurement record. The win-rate tables are from 26 December. Later code changes are noted at the end. Current gaps are in [`../not-done.md`](../not-done.md).
+
 ## How it was measured
 
 The rivals played 538 complete games, using the same move-choosing code as the app, against Maia-2.
@@ -106,15 +108,18 @@ Ryan 89, Fiona 89, Greg 71, Castle King 64, Gwen 46, Tara 46, Sofia 36, Eli 29, 
 - **After a loss** on the Path, a Practice button opens sparring with that same rival, with free hints and take-backs.
 - Rivals now answer in a few hundredths of a second, so the pause you feel is only the pretend thinking. That also spares the battery.
 
-### Still open
+### Still open after that measurement
 
-- Someone brand new should beat Ryan, then lose more than they win from Fiona on. That is a fair climb with hints, sparring and lessons, but only real beginners can confirm it.
+These notes were true on 26 December. The code since then:
+
+- Someone brand new should beat Ryan, then lose more than they win from Fiona on. Only real beginners can confirm it.
 - Later rivals now make human mistakes. Strong players (1900 and up) will find even the Grandmaster beatable almost half the time.
-- Stars still mean "won without a hint". If they should reward good play, raise the three-star line from 85% to about 92% accuracy. That is a product choice, so it was left alone.
-- No lesson teaches "take the free piece", the most common chance in every game. A good next lesson.
-- Coins pile up with little to buy.
-- The streak counts daily puzzles only. A day spent beating rivals doesn't keep it going, which may surprise people.
+- Match stars are now Win, No hints, No blunders. A first win at 85% accuracy still pays a bonus.
+- No lesson teaches "take the free piece", the most common chance in every game.
+- Coins still buy only extra hints and streak freezes.
+- The streak now counts a win, a finished Path stop or Basics lesson, or all five daily puzzles.
+- After a Path loss, Practice opens sparring with that rival.
 
 ## Pictures that are too small
 
-The current list, with sizes and prompts, is in [`next/artwork-inventory.md`](next/artwork-inventory.md).
+The current picture list is in [`../generation.md`](../generation.md).

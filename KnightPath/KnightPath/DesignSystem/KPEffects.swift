@@ -7,7 +7,11 @@ struct ConfettiView: View {
         let color: Color
     }
 
+    /// The last piece has landed by now: the latest start, twelve seconds of laps and one slow fall.
+    private static let partyLength = Duration.seconds(21)
+
     @State private var start = Date()
+    @State private var isOver = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let pieces: [Piece]
 
@@ -23,7 +27,7 @@ struct ConfettiView: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        TimelineView(.animation(paused: reduceMotion || isOver)) { context in
             Canvas { canvas, size in
                 draw(on: canvas, size: size, elapsed: context.date.timeIntervalSince(start))
             }
@@ -31,6 +35,11 @@ struct ConfettiView: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onAppear { start = Date() }
+        // An empty screen shouldn't keep the phone drawing.
+        .task {
+            try? await Task.sleep(for: Self.partyLength)
+            if !Task.isCancelled { isOver = true }
+        }
     }
 
     private func draw(on canvas: GraphicsContext, size: CGSize, elapsed: Double) {
